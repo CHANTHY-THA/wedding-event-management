@@ -48,6 +48,11 @@ async function connectPglite(dataDir: string): Promise<Db> {
 
 async function connectPostgres(connectionString: string): Promise<Db> {
   const pool = new pg.Pool({ connectionString });
+  // Hosted databases such as Neon close idle connections. Without a listener, the pool's
+  // error event would crash the whole API, so log it and let the pool open a fresh connection.
+  pool.on('error', (error) => {
+    console.error('Postgres pool error:', error.message);
+  });
   const wrap = (runner: Pick<pg.Pool | pg.PoolClient, 'query'>): Db => ({
     async query<T extends object>(sql: string, params: unknown[] = []) {
       return (await runner.query<T>(sql, params)).rows;
