@@ -15,6 +15,13 @@ export interface Config {
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const production = env['NODE_ENV'] === 'production';
+
+  // In production, a missing database URL would silently fall back to the local PGlite
+  // folder, and hosting disks are wiped on every deploy. Fail loudly instead.
+  if (production && !env['DATABASE_URL']) {
+    throw new Error('DATABASE_URL is required in production');
+  }
+
   return {
     port: Number(env['PORT'] ?? 3000),
     databaseUrl: env['DATABASE_URL'] ?? '',

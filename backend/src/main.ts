@@ -22,7 +22,12 @@ const server = createApp(db, config, provider).listen(config.port, () => {
 });
 
 // Catch payments that arrive while nobody has the checkout open.
-const sweep = setInterval(() => void sweepOrders(db, provider), 30_000);
+// A failed sweep (for example a dropped database connection) must not crash the API.
+const sweep = setInterval(() => {
+  sweepOrders(db, provider).catch((error: unknown) => {
+    console.error('Order sweep failed:', error instanceof Error ? error.message : error);
+  });
+}, 30_000);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
