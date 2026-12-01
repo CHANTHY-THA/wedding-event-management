@@ -1,0 +1,11 @@
+{
+  "name": "wedding-invite",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist/wedding-event-management/browser",
+    "not_found_handling": "single-page-application"
+  },
+  "observability": {
+    "enabled": false
+  }
+}
