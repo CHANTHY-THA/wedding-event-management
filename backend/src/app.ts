@@ -13,6 +13,12 @@ export function createApp(db: Db, config: Config, provider: PaymentProvider): ex
   // Behind a reverse proxy (nginx, Render...), take the visitor's address from it.
   app.set('trust proxy', 'loopback');
 
+  // Liveness check for hosting and uptime tools. Before the session middleware on purpose,
+  // so it never touches the database.
+  app.get('/health', (_req, res) => {
+    res.send('ok');
+  });
+
   app.use(express.json({ limit: '100kb' }));
   app.use(requireJsonForWrites);
   app.use(loadSession(db));
