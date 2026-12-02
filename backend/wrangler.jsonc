@@ -4,6 +4,7 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "cdfdd4a6a653496dbf730bce5beb08be" }],
+  "vars": { "ALLOW_SANDBOX_PAYMENTS": "true" },
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": false }
 }

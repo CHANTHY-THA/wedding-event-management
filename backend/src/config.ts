@@ -9,6 +9,8 @@ export interface Config {
   secureCookies: boolean;
   /** Which payment provider confirms orders. 'sandbox' lets testers mark orders paid. */
   paymentProvider: 'sandbox';
+  /** Lets the sandbox provider run in production. Only for demos with test data. */
+  allowSandboxPayments?: boolean;
   /** Minutes before an unpaid order and its QR expire. */
   orderTtlMinutes: number;
 }
@@ -28,6 +30,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     pgliteDir: env['PGLITE_DIR'] ?? '.data/pglite',
     secureCookies: env['SECURE_COOKIES'] ? env['SECURE_COOKIES'] === 'true' : production,
     paymentProvider: 'sandbox',
+    allowSandboxPayments: env['ALLOW_SANDBOX_PAYMENTS'] === 'true',
     orderTtlMinutes: Number(env['ORDER_TTL_MINUTES'] ?? 15),
   };
 }

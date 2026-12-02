@@ -25,6 +25,7 @@ function start(): Runtime {
     ...process.env,
     NODE_ENV: 'production',
     DATABASE_URL: connectionString,
+    ALLOW_SANDBOX_PAYMENTS: env.ALLOW_SANDBOX_PAYMENTS,
   });
   const db = connectWorkersPostgres(connectionString);
   const provider = createPaymentProvider(config);
