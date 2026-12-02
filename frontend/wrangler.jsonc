@@ -1,10 +1,14 @@
 {
   "name": "wedding-invite",
+  "main": "worker/proxy.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist/wedding-event-management/browser",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
+  "services": [{ "binding": "API", "service": "wedding-api" }],
   "observability": {
     "enabled": false
   }

@@ -2,26 +2,45 @@ import { env } from 'cloudflare:workers';
 import { handleAsNodeRequest } from 'cloudflare:node';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
+import type { Db } from './db.js';
 import { connectWorkersPostgres } from './db-workers.js';
 import { createPaymentProvider } from './payments/index.js';
+import type { PaymentProvider } from './payments/provider.js';
 import { sweepOrders } from './store.js';
 
-const config = loadConfig({
-  ...process.env,
-  NODE_ENV: 'production',
-  DATABASE_URL: env.HYPERDRIVE.connectionString,
-});
-const db = connectWorkersPostgres(env.HYPERDRIVE.connectionString);
-const provider = createPaymentProvider(config);
+interface Runtime {
+  db: Db;
+  provider: PaymentProvider;
+}
 
-createApp(db, config, provider).listen(3000);
+let runtime: Runtime | null = null;
+
+/** Built on the first request: Workers forbid timers, randomness and I/O at global scope. */
+function start(): Runtime {
+  if (runtime) {
+    return runtime;
+  }
+  const connectionString = env.HYPERDRIVE.connectionString;
+  const config = loadConfig({
+    ...process.env,
+    NODE_ENV: 'production',
+    DATABASE_URL: connectionString,
+  });
+  const db = connectWorkersPostgres(connectionString);
+  const provider = createPaymentProvider(config);
+  createApp(db, config, provider).listen(3000);
+  runtime = { db, provider };
+  return runtime;
+}
 
 export default {
   fetch(request: Request): Promise<Response> {
+    start();
     return handleAsNodeRequest(3000, request);
   },
   // Runs every minute (Cron Trigger) in place of the 30-second timer in main.ts.
   async scheduled(_event: unknown, _env: unknown, ctx: { waitUntil(p: Promise<unknown>): void }) {
+    const { db, provider } = start();
     ctx.waitUntil(
       sweepOrders(db, provider).catch((error: unknown) => {
         console.error('Order sweep failed:', error instanceof Error ? error.message : error);
