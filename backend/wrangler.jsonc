@@ -1,22 +1,9 @@
 {
-	"name": "api-wedding-event",
-	"main": "src/worker.ts",
-	"compatibility_date": "2026-12-01",
-	"compatibility_flags": [
-		"nodejs_compat"
-	],
-	"hyperdrive": [
-		{
-			"binding": "HYPERDRIVE",
-			"id": "cdfdd4a6a653496dbf730bce5beb08be"
-		}
-	],
-	"triggers": {
-		"crons": [
-			"* * * * *"
-		]
-	},
-	"observability": {
-		"enabled": false
-	}
+  "name": "api-wedding-event",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "cdfdd4a6a653496dbf730bce5beb08be" }],
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": false }
 }
