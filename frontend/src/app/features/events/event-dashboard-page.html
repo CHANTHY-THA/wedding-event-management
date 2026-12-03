@@ -1,6 +1,6 @@
 <div class="event-dashboard">
   <header class="dashboard-topbar">
-    <a class="dashboard-brand" routerLink="/events" aria-label="PlanEssential">
+    <a class="dashboard-brand" routerLink="/events" aria-label="E-Planner">
       <svg viewBox="0 0 40 40" aria-hidden="true">
         <path
           d="M20 34s-13-7.8-13-17a7.2 7.2 0 0 1 13-4.3A7.2 7.2 0 0 1 33 17c0 9.2-13 17-13 17Z"
@@ -8,7 +8,7 @@
         />
         <path d="M7 8 4 5m31 1-3 3M5 22l-3 1m34-1 2 1" />
       </svg>
-      <!-- <span>PlanEssential</span> -->
+      <!-- <span>E-Planner</span> -->
     </a>
     <a class="dashboard-events-link" routerLink="/events">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -16,55 +16,91 @@
       </svg>
       {{ 'Events' | t }}
     </a>
-    <span class="dashboard-profile" [attr.aria-label]="session()?.name ?? 'Planner profile'">
-      {{ (session()?.name ?? 'P').slice(0, 1).toUpperCase() }}
-    </span>
-  </header>
-
-  @if (event(); as currentEvent) {
-    <main class="dashboard-main">
+    @if (event(); as currentEvent) {
       <nav class="dashboard-tabs" aria-label="Event navigation">
-        <a class="dashboard-tab active" [routerLink]="['/event', currentEvent.id]">
+        <a
+          class="dashboard-tab"
+          [class.active]="currentView === 'dashboard'"
+          [routerLink]="['/event', currentEvent.id]"
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 4h6v7H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 15h6v5H4z" />
           </svg>
           <span>{{ 'Dashboard' | t }}</span>
         </a>
-        <a class="dashboard-tab" routerLink="/guests">
+        <a
+          class="dashboard-tab"
+          [class.active]="currentView === 'guests'"
+          [routerLink]="['/event', currentEvent.id, 'guests']"
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m7-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm9-5v6m3-3h-6" />
           </svg>
           <span>{{ 'Guests' | t }}</span>
         </a>
-        <a class="dashboard-tab" routerLink="/budget">
+        <a
+          class="dashboard-tab"
+          [class.active]="currentView === 'budget'"
+          [routerLink]="['/event', currentEvent.id, 'budget']"
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="5" y="3" width="14" height="18" rx="2" />
             <path d="M9 8h6m-6 4h6m-6 4h3m-6-13v18" />
           </svg>
           <span>{{ 'Expenses' | t }}</span>
         </a>
-        <a class="dashboard-tab" routerLink="/gifts">
+        <a
+          class="dashboard-tab"
+          [class.active]="currentView === 'gifts'"
+          [routerLink]="['/event', currentEvent.id, 'gifts']"
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 10h16v10H4zM3 7h18v3H3zm9 0v13m0-13c-1-3-5-4-5-1.5S10 7 12 7zm0 0c1-3 5-4 5-1.5S14 7 12 7z" />
           </svg>
           <span>{{ 'Wedding Gift' | t }}</span>
         </a>
-        <a class="dashboard-tab" routerLink="/templates">
+        <a
+          class="dashboard-tab"
+          [class.active]="currentView === 'templates'"
+          [routerLink]="['/event', currentEvent.id, 'templates']"
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="m3 20 4-1 11-11-3-3L4 16l-1 4zm10-13 3 3M14 4l2-2 4 4-2 2M4 20h16" />
           </svg>
           <span>{{ 'Template' | t }}</span>
         </a>
-        <a class="dashboard-tab add-template-tab" routerLink="/templates">
+        <a
+          class="dashboard-tab add-template-tab"
+          [class.active]="currentView === 'addTemplate'"
+          [routerLink]="['/event', currentEvent.id, 'templates', 'add']"
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg>
           <span>{{ 'Add Template' | t }}</span>
         </a>
       </nav>
+    }
+    <app-account-menu />
+  </header>
 
+  @if (event(); as currentEvent) {
+    <main class="dashboard-main">
+      @if (currentView === 'guests') {
+        <app-guests-page />
+      } @else if (currentView === 'budget') {
+        <app-budget-page />
+      } @else if (currentView === 'gifts') {
+        <app-gifts-page />
+      } @else if (currentView === 'templates') {
+        <app-templates-page mode="editor" />
+      } @else if (currentView === 'addTemplate') {
+        <app-templates-page mode="catalog" />
+      }
+
+      @if (currentView === 'dashboard') {
       <section class="dashboard-title-row">
         <div>
           <p class="dashboard-overline">{{ currentEvent.type | t }}</p>
-          <h1>{{ currentEvent.name }} {{ 'Dashboard' | t }}</h1>
+          <h1>{{ currentEvent.name }}</h1>
           <p class="dashboard-event-meta">
             {{ eventDate(currentEvent) + 'T12:00:00Z' | date: 'MMMM d, y' : '+0000' }}
             · {{ currentEvent.details.venue }}, {{ currentEvent.details.city }}
@@ -157,16 +193,19 @@
               {{ 'Confirmed' | t }}: {{ confirmedPercent() }}%
             </div>
             <div
-              class="guest-pie"
+              class="guest-pie chart-tooltip"
               [style.background]="guestStatusBackground()"
               role="img"
+              tabindex="0"
+              [attr.data-tooltip]="
+                ('Confirmed' | t) + ': ' + confirmedCount() + ' (' + confirmedPercent() + '%) · ' +
+                ('Pending' | t) + ': ' + pendingCount() + ' (' + pendingPercent() + '%) · ' +
+                ('Declined' | t) + ': ' + declinedCount() + ' (' + declinedPercent() + '%)'
+              "
               [attr.aria-label]="
-                confirmedCount() +
-                ' confirmed, ' +
-                pendingCount() +
-                ' pending, ' +
-                declinedCount() +
-                ' declined'
+                ('Confirmed' | t) + ': ' + confirmedCount() + ' (' + confirmedPercent() + '%), ' +
+                ('Pending' | t) + ': ' + pendingCount() + ' (' + pendingPercent() + '%), ' +
+                ('Declined' | t) + ': ' + declinedCount() + ' (' + declinedPercent() + '%)'
               "
             ></div>
             <div class="guest-chart-note pending-note">
@@ -174,9 +213,42 @@
             </div>
           </div>
           <ul class="chart-legend">
-            <li><span class="legend-dot green"></span>{{ 'Confirmed' | t }}</li>
-            <li><span class="legend-dot orange"></span>{{ 'Pending' | t }}</li>
-            <li><span class="legend-dot red"></span>{{ 'Declined' | t }}</li>
+            <li
+              class="chart-tooltip"
+              tabindex="0"
+              [attr.data-tooltip]="
+                ('Confirmed' | t) + ': ' + confirmedCount() + ' (' + confirmedPercent() + '%)'
+              "
+              [attr.aria-label]="
+                ('Confirmed' | t) + ': ' + confirmedCount() + ' (' + confirmedPercent() + '%)'
+              "
+            >
+              <span class="legend-dot green"></span>{{ 'Confirmed' | t }}
+            </li>
+            <li
+              class="chart-tooltip"
+              tabindex="0"
+              [attr.data-tooltip]="
+                ('Pending' | t) + ': ' + pendingCount() + ' (' + pendingPercent() + '%)'
+              "
+              [attr.aria-label]="
+                ('Pending' | t) + ': ' + pendingCount() + ' (' + pendingPercent() + '%)'
+              "
+            >
+              <span class="legend-dot orange"></span>{{ 'Pending' | t }}
+            </li>
+            <li
+              class="chart-tooltip"
+              tabindex="0"
+              [attr.data-tooltip]="
+                ('Declined' | t) + ': ' + declinedCount() + ' (' + declinedPercent() + '%)'
+              "
+              [attr.aria-label]="
+                ('Declined' | t) + ': ' + declinedCount() + ' (' + declinedPercent() + '%)'
+              "
+            >
+              <span class="legend-dot red"></span>{{ 'Declined' | t }}
+            </li>
           </ul>
         </article>
 
@@ -187,9 +259,15 @@
               <li><span class="legend-dot" [style.background]="bar.color"></span>{{ bar.label | t }}</li>
             }
           </ul>
-          <div class="bar-chart" role="img" [attr.aria-label]="'Financial Overview' | t">
+          <div class="bar-chart" role="group" [attr.aria-label]="'Financial Overview' | t">
             @for (bar of financialBars(); track bar.label) {
-              <div class="bar-column">
+              <div
+                class="bar-column chart-tooltip"
+                role="img"
+                tabindex="0"
+                [attr.data-tooltip]="(bar.label | t) + ': ' + (bar.amount | money)"
+                [attr.aria-label]="(bar.label | t) + ': ' + (bar.amount | money)"
+              >
                 <span class="bar-value">{{ bar.amount | money }}</span>
                 <div class="bar-track">
                   <span
@@ -209,7 +287,12 @@
           <div class="category-chart">
             <ul class="category-legend">
               @for (category of expenseCategories(); track category.name; let index = $index) {
-                <li>
+                <li
+                  class="chart-tooltip"
+                  tabindex="0"
+                  [attr.data-tooltip]="(category.name | t) + ': ' + (category.amount | money)"
+                  [attr.aria-label]="(category.name | t) + ': ' + (category.amount | money)"
+                >
                   <span class="legend-dot" [class]="'category-dot category-' + index % 6"></span>
                   <span>{{ category.name | t }}</span>
                   <strong>{{ category.amount | money }}</strong>
@@ -219,10 +302,16 @@
               }
             </ul>
             <div
-              class="category-pie"
+              class="category-pie chart-tooltip"
               [style.background]="categoryBackground()"
               role="img"
-              [attr.aria-label]="'Expense Categories' | t"
+              tabindex="0"
+              [attr.data-tooltip]="
+                ('Total Expenses (Actual)' | t) + ': ' + (categoryExpenseTotal() | money)
+              "
+              [attr.aria-label]="
+                ('Total Expenses (Actual)' | t) + ': ' + (categoryExpenseTotal() | money)
+              "
             ></div>
           </div>
         </article>
@@ -269,6 +358,7 @@
           </div>
         </article>
       </section>
+      }
     </main>
   }
 </div>

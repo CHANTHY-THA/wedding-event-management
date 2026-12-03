@@ -26,6 +26,8 @@ export class ExpenseFormDialog {
   protected readonly vendors = this.data.vendors;
   protected readonly isEditing = computed(() => this.expense() !== null);
   protected readonly confirmingDelete = signal(false);
+  protected readonly isSaving = signal(false);
+  protected readonly actionError = signal('');
   protected readonly draft = linkedSignal<NewBudgetExpense>(() => {
     const expense = this.expense();
     if (expense) {
@@ -35,12 +37,17 @@ export class ExpenseFormDialog {
     return {
       name: '',
       vendorId: null,
+      vendorName: '',
       category: BUDGET_CATEGORIES[0],
       estimated: 0,
       paid: 0,
       dueDate: '',
       notes: '',
     };
+  });
+  protected readonly hasUnlistedVendor = computed(() => {
+    const vendorId = this.draft().vendorId;
+    return vendorId !== null && !this.vendors().some((vendor) => vendor.id === vendorId);
   });
   protected readonly isValid = computed(() => isValidExpense(this.draft()));
 
@@ -71,14 +78,24 @@ export class ExpenseFormDialog {
       return;
     }
     const vendorId = target.value ? Number(target.value) : null;
-    this.draft.update((draft) => ({ ...draft, vendorId }));
+    this.draft.update((draft) => ({
+      ...draft,
+      vendorId,
+      vendorName: this.data.findVendor(vendorId)?.name ?? '',
+    }));
   }
 
   protected markFullyPaid(): void {
     this.draft.update((draft) => ({ ...draft, paid: draft.estimated }));
   }
 
-  protected submit(): void {
+  protected close(): void {
+    if (!this.isSaving()) {
+      this.closed.emit();
+    }
+  }
+
+  protected async submit(): Promise<void> {
     const draft = this.draft();
     const details: NewBudgetExpense = {
       ...draft,
@@ -90,17 +107,26 @@ export class ExpenseFormDialog {
     }
 
     const expense = this.expense();
-    if (expense) {
-      this.data.updateExpense({ ...details, id: expense.id });
-      this.toast.show(`${details.name} saved`);
-    } else {
-      this.data.addExpense(details);
-      this.toast.show(`${details.name} added to the budget`);
+    this.isSaving.set(true);
+    this.actionError.set('');
+    try {
+      if (expense) {
+        await this.data.updateExpense({ ...details, id: expense.id });
+        this.toast.show(`${details.name} saved`);
+      } else {
+        await this.data.addExpense(details);
+        this.toast.show(`${details.name} added to the budget`);
+      }
+      this.closed.emit();
+    } catch {
+      this.actionError.set('Could not save budget item. Please try again.');
+      this.toast.show('Could not save budget item. Please try again.', 'danger');
+    } finally {
+      this.isSaving.set(false);
     }
-    this.closed.emit();
   }
 
-  protected delete(): void {
+  protected async delete(): Promise<void> {
     const expense = this.expense();
     if (!expense) {
       return;
@@ -109,8 +135,17 @@ export class ExpenseFormDialog {
       this.confirmingDelete.set(true);
       return;
     }
-    this.data.removeExpense(expense.id);
-    this.toast.show(`${expense.name} removed from the budget`, 'info');
-    this.closed.emit();
+    this.isSaving.set(true);
+    this.actionError.set('');
+    try {
+      await this.data.removeExpense(expense.id);
+      this.toast.show(`${expense.name} removed from the budget`, 'info');
+      this.closed.emit();
+    } catch {
+      this.actionError.set('Could not delete budget item. Please try again.');
+      this.toast.show('Could not delete budget item. Please try again.', 'danger');
+    } finally {
+      this.isSaving.set(false);
+    }
   }
 }

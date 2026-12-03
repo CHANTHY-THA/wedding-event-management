@@ -47,7 +47,7 @@ export class AuthService {
       );
       this.session.set(session);
       this.loaded = Promise.resolve();
-      await this.loadManagedGuests(session);
+      await this.loadAccountData(session);
       return { ok: true };
     } catch (error) {
       return { ok: false, message: loginErrorMessage(error) };
@@ -56,7 +56,10 @@ export class AuthService {
 
   logout(): void {
     this.session.set(null);
+    this.weddingData.clearEvents();
     this.weddingData.clearGuests();
+    this.weddingData.clearBudget();
+    this.weddingData.clearGifts();
     // The cookie is cleared by the server; if that fails, the session still expires on its own.
     this.http.post('/api/auth/logout', {}).subscribe({ error: () => undefined });
   }
@@ -65,17 +68,24 @@ export class AuthService {
     try {
       const session = await firstValueFrom(this.http.get<AdminSession>('/api/auth/me'));
       this.session.set(session);
-      await this.loadManagedGuests(session);
+      await this.loadAccountData(session);
     } catch {
       // Not signed in (401) or the API is unreachable: treat both as signed out.
       this.session.set(null);
     }
   }
 
-  private loadManagedGuests(session: AdminSession): Promise<void> {
-    return session.role === 'couple' || session.role === 'planner'
-      ? this.weddingData.ensureGuestsLoaded()
-      : Promise.resolve();
+  private async loadAccountData(session: AdminSession): Promise<void> {
+    const requests: Promise<void>[] = [];
+    if (session.role === 'couple' || session.role === 'planner') {
+      requests.push(this.weddingData.ensureEventsLoaded());
+      requests.push(this.weddingData.ensureGuestsLoaded());
+      requests.push(this.weddingData.ensureBudgetLoaded());
+    }
+    if (session.role === 'couple' || session.role === 'helper') {
+      requests.push(this.weddingData.ensureGiftsLoaded());
+    }
+    await Promise.all(requests);
   }
 }
 

@@ -1,14 +1,14 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
 .template-current {
   margin: -8px 0 20px;
   color: var(--color-muted);
   font-size: 14px;
 }
 
-.template-current strong {
-  color: var(--color-ink);
-}
-
-// Cards keep a fixed width so the phone-sized previews scale by a fixed amount.
 .template-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, 260px);
@@ -39,7 +39,6 @@
   box-shadow: 0 0 0 2px var(--color-gold);
 }
 
-// The guest page is drawn at a 390 × 760 phone size, then scaled down to the card width.
 .template-preview {
   position: relative;
   height: 506px;
@@ -58,11 +57,16 @@
 
 .template-empty {
   display: grid;
-  height: 100%;
+  min-height: 120px;
   margin: 0;
   place-items: center;
   color: var(--color-muted);
   font-size: 14px;
+  text-align: center;
+}
+
+.template-preview .template-empty {
+  height: 100%;
 }
 
 .template-badge {
@@ -74,7 +78,7 @@
   background: var(--color-gold);
   box-shadow: 0 6px 14px rgb(0 0 0 / 20%);
   color: #fff;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -122,7 +126,7 @@
   border-radius: 6px;
   background: var(--color-danger-soft);
   color: var(--color-danger);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -155,4 +159,10 @@
 
 .button-buy:hover:not(:disabled) {
   box-shadow: 0 6px 16px rgb(162 67 59 / 28%);
+}
+
+@media (max-width: 640px) {
+  .template-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -6,6 +6,13 @@ export type GuestCsvResult =
 
 /** Parses guest rows from CSV text. Rows with a missing name or invalid party counts are skipped. */
 export function parseGuestCsv(contents: string): GuestCsvResult {
+  if (contents.includes('\uFFFD')) {
+    return {
+      ok: false,
+      error: 'The CSV contains unreadable text. Save it as CSV UTF-8 and import it again.',
+    };
+  }
+
   const rows = parseCsv(contents);
   if (rows === null) {
     return {
@@ -24,10 +31,24 @@ export function parseGuestCsv(contents: string): GuestCsvResult {
       .toLowerCase()
       .replace(/[\s_-]/g, ''),
   );
-  if (!headers.includes('name')) {
+  const primaryNameKey = headers.includes('khmername')
+    ? 'khmername'
+    : headers.includes('name')
+      ? 'name'
+      : 'englishname';
+  const alternateNameKey = headers.includes('englishname')
+    ? 'englishname'
+    : headers.includes('nickname')
+      ? 'nickname'
+      : '';
+  if (
+    !headers.includes('khmername') &&
+    !headers.includes('name') &&
+    !headers.includes('englishname')
+  ) {
     return {
       ok: false,
-      error: 'The CSV needs a "name" header. See the example columns above the import button.',
+      error: 'The CSV needs a "Khmer Name", "Name", or "English Name" header.',
     };
   }
 
@@ -41,16 +62,23 @@ export function parseGuestCsv(contents: string): GuestCsvResult {
     if (row.every((value) => !value.trim())) {
       continue;
     }
+    const name = read(row, primaryNameKey) || (alternateNameKey ? read(row, alternateNameKey) : '');
+    if (/^\?+(?:\s+\?+)*$/.test(name)) {
+      return {
+        ok: false,
+        error: 'Khmer names became question marks. Save the file as CSV UTF-8 and import it again.',
+      };
+    }
     const partySize = Number(read(row, 'partysize') || 1);
     const plusOnes = Number(read(row, 'plusones') || 0);
     const children = Number(read(row, 'children') || 0);
-    if (!read(row, 'name') || !isValidParty(partySize, plusOnes, children)) {
+    if (!name || !isValidParty(partySize, plusOnes, children)) {
       skipped++;
       continue;
     }
     const side = read(row, 'side').toLowerCase();
     guests.push({
-      name: read(row, 'name'),
+      name,
       group: read(row, 'group') || 'Imported guests',
       partySize,
       plusOnes,
@@ -63,8 +91,8 @@ export function parseGuestCsv(contents: string): GuestCsvResult {
         .split(';')
         .map((tag) => tag.trim())
         .filter(Boolean),
-      ...(headers.includes('nickname') || headers.includes('englishname')
-        ? { nickname: read(row, headers.includes('nickname') ? 'nickname' : 'englishname') }
+      ...(alternateNameKey && alternateNameKey !== primaryNameKey
+        ? { nickname: read(row, alternateNameKey) }
         : {}),
       ...(headers.includes('wish') ? { wish: read(row, 'wish') } : {}),
       ...(headers.includes('note') ? { note: read(row, 'note') } : {}),

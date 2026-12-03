@@ -85,7 +85,7 @@ export function filterExpenses(
     const matchesQuery =
       !query ||
       expense.name.toLowerCase().includes(query) ||
-      vendorName(expense.vendorId).toLowerCase().includes(query) ||
+      (vendorName(expense.vendorId) || expense.vendorName || '').toLowerCase().includes(query) ||
       expense.notes.toLowerCase().includes(query);
     const matchesCategory = category === 'all' || expense.category === category;
     const matchesStatus = status === 'all' || paymentStatus(expense) === status;

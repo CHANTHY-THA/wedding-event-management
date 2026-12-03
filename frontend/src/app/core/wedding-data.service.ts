@@ -3,10 +3,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
-  BUDGET_TOTAL,
   GALLERY_SHARE_CODE,
-  SEED_EXPENSES,
-  SEED_GIFTS,
   SEED_INVITATION,
   SEED_PHOTOS,
   SEED_SCHEDULE,
@@ -19,10 +16,12 @@ import {
 } from './wedding-seed-data';
 import { amountDue, summarizeByCategory, upcomingPayments } from '../shared/utils/budget';
 import {
+  BudgetData,
   BudgetExpense,
   GiftRecord,
   Guest,
   GuestRsvp,
+  GiftGuestOption,
   InvitationSettings,
   NewBudgetExpense,
   NewGiftRecord,
@@ -47,8 +46,6 @@ interface WeddingWorkspace {
   schedule: ScheduleItem[];
   photos: WeddingPhoto[];
   invitation: InvitationSettings;
-  budgetTotal: number;
-  expenses: BudgetExpense[];
   vendors: Vendor[];
   tables: SeatingTable[];
   gifts: GiftRecord[];
@@ -80,6 +77,7 @@ export class WeddingDataService {
       coverPhotoUrl: '/images/cover.jpg',
       venueAddress: WEDDING_DETAILS.venue,
       mapUrl: '',
+      programAgenda: [],
       archived: false,
       managers: [],
     },
@@ -89,6 +87,11 @@ export class WeddingDataService {
     () => this.events().find((event) => event.id === this.activeEventId()) ?? null,
   );
   private readonly workspaceStates = new Map<string, WeddingWorkspace>();
+  readonly eventsLoading = signal(false);
+  readonly eventsError = signal('');
+  readonly eventsLoaded = signal(false);
+  private eventsLoadPromise: Promise<void> | null = null;
+  private eventsLoadGeneration = 0;
 
   /** Guests come from the API; the list starts empty until loadGuests() finishes. */
   readonly guests = signal<Guest[]>([]);
@@ -115,8 +118,13 @@ export class WeddingDataService {
   }
   readonly invitation = signal<InvitationSettings>(structuredClone(SEED_INVITATION));
 
-  readonly budgetTotal = signal(BUDGET_TOTAL);
-  readonly expenses = signal<BudgetExpense[]>(structuredClone(SEED_EXPENSES));
+  readonly budgetTotal = signal(0);
+  readonly expenses = signal<BudgetExpense[]>([]);
+  readonly budgetLoading = signal(false);
+  readonly budgetError = signal('');
+  readonly budgetLoaded = signal(false);
+  private budgetLoadPromise: Promise<void> | null = null;
+  private budgetLoadGeneration = 0;
   readonly budgetCategories = computed(() => summarizeByCategory(this.expenses()));
   readonly budgetPlanned = computed(() =>
     this.expenses().reduce((total, expense) => total + expense.estimated, 0),
@@ -134,7 +142,13 @@ export class WeddingDataService {
 
   readonly vendors = signal<Vendor[]>(structuredClone(SEED_VENDORS));
   readonly tables = signal<SeatingTable[]>(structuredClone(SEED_TABLES));
-  readonly gifts = signal<GiftRecord[]>(structuredClone(SEED_GIFTS));
+  readonly gifts = signal<GiftRecord[]>([]);
+  readonly giftGuests = signal<GiftGuestOption[]>([]);
+  readonly giftsLoading = signal(false);
+  readonly giftsError = signal('');
+  private giftsLoaded = false;
+  private giftsLoadPromise: Promise<void> | null = null;
+  private giftsLoadGeneration = 0;
 
   readonly galleryShareCode = GALLERY_SHARE_CODE;
   readonly galleryOpen = signal(true);
@@ -197,109 +211,127 @@ export class WeddingDataService {
     });
   }
 
-  createEvent(details: NewWeddingEvent): WeddingEventRecord {
-    const name = details.name.trim();
-    const type = details.type.trim();
-    const partnerOne = details.partnerOne.trim();
-    const partnerTwo = details.partnerTwo.trim();
-    const venue = details.venue.trim();
-    const city = details.city.trim();
-    if (
-      !name ||
-      !type ||
-      !partnerOne ||
-      !partnerTwo ||
-      !venue ||
-      !city ||
-      !details.date ||
-      !details.time
-    ) {
-      throw new Error('All event fields are required.');
+  ensureEventsLoaded(): Promise<void> {
+    if (this.eventsLoaded()) {
+      return Promise.resolve();
     }
+    if (!this.eventsLoadPromise) {
+      const request = this.fetchEvents(this.eventsLoadGeneration);
+      this.eventsLoadPromise = request;
+      void request.finally(() => {
+        if (this.eventsLoadPromise === request) {
+          this.eventsLoadPromise = null;
+        }
+      });
+    }
+    return this.eventsLoadPromise;
+  }
 
-    const event: WeddingEventRecord = {
-      id: crypto.randomUUID(),
-      name,
-      type,
-      time: details.time,
-      details: {
-        partnerOne,
-        partnerTwo,
-        date: details.date,
-        venue,
-        city,
-        rsvpDeadline: details.rsvpDeadline || details.date,
-      },
-      coverPhotoUrl: details.coverPhotoUrl,
-      venueAddress: details.venueAddress.trim(),
-      mapUrl: details.mapUrl.trim(),
-      archived: false,
-      managers: [],
-    };
+  async loadEvents(): Promise<void> {
+    this.eventsLoadGeneration += 1;
+    this.eventsLoaded.set(false);
+    this.eventsLoadPromise = null;
+    await this.ensureEventsLoaded();
+  }
+
+  private async fetchEvents(generation: number): Promise<void> {
+    this.eventsLoading.set(true);
+    this.eventsError.set('');
+    try {
+      const events = await firstValueFrom(this.http.get<WeddingEventRecord[]>('/api/events'));
+      if (generation !== this.eventsLoadGeneration) {
+        return;
+      }
+
+      const activeId = this.activeEventId();
+      const currentWorkspace = activeId ? this.captureWorkspace() : null;
+      this.events.set(events);
+      if (activeId && events.some((event) => event.id === activeId && !event.archived)) {
+        if (currentWorkspace) {
+          this.workspaceStates.set(activeId, currentWorkspace);
+        }
+        this.activeEventId.set('');
+        this.activateEvent(activeId);
+      } else {
+        const firstActiveEvent = events.find((event) => !event.archived);
+        this.activeEventId.set('');
+        if (firstActiveEvent) {
+          this.activateEvent(firstActiveEvent.id);
+        } else {
+          this.resetEventWorkspace();
+        }
+      }
+      this.eventsLoaded.set(true);
+    } catch {
+      if (generation === this.eventsLoadGeneration) {
+        this.eventsError.set('Could not load events. Please try again.');
+        this.events.set([]);
+        this.resetEventWorkspace();
+      }
+    } finally {
+      if (generation === this.eventsLoadGeneration) {
+        this.eventsLoading.set(false);
+      }
+    }
+  }
+
+  clearEvents(): void {
+    this.eventsLoadGeneration += 1;
+    this.events.set([]);
+    this.eventsLoaded.set(false);
+    this.eventsLoading.set(false);
+    this.eventsError.set('');
+    this.eventsLoadPromise = null;
+    this.resetEventWorkspace();
+  }
+
+  private resetEventWorkspace(): void {
+    this.workspaceStates.clear();
+    this.activeEventId.set('');
+    this.applyWorkspace(this.emptyWorkspace(WEDDING_DETAILS));
+  }
+
+  async createEvent(details: NewWeddingEvent): Promise<WeddingEventRecord> {
+    await this.ensureEventsLoaded();
+    if (!this.eventsLoaded()) {
+      throw new Error('Events could not be loaded. Please try again.');
+    }
+    const input = this.normalizeEventDetails(details);
+    const event = await firstValueFrom(this.http.post<WeddingEventRecord>('/api/events', input));
     this.events.update((events) => [...events, event]);
     this.workspaceStates.set(event.id, this.emptyWorkspace(event.details));
     this.activateEvent(event.id);
     return event;
   }
 
-  updateEvent(id: string, details: NewWeddingEvent): boolean {
+  async updateEvent(id: string, details: NewWeddingEvent): Promise<boolean> {
     const current = this.events().find((event) => event.id === id);
     if (!current) {
       return false;
     }
 
-    const name = details.name.trim();
-    const type = details.type.trim();
-    const partnerOne = details.partnerOne.trim();
-    const partnerTwo = details.partnerTwo.trim();
-    const venue = details.venue.trim();
-    const city = details.city.trim();
-    if (
-      !name ||
-      !type ||
-      !partnerOne ||
-      !partnerTwo ||
-      !venue ||
-      !city ||
-      !details.date ||
-      !details.time
-    ) {
-      throw new Error('All event fields are required.');
-    }
-
-    const updated: WeddingEventRecord = {
-      ...current,
-      name,
-      type,
-      time: details.time,
-      details: {
-        partnerOne,
-        partnerTwo,
-        date: details.date,
-        venue,
-        city,
-        rsvpDeadline: details.rsvpDeadline || details.date,
-      },
-      coverPhotoUrl: details.coverPhotoUrl,
-      venueAddress: details.venueAddress.trim(),
-      mapUrl: details.mapUrl.trim(),
-    };
+    const updated = await firstValueFrom(
+      this.http.put<WeddingEventRecord>(
+        `/api/events/${encodeURIComponent(id)}`,
+        this.normalizeEventDetails(details),
+      ),
+    );
     this.events.update((events) => events.map((event) => (event.id === id ? updated : event)));
     if (id === this.activeEventId()) {
       this.invitation.update((invitation) => ({
         ...invitation,
-        nameOne: partnerOne,
-        nameTwo: partnerTwo,
+        nameOne: updated.details.partnerOne,
+        nameTwo: updated.details.partnerTwo,
         coverPhotoUrl: details.coverPhotoUrl,
-        ceremonyTime: details.time,
-        venueAddress: details.venueAddress.trim(),
-        mapUrl: details.mapUrl.trim(),
+        ceremonyTime: updated.time,
+        venueAddress: updated.venueAddress,
+        mapUrl: updated.mapUrl,
       }));
     }
     return true;
   }
 
-  addEventManager(id: string, email: string): boolean {
+  async addEventManager(id: string, email: string): Promise<boolean> {
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       return false;
@@ -308,27 +340,75 @@ export class WeddingDataService {
     if (!event || event.managers.includes(normalizedEmail)) {
       return false;
     }
-    this.events.update((events) =>
-      events.map((entry) =>
-        entry.id === id ? { ...entry, managers: [...entry.managers, normalizedEmail] } : entry,
-      ),
+    const updated = await firstValueFrom(
+      this.http.post<WeddingEventRecord>(`/api/events/${encodeURIComponent(id)}/managers`, {
+        email: normalizedEmail,
+      }),
     );
+    this.replaceEvent(updated);
     return true;
   }
 
-  removeEventManager(id: string, email: string): boolean {
+  async removeEventManager(id: string, email: string): Promise<boolean> {
     const event = this.events().find((entry) => entry.id === id);
     if (!event?.managers.includes(email)) {
       return false;
     }
-    this.events.update((events) =>
-      events.map((entry) =>
-        entry.id === id
-          ? { ...entry, managers: entry.managers.filter((manager) => manager !== email) }
-          : entry,
+    const updated = await firstValueFrom(
+      this.http.request<WeddingEventRecord>(
+        'DELETE',
+        `/api/events/${encodeURIComponent(id)}/managers`,
+        { body: { email } },
       ),
     );
+    this.replaceEvent(updated);
     return true;
+  }
+
+  private replaceEvent(updated: WeddingEventRecord): void {
+    this.events.update((events) =>
+      events.map((event) => (event.id === updated.id ? updated : event)),
+    );
+  }
+
+  private normalizeEventDetails(details: NewWeddingEvent): NewWeddingEvent {
+    const name = details.name.trim();
+    const type = details.type.trim();
+    const partnerOne = details.partnerOne.trim();
+    const partnerTwo = details.partnerTwo.trim();
+    const venue = details.venue.trim();
+    const city = details.city.trim();
+    if (
+      !name ||
+      !type ||
+      !partnerOne ||
+      !partnerTwo ||
+      !venue ||
+      !city ||
+      !details.date ||
+      !details.time
+    ) {
+      throw new Error('All event fields are required.');
+    }
+    return {
+      ...details,
+      name,
+      type,
+      partnerOne,
+      partnerTwo,
+      venue,
+      city,
+      venueAddress: details.venueAddress.trim(),
+      mapUrl: details.mapUrl.trim(),
+      programAgenda: details.programAgenda.map((day) => ({
+        date: day.date,
+        programs: day.programs.map((program) => ({
+          name: program.name.trim(),
+          time: program.time,
+        })),
+      })),
+      rsvpDeadline: details.rsvpDeadline || details.date,
+    };
   }
 
   activateEvent(id: string): boolean {
@@ -346,15 +426,18 @@ export class WeddingDataService {
     return true;
   }
 
-  archiveEvent(id: string): boolean {
+  async archiveEvent(id: string): Promise<boolean> {
     const openEvents = this.events().filter((event) => !event.archived);
     if (openEvents.length <= 1 || !openEvents.some((event) => event.id === id)) {
       return false;
     }
 
-    this.events.update((events) =>
-      events.map((event) => (event.id === id ? { ...event, archived: true } : event)),
+    const updated = await firstValueFrom(
+      this.http.patch<WeddingEventRecord>(`/api/events/${encodeURIComponent(id)}/archive`, {
+        archived: true,
+      }),
     );
+    this.replaceEvent(updated);
     if (id === this.activeEventId()) {
       const nextEvent = openEvents.find((event) => event.id !== id);
       if (nextEvent) {
@@ -364,22 +447,29 @@ export class WeddingDataService {
     return true;
   }
 
-  restoreEvent(id: string): boolean {
+  async restoreEvent(id: string): Promise<boolean> {
     if (!this.events().some((event) => event.id === id && event.archived)) {
       return false;
     }
-    this.events.update((events) =>
-      events.map((event) => (event.id === id ? { ...event, archived: false } : event)),
+    const updated = await firstValueFrom(
+      this.http.patch<WeddingEventRecord>(`/api/events/${encodeURIComponent(id)}/archive`, {
+        archived: false,
+      }),
     );
+    this.replaceEvent(updated);
+    if (!this.activeEventId()) {
+      this.activateEvent(id);
+    }
     return true;
   }
 
-  deleteEvent(id: string): boolean {
+  async deleteEvent(id: string): Promise<boolean> {
     const event = this.events().find((entry) => entry.id === id);
     if (!event) {
       return false;
     }
     const remainingActive = this.events().filter((entry) => !entry.archived && entry.id !== id);
+    await firstValueFrom(this.http.delete<void>(`/api/events/${encodeURIComponent(id)}`));
 
     if (id === this.activeEventId()) {
       const nextEvent = remainingActive[0];
@@ -406,8 +496,6 @@ export class WeddingDataService {
       schedule: this.schedule(),
       photos: this.photos(),
       invitation: this.invitation(),
-      budgetTotal: this.budgetTotal(),
-      expenses: this.expenses(),
       vendors: this.vendors(),
       tables: this.tables(),
       gifts: this.gifts(),
@@ -429,8 +517,6 @@ export class WeddingDataService {
         nameTwo: details.partnerTwo,
         coverPhotoUrl: '/images/cover.jpg',
       },
-      budgetTotal: 0,
-      expenses: [],
       vendors: [],
       tables: [],
       gifts: [],
@@ -445,9 +531,12 @@ export class WeddingDataService {
     this.disabledGuests.set(workspace.disabledGuests);
     this.schedule.set(workspace.schedule);
     this.photos.set(workspace.photos);
-    this.invitation.set(workspace.invitation);
-    this.budgetTotal.set(workspace.budgetTotal);
-    this.expenses.set(workspace.expenses);
+    const savedInvitation: Partial<InvitationSettings> = workspace.invitation ?? {};
+    this.invitation.set({
+      ...structuredClone(SEED_INVITATION),
+      ...savedInvitation,
+      dressCodeColors: [...(savedInvitation.dressCodeColors ?? SEED_INVITATION.dressCodeColors)],
+    });
     this.vendors.set(workspace.vendors);
     this.tables.set(workspace.tables);
     this.gifts.set(workspace.gifts);
@@ -509,6 +598,122 @@ export class WeddingDataService {
     this.disabledGuests.set([]);
     this.guestsLoaded = false;
     this.guestsError.set('');
+  }
+
+  ensureGiftsLoaded(): Promise<void> {
+    if (this.giftsLoaded) {
+      return Promise.resolve();
+    }
+    if (!this.giftsLoadPromise) {
+      const request = this.fetchGifts(this.giftsLoadGeneration);
+      this.giftsLoadPromise = request;
+      void request.finally(() => {
+        if (this.giftsLoadPromise === request) {
+          this.giftsLoadPromise = null;
+        }
+      });
+    }
+    return this.giftsLoadPromise!;
+  }
+
+  async loadGifts(): Promise<void> {
+    this.giftsLoadGeneration += 1;
+    this.giftsLoaded = false;
+    this.giftsLoadPromise = null;
+    await this.ensureGiftsLoaded();
+  }
+
+  private async fetchGifts(generation: number): Promise<void> {
+    this.giftsLoading.set(true);
+    this.giftsError.set('');
+    try {
+      const [gifts, giftGuests] = await Promise.all([
+        firstValueFrom(this.http.get<GiftRecord[]>('/api/gifts')),
+        firstValueFrom(this.http.get<GiftGuestOption[]>('/api/gifts/guests')),
+      ]);
+      if (generation !== this.giftsLoadGeneration) {
+        return;
+      }
+      this.gifts.set(gifts);
+      this.giftGuests.set(giftGuests);
+      this.giftsLoaded = true;
+    } catch {
+      if (generation === this.giftsLoadGeneration) {
+        this.giftsError.set('Could not load gifts. Please try again.');
+      }
+    } finally {
+      if (generation === this.giftsLoadGeneration) {
+        this.giftsLoading.set(false);
+      }
+    }
+  }
+
+  clearGifts(): void {
+    this.giftsLoadGeneration += 1;
+    this.gifts.set([]);
+    this.giftGuests.set([]);
+    this.giftsLoaded = false;
+    this.giftsError.set('');
+    this.giftsLoading.set(false);
+    this.giftsLoadPromise = null;
+    for (const [eventId, workspace] of this.workspaceStates) {
+      this.workspaceStates.set(eventId, { ...workspace, gifts: [] });
+    }
+  }
+
+  ensureBudgetLoaded(): Promise<void> {
+    if (this.budgetLoaded()) {
+      return Promise.resolve();
+    }
+    if (!this.budgetLoadPromise) {
+      const request = this.fetchBudget(this.budgetLoadGeneration);
+      this.budgetLoadPromise = request;
+      void request.finally(() => {
+        if (this.budgetLoadPromise === request) {
+          this.budgetLoadPromise = null;
+        }
+      });
+    }
+    return this.budgetLoadPromise!;
+  }
+
+  async loadBudget(): Promise<void> {
+    this.budgetLoadGeneration += 1;
+    this.budgetLoaded.set(false);
+    this.budgetLoadPromise = null;
+    await this.ensureBudgetLoaded();
+  }
+
+  private async fetchBudget(generation: number): Promise<void> {
+    this.budgetLoading.set(true);
+    this.budgetError.set('');
+    try {
+      const budget = await firstValueFrom(this.http.get<BudgetData>('/api/budget'));
+      if (generation !== this.budgetLoadGeneration) {
+        return;
+      }
+      this.budgetTotal.set(budget.total);
+      this.expenses.set(budget.expenses);
+      this.budgetLoaded.set(true);
+    } catch {
+      if (generation === this.budgetLoadGeneration) {
+        this.budgetError.set('Could not load budget. Please try again.');
+      }
+    } finally {
+      if (generation === this.budgetLoadGeneration) {
+        this.budgetLoading.set(false);
+      }
+    }
+  }
+
+  clearBudget(): void {
+    this.budgetLoadGeneration += 1;
+    this.budgetTotal.set(0);
+    this.expenses.set([]);
+    this.budgetLoaded.set(false);
+    this.budgetLoading.set(false);
+    this.budgetError.set('');
+    this.budgetLoadPromise = null;
   }
 
   async addGuest(details: NewGuest): Promise<Guest> {
@@ -621,7 +826,7 @@ export class WeddingDataService {
     return this.guests().find((guest) => guest.invitationToken === token);
   }
 
-  // ---- Everything below is still local data ----------------------------------------------
+  // ---- Local-only planning data; gifts use the API further down ---------------------------
 
   toggleTask(id: number): void {
     this.tasks.update((tasks) =>
@@ -663,26 +868,30 @@ export class WeddingDataService {
     this.schedule.update((items) => items.filter((entry) => entry.id !== id));
   }
 
-  setBudgetTotal(total: number): void {
-    if (Number.isFinite(total) && total >= 0) {
-      this.budgetTotal.set(total);
-    }
+  async setBudgetTotal(total: number): Promise<void> {
+    const saved = await firstValueFrom(this.http.put<{ total: number }>('/api/budget', { total }));
+    this.budgetTotal.set(saved.total);
   }
 
-  addExpense(expense: NewBudgetExpense): void {
-    this.expenses.update((expenses) => [
-      ...expenses,
-      { ...expense, id: Math.max(0, ...expenses.map((entry) => entry.id)) + 1 },
-    ]);
+  async addExpense(expense: NewBudgetExpense): Promise<BudgetExpense> {
+    const created = await firstValueFrom(
+      this.http.post<BudgetExpense>('/api/budget/expenses', expense),
+    );
+    this.expenses.update((expenses) => [...expenses, created]);
+    return created;
   }
 
-  updateExpense(updated: BudgetExpense): void {
+  async updateExpense(updated: BudgetExpense): Promise<void> {
+    const saved = await firstValueFrom(
+      this.http.put<BudgetExpense>(`/api/budget/expenses/${updated.id}`, updated),
+    );
     this.expenses.update((expenses) =>
-      expenses.map((entry) => (entry.id === updated.id ? { ...updated } : entry)),
+      expenses.map((entry) => (entry.id === saved.id ? saved : entry)),
     );
   }
 
-  removeExpense(id: number): void {
+  async removeExpense(id: number): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`/api/budget/expenses/${id}`, { body: {} }));
     this.expenses.update((expenses) => expenses.filter((entry) => entry.id !== id));
   }
 
@@ -703,13 +912,18 @@ export class WeddingDataService {
   }
 
   /** Removes a vendor and unlinks it from budget items and schedule events. */
-  removeVendor(id: number): void {
-    this.vendors.update((vendors) => vendors.filter((entry) => entry.id !== id));
-    this.expenses.update((expenses) =>
-      expenses.map((expense) =>
-        expense.vendorId === id ? { ...expense, vendorId: null } : expense,
+  async removeVendor(id: number): Promise<void> {
+    await this.ensureBudgetLoaded();
+    if (!this.budgetLoaded()) {
+      throw new Error('Budget items must load before a vendor can be removed.');
+    }
+    const linkedExpenses = this.expenses().filter((expense) => expense.vendorId === id);
+    await Promise.all(
+      linkedExpenses.map((expense) =>
+        this.updateExpense({ ...expense, vendorId: null, vendorName: '' }),
       ),
     );
+    this.vendors.update((vendors) => vendors.filter((entry) => entry.id !== id));
     this.schedule.update((items) =>
       items.map((item) =>
         item.vendorIds.includes(id)
@@ -743,24 +957,29 @@ export class WeddingDataService {
     );
   }
 
-  addGift(gift: NewGiftRecord): void {
-    this.gifts.update((gifts) => [...gifts, { ...gift, id: nextId(gifts) }]);
+  async addGift(gift: NewGiftRecord): Promise<GiftRecord> {
+    const created = await firstValueFrom(this.http.post<GiftRecord>('/api/gifts', gift));
+    this.gifts.update((gifts) => [...gifts, created]);
+    return created;
   }
 
-  updateGift(updated: GiftRecord): void {
-    this.gifts.update((gifts) =>
-      gifts.map((entry) => (entry.id === updated.id ? { ...updated } : entry)),
+  async updateGift(updated: GiftRecord): Promise<void> {
+    const saved = await firstValueFrom(
+      this.http.put<GiftRecord>(`/api/gifts/${updated.id}`, updated),
     );
+    this.gifts.update((gifts) => gifts.map((entry) => (entry.id === saved.id ? saved : entry)));
   }
 
-  removeGift(id: number): void {
+  async removeGift(id: number): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`/api/gifts/${id}`, { body: {} }));
     this.gifts.update((gifts) => gifts.filter((entry) => entry.id !== id));
   }
 
-  toggleGiftThanked(id: number): void {
-    this.gifts.update((gifts) =>
-      gifts.map((gift) => (gift.id === id ? { ...gift, thanked: !gift.thanked } : gift)),
+  async setGiftThanked(id: number, thanked: boolean): Promise<void> {
+    const saved = await firstValueFrom(
+      this.http.patch<GiftRecord>(`/api/gifts/${id}/thank-you`, { thanked }),
     );
+    this.gifts.update((gifts) => gifts.map((gift) => (gift.id === saved.id ? saved : gift)));
   }
 
   updateInvitation(changes: Partial<InvitationSettings>): void {

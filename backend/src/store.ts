@@ -26,8 +26,8 @@ interface OrderRow {
 /** A payment that turns up this long after its QR expired still unlocks the template. */
 const LATE_PAYMENT_HOURS = 24;
 
-/** The catalogue as one wedding sees it: what it owns, and the design its guests see. */
-export async function listTemplates(db: Db, weddingId: number) {
+/** The catalogue as a wedding member sees it, and the design its guests see. */
+export async function listTemplates(db: Db, weddingId: number, canUsePremium = false) {
   const templates = await db.query<{
     id: string;
     name: string;
@@ -38,12 +38,12 @@ export async function listTemplates(db: Db, weddingId: number) {
   }>(
     `SELECT t.id, t.name, t.description, t.price_cents AS "priceCents",
             t.list_price_cents AS "listPriceCents",
-            (t.price_cents = 0 OR e.template_id IS NOT NULL) AS owned
+            ($2::boolean OR t.price_cents = 0 OR e.template_id IS NOT NULL) AS owned
        FROM templates t
        LEFT JOIN entitlements e ON e.template_id = t.id AND e.wedding_id = $1
       WHERE t.on_sale OR e.template_id IS NOT NULL
       ORDER BY t.sort_order, t.id`,
-    [weddingId],
+    [weddingId, canUsePremium],
   );
   const [wedding] = await db.query<{ active_template_id: string }>(
     "SELECT active_template_id FROM weddings WHERE id = $1",
@@ -57,10 +57,10 @@ export async function createOrder(
   db: Db,
   provider: PaymentProvider,
   ttlMinutes: number,
-  buyer: { weddingId: number; userId: number },
+  buyer: { weddingId: number; userId: number; canUsePremium?: boolean },
   templateId: string,
 ): Promise<OrderRow> {
-  const { templates } = await listTemplates(db, buyer.weddingId);
+  const { templates } = await listTemplates(db, buyer.weddingId, buyer.canUsePremium);
   const template = templates.find((entry) => entry.id === templateId);
   if (!template) {
     throw new HttpError(404, "That template is not available.");
@@ -234,8 +234,9 @@ export async function setActiveTemplate(
   db: Db,
   weddingId: number,
   templateId: string,
+  canUsePremium = false,
 ): Promise<void> {
-  const { templates } = await listTemplates(db, weddingId);
+  const { templates } = await listTemplates(db, weddingId, canUsePremium);
   if (
     !templates.some((template) => template.id === templateId && template.owned)
   ) {
@@ -249,8 +250,16 @@ export async function setActiveTemplate(
 
 /** What a guest's invitation page needs from the server. Public, so it reveals nothing else. */
 export async function findInvitation(db: Db, token: string) {
-  const [invitation] = await db.query<{ templateId: string }>(
-    `SELECT w.active_template_id AS "templateId"
+  const [invitation] = await db.query<{
+    templateId: string;
+    name: string;
+    partySize: number;
+    rsvp: "Pending" | "Confirmed" | "Declined";
+    attendingCount: number;
+    mealChoice: string;
+  }>(
+    `SELECT w.active_template_id AS "templateId", g.name, g.party_size AS "partySize",
+            g.rsvp, g.attending_count AS "attendingCount", g.meal_choice AS "mealChoice"
        FROM guests g JOIN weddings w ON w.id = g.wedding_id
       WHERE g.invitation_token = $1 AND g.disabled_at IS NULL`,
     [token],
@@ -258,7 +267,67 @@ export async function findInvitation(db: Db, token: string) {
   if (!invitation) {
     throw new HttpError(404, "Invitation not found.");
   }
-  return invitation;
+  return {
+    templateId: invitation.templateId,
+    guest: {
+      name: invitation.name,
+      partySize: invitation.partySize,
+      rsvp: invitation.rsvp,
+      attendingCount: invitation.attendingCount,
+      mealChoice: invitation.mealChoice,
+    },
+  };
+}
+
+/** Saves the RSVP submitted by the holder of a guest's private invitation link. */
+export async function saveInvitationRsvp(
+  db: Db,
+  token: string,
+  input: unknown,
+): Promise<void> {
+  if (typeof input !== "object" || input === null) {
+    throw new HttpError(400, "A response is required.");
+  }
+  const body = input as Record<string, unknown>;
+  const status = body["status"];
+  const attendees = body["attendees"];
+  const mealChoice = body["mealChoice"];
+  if (status !== "Confirmed" && status !== "Declined") {
+    throw new HttpError(400, "Choose whether you can attend.");
+  }
+  if (typeof attendees !== "number" || !Number.isInteger(attendees) || attendees < 1) {
+    throw new HttpError(400, "Choose a valid guest count.");
+  }
+  if (typeof mealChoice !== "string" || mealChoice.trim().length > 100) {
+    throw new HttpError(400, "Choose a valid meal preference.");
+  }
+
+  const [guest] = await db.query<{ party_size: number }>(
+    `SELECT party_size FROM guests
+      WHERE invitation_token = $1 AND disabled_at IS NULL`,
+    [token],
+  );
+  if (!guest) {
+    throw new HttpError(404, "Invitation not found.");
+  }
+  if (attendees > guest.party_size) {
+    throw new HttpError(400, "The guest count exceeds this invitation.");
+  }
+
+  const updated = await db.query<{ id: number }>(
+    `UPDATE guests
+        SET rsvp = $2,
+            attending_count = CASE WHEN $2 = 'Confirmed' THEN $3 ELSE 0 END,
+            meal_choice = CASE WHEN $2 = 'Confirmed' THEN $4 ELSE '' END,
+            checked_in = false,
+            responded_at = now()
+      WHERE invitation_token = $1 AND disabled_at IS NULL AND party_size >= $3
+      RETURNING id`,
+    [token, status, attendees, mealChoice.trim()],
+  );
+  if (!updated.length) {
+    throw new HttpError(409, "This invitation changed. Please reload and try again.");
+  }
 }
 
 /** The order as the buyer's browser sees it. */

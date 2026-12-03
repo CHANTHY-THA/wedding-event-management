@@ -51,6 +51,11 @@ export interface GuestRsvp {
   mealChoice: string;
 }
 
+export interface PublicInvitation {
+  templateId: string;
+  guest: Pick<Guest, 'name' | 'partySize' | 'rsvp' | 'attendingCount' | 'mealChoice'>;
+}
+
 export interface ScheduleItem {
   id: number;
   title: string;
@@ -93,6 +98,16 @@ export interface WeddingDetails {
   rsvpDeadline: string;
 }
 
+export interface ProgramAgendaItem {
+  name: string;
+  time: string;
+}
+
+export interface ProgramAgendaDay {
+  date: string;
+  programs: ProgramAgendaItem[];
+}
+
 export interface WeddingEventRecord {
   id: string;
   name: string;
@@ -102,6 +117,7 @@ export interface WeddingEventRecord {
   coverPhotoUrl: string;
   venueAddress: string;
   mapUrl: string;
+  programAgenda: ProgramAgendaDay[];
   archived: boolean;
   managers: string[];
 }
@@ -118,6 +134,7 @@ export interface NewWeddingEvent {
   venueAddress: string;
   mapUrl: string;
   coverPhotoUrl: string;
+  programAgenda: ProgramAgendaDay[];
   rsvpDeadline?: string;
 }
 
@@ -131,6 +148,7 @@ export interface BudgetExpense {
   id: number;
   name: string;
   vendorId: number | null;
+  vendorName?: string;
   category: string;
   /** Expected total cost of the item. */
   estimated: number;
@@ -142,6 +160,11 @@ export interface BudgetExpense {
 }
 
 export type NewBudgetExpense = Omit<BudgetExpense, 'id'>;
+
+export interface BudgetData {
+  total: number;
+  expenses: BudgetExpense[];
+}
 
 export type PaymentStatus = 'Unpaid' | 'Partly paid' | 'Paid';
 
@@ -167,6 +190,7 @@ export interface GiftRecord {
   id: number;
   /** Guest party who gave it, or null for someone not on the guest list. */
   guestId: number | null;
+  guestGroup?: string;
   giverName: string;
   type: GiftType;
   /** Cash amount in `currency`; 0 for gifts in kind. */
@@ -181,7 +205,13 @@ export interface GiftRecord {
   notes: string;
 }
 
-export type NewGiftRecord = Omit<GiftRecord, 'id'>;
+export type NewGiftRecord = Omit<GiftRecord, 'id' | 'guestGroup'>;
+
+export interface GiftGuestOption {
+  id: number;
+  name: string;
+  group: string;
+}
 
 export interface SeatingTable {
   id: number;
@@ -223,11 +253,16 @@ export interface InvitationSettings {
   /** Names as printed on the card (often in Khmer script), in the order shown. */
   nameOne: string;
   nameTwo: string;
+  /** Optional Latin-script names for guests viewing the invitation in English. */
+  nameOneEnglish: string;
+  nameTwoEnglish: string;
   /**
    * Cover photo. A path to a file in `public/` (e.g. `/images/cover.jpg`) survives reloads;
    * '' or a missing file falls back to the first pre-wedding photo.
    */
   coverPhotoUrl: string;
+  /** Optional image shown behind the invitation's content sections. */
+  backgroundImageUrl: string;
   /** Start of the main ceremony (HH:mm); the countdown runs to this time. */
   ceremonyTime: string;
   /** Lunar calendar date written out, e.g. "ថ្ងៃសៅរ៍ ១២កើត ខែបុស្ស ...". Optional. */
@@ -236,8 +271,19 @@ export interface InvitationSettings {
   venueAddress: string;
   /** Google Maps (or similar) link; shown as a QR code and a button. */
   mapUrl: string;
+  /** Optional venue layout or map image shown with the location details. */
+  locationImageUrl: string;
+  /** Optional titles in the invitation's two supported languages. */
+  invitationHeading: string;
   invitationMessage: string;
+  invitationMessageEnglish: string;
+  programTitleKhmer: string;
+  programTitleEnglish: string;
+  programSubtitleKhmer: string;
+  programSubtitleEnglish: string;
+  thankYouHeading: string;
   thankYouMessage: string;
+  thankYouMessageEnglish: string;
   /**
    * Bank QR images (e.g. ABA KHQR) for gifts in riel and dollars. Like the music, a path to a
    * file in `public/` (e.g. `/gifts/khqr-riel.png`) survives reloads. '' or a missing file hides
@@ -252,9 +298,20 @@ export interface InvitationSettings {
    * for this browser session. '' hides the music button.
    */
   musicUrl: string;
+  /** Start music after the guest opens the invitation instead of waiting for a manual tap. */
+  autoPlayMusic: boolean;
   /** Dress code colours as hex values, shown as swatches; empty hides the row. */
   dressCodeColors: string[];
   telegramUrl: string;
   facebookUrl: string;
   tiktokUrl: string;
+  /** Invitation appearance controls. */
+  titleFont: 'template' | 'serif' | 'sans' | 'script';
+  titleColor: string;
+  accentColor: string;
+  bodyColor: string;
+  textShadow: boolean;
+  fallingRoses: boolean;
+  showNamesOnCover: boolean;
+  galleryLayout: 'grid' | 'carousel';
 }

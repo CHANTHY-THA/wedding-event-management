@@ -28,287 +28,845 @@
   </div>
 </ng-template>
 
-<div class="modal-backdrop" (click)="closed.emit()">
+<div
+  class="modal-backdrop"
+  [class.design-page-backdrop]="mode() === 'page'"
+  (click)="closeOnBackdrop()"
+>
   <section
     class="modal-panel design-panel"
-    role="dialog"
-    aria-modal="true"
+    [class.design-page-panel]="mode() === 'page'"
+    [attr.role]="mode() === 'dialog' ? 'dialog' : null"
+    [attr.aria-modal]="mode() === 'dialog' ? 'true' : null"
     aria-labelledby="design-modal-title"
-    (click)="$event.stopPropagation()"
+    (click)="stopBackdrop($event)"
   >
-    <button class="modal-close" type="button" aria-label="Close" (click)="closed.emit()">×</button>
-    <span class="eyebrow">{{ 'MAKE IT PERSONAL' | t }}</span>
-    <h2 id="design-modal-title">{{ 'Invitation design' | t }}</h2>
-    <form (ngSubmit)="save()">
-      <h3 class="design-heading">{{ 'Cover' | t }}</h3>
-      <div class="form-grid">
-        <div>
-          <label class="form-label" for="design-name-one">{{ 'First name on the card' | t }}</label
-          ><input
-            id="design-name-one"
-            class="form-input"
-            type="text"
-            [value]="draft().nameOne"
-            (input)="updateText('nameOne', $event)"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="design-name-two">{{ 'Second name on the card' | t }}</label
-          ><input
-            id="design-name-two"
-            class="form-input"
-            type="text"
-            [value]="draft().nameTwo"
-            (input)="updateText('nameTwo', $event)"
-          />
-        </div>
+    <div class="design-page-layout" [class.is-page]="mode() === 'page'">
+      <div class="design-page-controls">
+        @if (mode() === 'dialog') {
+          <button class="modal-close" type="button" aria-label="Close" (click)="closed.emit()">
+            ×
+          </button>
+        }
+        <span class="eyebrow">{{ 'MAKE IT PERSONAL' | t }}</span>
+        <h2 id="design-modal-title">
+          {{ (mode() === 'page' ? 'Edit invitation template' : 'Invitation design') | t }}
+        </h2>
+        <form id="invitation-design-form" (ngSubmit)="save()">
+          @if (mode() === 'dialog') {
+            <div class="design-tabs" role="tablist" [attr.aria-label]="'Invitation editor sections' | t">
+        <button
+          id="invitation-settings-tab"
+          type="button"
+          role="tab"
+          [attr.aria-selected]="activeTab() === 'invitation'"
+          [attr.aria-controls]="'invitation-settings-panel'"
+          [class.is-active]="activeTab() === 'invitation'"
+          (click)="selectTab('invitation')"
+        >
+          {{ 'Invitation' | t }}
+        </button>
+        <button
+          id="invitation-example-tab"
+          type="button"
+          role="tab"
+          [attr.aria-selected]="activeTab() === 'example'"
+          [attr.aria-controls]="'invitation-example-panel'"
+          [class.is-active]="activeTab() === 'example'"
+          (click)="selectTab('example')"
+        >
+          {{ 'Example' | t }}
+        </button>
       </div>
-      <p class="form-hint design-note">
-        {{ 'These names are shown when guests read the card in Khmer.' | t }}
-      </p>
-      <ng-container
-        *ngTemplateOutlet="
-          imagePicker;
-          context: { $implicit: 'coverPhotoUrl', label: 'Cover photo', url: draft().coverPhotoUrl }
-        "
-      />
-      <label class="form-label" for="design-cover">{{ 'Cover photo file path' | t }}</label>
-      <input
-        id="design-cover"
-        class="form-input"
-        type="text"
-        placeholder="/images/cover.jpg"
-        [value]="draft().coverPhotoUrl.startsWith('blob:') ? '' : draft().coverPhotoUrl"
-        (input)="updateText('coverPhotoUrl', $event)"
-      />
-      <p class="form-hint design-note">
-        {{
-          'Tip: save the cover in the public/images folder so it is still there after a reload.' | t
-        }}
-      </p>
-
-      <h3 class="design-heading">{{ 'Date and place' | t }}</h3>
-      <div class="form-grid">
-        <div>
-          <label class="form-label" for="design-time">{{ 'Ceremony time' | t }}</label
-          ><input
-            id="design-time"
-            class="form-input"
-            type="time"
-            [value]="draft().ceremonyTime"
-            (input)="updateText('ceremonyTime', $event)"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="design-map">{{ 'Map link' | t }}</label
-          ><input
-            id="design-map"
-            class="form-input"
-            type="url"
-            placeholder="https://maps.google.com/..."
-            [value]="draft().mapUrl"
-            (input)="updateText('mapUrl', $event)"
-          />
-        </div>
-      </div>
-      <label class="form-label" for="design-lunar">{{ 'Lunar date (optional)' | t }}</label>
-      <input
-        id="design-lunar"
-        class="form-input"
-        type="text"
-        placeholder="ថ្ងៃសៅរ៍ ១២កើត ខែបុស្ស ឆ្នាំមមែ នព្វស័ក ពុទ្ធសករាជ ២៥៧១"
-        [value]="draft().lunarDate"
-        (input)="updateText('lunarDate', $event)"
-      />
-      <label class="form-label" for="design-address">{{ 'Venue address' | t }}</label>
-      <input
-        id="design-address"
-        class="form-input"
-        type="text"
-        [value]="draft().venueAddress"
-        (input)="updateText('venueAddress', $event)"
-      />
-
-      <h3 class="design-heading">{{ 'Wording' | t }}</h3>
-      <label class="form-label" for="design-message">{{ 'Invitation message' | t }}</label>
-      <textarea
-        id="design-message"
-        class="form-input form-textarea"
-        rows="4"
-        [value]="draft().invitationMessage"
-        (input)="updateText('invitationMessage', $event)"
-      ></textarea>
-      <label class="form-label" for="design-thanks">{{ 'Thank-you message' | t }}</label>
-      <textarea
-        id="design-thanks"
-        class="form-input form-textarea"
-        rows="3"
-        [value]="draft().thankYouMessage"
-        (input)="updateText('thankYouMessage', $event)"
-      ></textarea>
-
-      <h3 class="design-heading">{{ 'Wedding gift' | t }}</h3>
-      <p class="form-hint design-note">
-        {{
-          'Upload the KHQR images from your banking app. Leave both empty to hide this section.' | t
-        }}
-      </p>
-      <ng-container
-        *ngTemplateOutlet="
-          imagePicker;
-          context: { $implicit: 'giftQrKhr', label: 'Riel QR code', url: draft().giftQrKhr }
-        "
-      />
-      <ng-container
-        *ngTemplateOutlet="
-          imagePicker;
-          context: { $implicit: 'giftQrUsd', label: 'Dollar QR code', url: draft().giftQrUsd }
-        "
-      />
-      <div class="form-grid">
-        <div>
-          <label class="form-label" for="design-qr-khr">{{ 'Riel QR file path' | t }}</label
-          ><input
-            id="design-qr-khr"
-            class="form-input"
-            type="text"
-            placeholder="/gifts/khqr-riel.png"
-            [value]="draft().giftQrKhr.startsWith('blob:') ? '' : draft().giftQrKhr"
-            (input)="updateText('giftQrKhr', $event)"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="design-qr-usd">{{ 'Dollar QR file path' | t }}</label
-          ><input
-            id="design-qr-usd"
-            class="form-input"
-            type="text"
-            placeholder="/gifts/khqr-dollar.png"
-            [value]="draft().giftQrUsd.startsWith('blob:') ? '' : draft().giftQrUsd"
-            (input)="updateText('giftQrUsd', $event)"
-          />
-        </div>
-      </div>
-      <p class="form-hint design-note">
-        {{
-          'Tip: save the QR images in the public/gifts folder so they are still there after a reload.'
-            | t
-        }}
-      </p>
-      <label class="form-label" for="design-account">{{ 'Account name' | t }}</label>
-      <input
-        id="design-account"
-        class="form-input"
-        type="text"
-        [value]="draft().giftAccountName"
-        (input)="updateText('giftAccountName', $event)"
-      />
-
-      <h3 class="design-heading">{{ 'Music and links' | t }}</h3>
-      <div class="design-upload">
-        <div class="design-thumb music" [class.empty]="!draft().musicUrl" aria-hidden="true">♪</div>
-        <div class="design-upload-actions">
-          <strong>{{ 'Background music' | t }}</strong>
-          <div>
-            <label class="button button-secondary">
-              {{ (draft().musicUrl ? 'Replace' : 'Upload') | t }}
-              <input
-                class="visually-hidden"
-                type="file"
-                accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,audio/wav"
-                aria-label="Background music"
-                (change)="chooseMusic($event)"
+          }
+          @if (mode() === 'page' || activeTab() === 'invitation') {
+        <div
+          id="invitation-settings-panel"
+          [attr.role]="mode() === 'dialog' ? 'tabpanel' : null"
+          [attr.aria-labelledby]="mode() === 'dialog' ? 'invitation-settings-tab' : null"
+        >
+          <h3 class="design-heading">{{ 'Cover' | t }}</h3>
+          <div class="form-grid">
+            <div>
+              <label class="form-label" for="design-name-one">{{
+                'First name on the card' | t
+              }}</label
+              ><input
+                id="design-name-one"
+                class="form-input"
+                type="text"
+                [value]="draft().nameOne"
+                (input)="updateText('nameOne', $event)"
               />
-            </label>
-            @if (draft().musicUrl) {
-              <button class="button button-secondary" type="button" (click)="clear('musicUrl')">
-                {{ 'Remove' | t }}
+            </div>
+            <div>
+              <label class="form-label" for="design-name-two">{{
+                'Second name on the card' | t
+              }}</label
+              ><input
+                id="design-name-two"
+                class="form-input"
+                type="text"
+                [value]="draft().nameTwo"
+                (input)="updateText('nameTwo', $event)"
+              />
+            </div>
+          </div>
+          <div class="form-grid">
+            <div>
+              <label class="form-label" for="design-name-one-en">{{
+                'First name in English' | t
+              }}</label>
+              <input
+                id="design-name-one-en"
+                class="form-input"
+                type="text"
+                [value]="draft().nameOneEnglish"
+                (input)="updateText('nameOneEnglish', $event)"
+              />
+            </div>
+            <div>
+              <label class="form-label" for="design-name-two-en">{{
+                'Second name in English' | t
+              }}</label>
+              <input
+                id="design-name-two-en"
+                class="form-input"
+                type="text"
+                [value]="draft().nameTwoEnglish"
+                (input)="updateText('nameTwoEnglish', $event)"
+              />
+            </div>
+          </div>
+          <p class="form-hint design-note">
+            {{ 'English names are shown to guests viewing the invitation in English.' | t }}
+          </p>
+          <ng-container
+            *ngTemplateOutlet="
+              imagePicker;
+              context: {
+                $implicit: 'coverPhotoUrl',
+                label: 'Cover photo',
+                url: draft().coverPhotoUrl,
+              }
+            "
+          />
+          <label class="form-label" for="design-cover">{{ 'Cover photo file path' | t }}</label>
+          <input
+            id="design-cover"
+            class="form-input"
+            type="text"
+            placeholder="/images/cover.jpg"
+            [value]="draft().coverPhotoUrl.startsWith('blob:') ? '' : draft().coverPhotoUrl"
+            (input)="updateText('coverPhotoUrl', $event)"
+          />
+          <p class="form-hint design-note">
+            {{
+              'Tip: save the cover in the public/images folder so it is still there after a reload.'
+                | t
+            }}
+          </p>
+
+          <h3 class="design-heading">{{ 'Date and place' | t }}</h3>
+          <div class="form-grid">
+            <div>
+              <label class="form-label" for="design-time">{{ 'Ceremony time' | t }}</label
+              ><input
+                id="design-time"
+                class="form-input"
+                type="time"
+                [value]="draft().ceremonyTime"
+                (input)="updateText('ceremonyTime', $event)"
+              />
+            </div>
+            <div>
+              <label class="form-label" for="design-map">{{ 'Map link' | t }}</label
+              ><input
+                id="design-map"
+                class="form-input"
+                type="url"
+                placeholder="https://maps.google.com/..."
+                [value]="draft().mapUrl"
+                (input)="updateText('mapUrl', $event)"
+              />
+            </div>
+          </div>
+          <label class="form-label" for="design-lunar">{{ 'Lunar date (optional)' | t }}</label>
+          <input
+            id="design-lunar"
+            class="form-input"
+            type="text"
+            placeholder="ថ្ងៃសៅរ៍ ១២កើត ខែបុស្ស ឆ្នាំមមែ នព្វស័ក ពុទ្ធសករាជ ២៥៧១"
+            [value]="draft().lunarDate"
+            (input)="updateText('lunarDate', $event)"
+          />
+          <label class="form-label" for="design-address">{{ 'Venue address' | t }}</label>
+          <input
+            id="design-address"
+            class="form-input"
+            type="text"
+            [value]="draft().venueAddress"
+            (input)="updateText('venueAddress', $event)"
+          />
+          <div class="form-grid">
+            <div>
+              <label class="form-label" for="design-program-km">{{
+                'Program title (Khmer)' | t
+              }}</label>
+              <input
+                id="design-program-km"
+                class="form-input"
+                type="text"
+                [value]="draft().programTitleKhmer"
+                (input)="updateText('programTitleKhmer', $event)"
+              />
+            </div>
+            <div>
+              <label class="form-label" for="design-program-en">{{
+                'Program title (English)' | t
+              }}</label>
+              <input
+                id="design-program-en"
+                class="form-input"
+                type="text"
+                [value]="draft().programTitleEnglish"
+                (input)="updateText('programTitleEnglish', $event)"
+              />
+            </div>
+          </div>
+          <div class="form-grid">
+            <div>
+              <label class="form-label" for="design-program-subtitle-km">{{
+                'Program subtitle (Khmer)' | t
+              }}</label>
+              <input
+                id="design-program-subtitle-km"
+                class="form-input"
+                type="text"
+                [value]="draft().programSubtitleKhmer"
+                (input)="updateText('programSubtitleKhmer', $event)"
+              />
+            </div>
+            <div>
+              <label class="form-label" for="design-program-subtitle-en">{{
+                'Program subtitle (English)' | t
+              }}</label>
+              <input
+                id="design-program-subtitle-en"
+                class="form-input"
+                type="text"
+                [value]="draft().programSubtitleEnglish"
+                (input)="updateText('programSubtitleEnglish', $event)"
+              />
+            </div>
+          </div>
+          @if (mode() === 'page') {
+            <section class="design-agenda">
+              <header class="design-agenda-heading">
+                <div>
+                  <h3>{{ 'Program Agenda' | t }}</h3>
+                  <span>{{ agenda().length }} {{ 'Agenda' | t }}</span>
+                </div>
+                <span class="design-agenda-icon" aria-hidden="true">▦</span>
+              </header>
+              @for (agendaDay of agenda(); track $index; let dayIndex = $index) {
+                <article class="design-agenda-day">
+                  <header class="design-agenda-day-heading">
+                    <h4>{{ 'Agenda for Day' | t }} {{ dayIndex + 1 }}</h4>
+                    <button
+                      type="button"
+                      class="design-agenda-remove"
+                      [attr.aria-label]="('Remove agenda' | t) + ' ' + (dayIndex + 1)"
+                      (click)="removeAgendaDay(dayIndex)"
+                    >
+                      ×
+                    </button>
+                  </header>
+                  <label class="form-label">
+                    {{ 'Date' | t }} <span class="required-mark">*</span>
+                    <input
+                      class="form-input"
+                      type="date"
+                      [value]="agendaDay.date"
+                      (input)="updateAgendaDate(dayIndex, $event)"
+                      required
+                    />
+                  </label>
+                  @for (program of agendaDay.programs; track $index; let programIndex = $index) {
+                    <div class="design-agenda-program">
+                      <label class="form-label">
+                        {{ 'Program name' | t }} <span class="required-mark">*</span>
+                        <input
+                          class="form-input"
+                          type="text"
+                          [value]="program.name"
+                          maxlength="160"
+                          [placeholder]="'Enter program name' | t"
+                          (input)="updateAgendaProgram(dayIndex, programIndex, 'name', $event)"
+                          required
+                        />
+                      </label>
+                      <label class="form-label">
+                        {{ 'Time' | t }} <span class="required-mark">*</span>
+                        <input
+                          class="form-input"
+                          type="time"
+                          [value]="program.time"
+                          (input)="updateAgendaProgram(dayIndex, programIndex, 'time', $event)"
+                          required
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        class="design-agenda-remove design-agenda-remove-program"
+                        [attr.aria-label]="('Remove program' | t) + ' ' + (programIndex + 1)"
+                        [disabled]="agendaDay.programs.length <= 1"
+                        (click)="removeAgendaProgram(dayIndex, programIndex)"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  }
+                  <button
+                    class="design-agenda-add"
+                    type="button"
+                    [disabled]="agendaDay.programs.length >= 30"
+                    (click)="addAgendaProgram(dayIndex)"
+                  >
+                    + {{ 'Add a program' | t }}
+                  </button>
+                </article>
+              } @empty {
+                <p class="form-hint design-note">{{ 'No program agenda added yet.' | t }}</p>
+              }
+              <button
+                class="design-agenda-add design-agenda-add-day"
+                type="button"
+                [disabled]="agenda().length >= 30"
+                (click)="addAgendaDay()"
+              >
+                + {{ 'Add a new agenda' | t }}
+              </button>
+            </section>
+          }
+
+          <h3 class="design-heading">{{ 'Wording' | t }}</h3>
+          <label class="form-label" for="design-invitation-heading">{{
+            'Invitation heading' | t
+          }}</label>
+          <input
+            id="design-invitation-heading"
+            class="form-input"
+            type="text"
+            [value]="draft().invitationHeading"
+            (input)="updateText('invitationHeading', $event)"
+          />
+          <label class="form-label" for="design-message">{{ 'Invitation message' | t }}</label>
+          <textarea
+            id="design-message"
+            class="form-input form-textarea"
+            rows="4"
+            [value]="draft().invitationMessage"
+            (input)="updateText('invitationMessage', $event)"
+          ></textarea>
+          <label class="form-label" for="design-message-en">{{
+            'Invitation message (English)' | t
+          }}</label>
+          <textarea
+            id="design-message-en"
+            class="form-input form-textarea"
+            rows="3"
+            [value]="draft().invitationMessageEnglish"
+            (input)="updateText('invitationMessageEnglish', $event)"
+          ></textarea>
+          <label class="form-label" for="design-thanks-heading">{{
+            'Thank-you heading' | t
+          }}</label>
+          <input
+            id="design-thanks-heading"
+            class="form-input"
+            type="text"
+            [value]="draft().thankYouHeading"
+            (input)="updateText('thankYouHeading', $event)"
+          />
+          <label class="form-label" for="design-thanks">{{ 'Thank-you message' | t }}</label>
+          <textarea
+            id="design-thanks"
+            class="form-input form-textarea"
+            rows="3"
+            [value]="draft().thankYouMessage"
+            (input)="updateText('thankYouMessage', $event)"
+          ></textarea>
+          <label class="form-label" for="design-thanks-en">{{
+            'Thank-you message (English)' | t
+          }}</label>
+          <textarea
+            id="design-thanks-en"
+            class="form-input form-textarea"
+            rows="3"
+            [value]="draft().thankYouMessageEnglish"
+            (input)="updateText('thankYouMessageEnglish', $event)"
+          ></textarea>
+
+          <h3 class="design-heading">{{ 'Wedding gift' | t }}</h3>
+          <p class="form-hint design-note">
+            {{
+              'Upload the KHQR images from your banking app. Leave both empty to hide this section.'
+                | t
+            }}
+          </p>
+          <ng-container
+            *ngTemplateOutlet="
+              imagePicker;
+              context: { $implicit: 'giftQrKhr', label: 'Riel QR code', url: draft().giftQrKhr }
+            "
+          />
+          <ng-container
+            *ngTemplateOutlet="
+              imagePicker;
+              context: { $implicit: 'giftQrUsd', label: 'Dollar QR code', url: draft().giftQrUsd }
+            "
+          />
+          <div class="form-grid">
+            <div>
+              <label class="form-label" for="design-qr-khr">{{ 'Riel QR file path' | t }}</label
+              ><input
+                id="design-qr-khr"
+                class="form-input"
+                type="text"
+                placeholder="/gifts/khqr-riel.png"
+                [value]="draft().giftQrKhr.startsWith('blob:') ? '' : draft().giftQrKhr"
+                (input)="updateText('giftQrKhr', $event)"
+              />
+            </div>
+            <div>
+              <label class="form-label" for="design-qr-usd">{{ 'Dollar QR file path' | t }}</label
+              ><input
+                id="design-qr-usd"
+                class="form-input"
+                type="text"
+                placeholder="/gifts/khqr-dollar.png"
+                [value]="draft().giftQrUsd.startsWith('blob:') ? '' : draft().giftQrUsd"
+                (input)="updateText('giftQrUsd', $event)"
+              />
+            </div>
+          </div>
+          <p class="form-hint design-note">
+            {{
+              'Tip: save the QR images in the public/gifts folder so they are still there after a reload.'
+                | t
+            }}
+          </p>
+          <label class="form-label" for="design-account">{{ 'Account name' | t }}</label>
+          <input
+            id="design-account"
+            class="form-input"
+            type="text"
+            [value]="draft().giftAccountName"
+            (input)="updateText('giftAccountName', $event)"
+          />
+
+          <h3 class="design-heading">{{ 'Music and links' | t }}</h3>
+          <div class="design-upload">
+            <div class="design-thumb music" [class.empty]="!draft().musicUrl" aria-hidden="true">
+              ♪
+            </div>
+            <div class="design-upload-actions">
+              <strong>{{ 'Background music' | t }}</strong>
+              <div>
+                <label class="button button-secondary">
+                  {{ (draft().musicUrl ? 'Replace' : 'Upload') | t }}
+                  <input
+                    class="visually-hidden"
+                    type="file"
+                    accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,audio/wav"
+                    aria-label="Background music"
+                    (change)="chooseMusic($event)"
+                  />
+                </label>
+                @if (draft().musicUrl) {
+                  <button class="button button-secondary" type="button" (click)="clear('musicUrl')">
+                    {{ 'Remove' | t }}
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+          <label class="form-label" for="design-music">{{ 'Music file path or link' | t }}</label>
+          <input
+            id="design-music"
+            class="form-input"
+            type="text"
+            placeholder="/music/wedding-song.mp3"
+            [value]="draft().musicUrl.startsWith('blob:') ? '' : draft().musicUrl"
+            (input)="updateText('musicUrl', $event)"
+          />
+          <p class="form-hint design-note">
+            {{
+              'Tip: put the song in the public/music folder and enter its path, so it is still there after a reload. Uploaded files only last until the page is refreshed.'
+                | t
+            }}
+          </p>
+          @if (uploadError()) {
+            <p class="form-error" role="alert">{{ uploadError() }}</p>
+          }
+          <span class="form-label">{{ 'Dress code colours' | t }}</span>
+          <div class="design-colors">
+            @for (color of draft().dressCodeColors; track $index) {
+              <div class="design-color">
+                <input
+                  type="color"
+                  [value]="color"
+                  [attr.aria-label]="'Dress code colour ' + ($index + 1)"
+                  (input)="setColor($index, $event)"
+                />
+                <button
+                  type="button"
+                  [attr.aria-label]="'Remove colour ' + ($index + 1)"
+                  (click)="removeColor($index)"
+                >
+                  ×
+                </button>
+              </div>
+            }
+            @if (draft().dressCodeColors.length < maxColors) {
+              <button
+                class="button button-secondary design-add-color"
+                type="button"
+                (click)="addColor()"
+              >
+                + {{ 'Add colour' | t }}
               </button>
             }
           </div>
+          <label class="form-label" for="design-telegram">Telegram</label>
+          <input
+            id="design-telegram"
+            class="form-input"
+            type="url"
+            placeholder="https://t.me/..."
+            [value]="draft().telegramUrl"
+            (input)="updateText('telegramUrl', $event)"
+          />
+          <label class="form-label" for="design-facebook">Facebook</label>
+          <input
+            id="design-facebook"
+            class="form-input"
+            type="url"
+            placeholder="https://facebook.com/..."
+            [value]="draft().facebookUrl"
+            (input)="updateText('facebookUrl', $event)"
+          />
+          <label class="form-label" for="design-tiktok">TikTok</label>
+          <input
+            id="design-tiktok"
+            class="form-input"
+            type="url"
+            placeholder="https://tiktok.com/@..."
+            [value]="draft().tiktokUrl"
+            (input)="updateText('tiktokUrl', $event)"
+          />
         </div>
-      </div>
-      <label class="form-label" for="design-music">{{ 'Music file path or link' | t }}</label>
-      <input
-        id="design-music"
-        class="form-input"
-        type="text"
-        placeholder="/music/wedding-song.mp3"
-        [value]="draft().musicUrl.startsWith('blob:') ? '' : draft().musicUrl"
-        (input)="updateText('musicUrl', $event)"
-      />
-      <p class="form-hint design-note">
-        {{
-          'Tip: put the song in the public/music folder and enter its path, so it is still there after a reload. Uploaded files only last until the page is refreshed.'
-            | t
-        }}
-      </p>
-      @if (uploadError()) {
-        <p class="form-error" role="alert">{{ uploadError() }}</p>
+          }
+          @if (mode() === 'page' || activeTab() === 'example') {
+        <div
+          id="invitation-example-panel"
+          [attr.role]="mode() === 'dialog' ? 'tabpanel' : null"
+          [attr.aria-labelledby]="mode() === 'dialog' ? 'invitation-example-tab' : null"
+        >
+          <h3 class="design-heading">{{ 'Example styling' | t }}</h3>
+          <p class="form-hint design-note">
+            {{ 'Adjust the invitation style and see a sample before saving.' | t }}
+          </p>
+          <div
+            class="design-example-preview"
+            [style.color]="draft().titleColor || null"
+            [style.font-family]="
+              draft().titleFont === 'script'
+                ? 'cursive'
+                : draft().titleFont === 'sans'
+                  ? 'Arial, sans-serif'
+                  : 'Georgia, serif'
+            "
+          >
+            <span>{{ 'INVITATION EXAMPLE' | t }}</span>
+            <strong>
+              {{ draft().nameOneEnglish || draft().nameOne }}
+              <i aria-hidden="true">&amp;</i>
+              {{ draft().nameTwoEnglish || draft().nameTwo }}
+            </strong>
+            <p [style.color]="draft().accentColor || null">
+              {{
+                draft().programTitleEnglish ||
+                  draft().programTitleKhmer ||
+                  ('Wedding programme' | t)
+              }}
+            </p>
+          </div>
+
+          <h3 class="design-heading">{{ 'Typography and colours' | t }}</h3>
+          <div class="form-grid">
+            <div>
+              <label class="form-label" for="design-title-font">{{ 'Title font' | t }}</label>
+              <select
+                id="design-title-font"
+                class="form-input"
+                [value]="draft().titleFont"
+                (change)="updateTitleFont($event)"
+              >
+                <option value="template">{{ 'Use template font' | t }}</option>
+                <option value="serif">{{ 'Classic serif' | t }}</option>
+                <option value="sans">{{ 'Clean sans serif' | t }}</option>
+                <option value="script">{{ 'Elegant script' | t }}</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="design-gallery-layout">{{
+                'Gallery layout' | t
+              }}</label>
+              <select
+                id="design-gallery-layout"
+                class="form-input"
+                [value]="draft().galleryLayout"
+                (change)="updateGalleryLayout($event)"
+              >
+                <option value="grid">{{ 'Grid' | t }}</option>
+                <option value="carousel">{{ 'Carousel' | t }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="design-style-colors">
+            <label>
+              <span class="form-label">{{ 'Title colour' | t }}</span>
+              <input
+                id="design-title-color"
+                type="color"
+                [value]="draft().titleColor || '#8a6a3d'"
+                (input)="updateText('titleColor', $event)"
+              />
+            </label>
+            <label>
+              <span class="form-label">{{ 'Accent colour' | t }}</span>
+              <input
+                id="design-accent-color"
+                type="color"
+                [value]="draft().accentColor || '#b58a45'"
+                (input)="updateText('accentColor', $event)"
+              />
+            </label>
+            <label>
+              <span class="form-label">{{ 'Body text colour' | t }}</span>
+              <input
+                id="design-body-color"
+                type="color"
+                [value]="draft().bodyColor || '#51473d'"
+                (input)="updateText('bodyColor', $event)"
+              />
+            </label>
+          </div>
+          <div class="design-toggle-grid">
+            <label class="design-toggle">
+              <input
+                type="checkbox"
+                [checked]="draft().textShadow"
+                (change)="updateBoolean('textShadow', $event)"
+              />
+              <span>{{ 'Add a soft name shadow' | t }}</span>
+            </label>
+            <label class="design-toggle">
+              <input
+                type="checkbox"
+                [checked]="draft().fallingRoses"
+                (change)="updateBoolean('fallingRoses', $event)"
+              />
+              <span>{{ 'Show falling rose petals' | t }}</span>
+            </label>
+            <label class="design-toggle">
+              <input
+                type="checkbox"
+                [checked]="draft().showNamesOnCover"
+                (change)="updateBoolean('showNamesOnCover', $event)"
+              />
+              <span>{{ 'Show names on the cover' | t }}</span>
+            </label>
+            <label class="design-toggle">
+              <input
+                type="checkbox"
+                [checked]="draft().autoPlayMusic"
+                (change)="updateBoolean('autoPlayMusic', $event)"
+              />
+              <span>{{ 'Start music when the invitation opens' | t }}</span>
+            </label>
+          </div>
+
+          <h3 class="design-heading">{{ 'Background and location images' | t }}</h3>
+          <ng-container
+            *ngTemplateOutlet="
+              imagePicker;
+              context: {
+                $implicit: 'backgroundImageUrl',
+                label: 'Invitation background image',
+                url: draft().backgroundImageUrl,
+              }
+            "
+          />
+          <label class="form-label" for="design-background-path">{{
+            'Background image file path' | t
+          }}</label>
+          <input
+            id="design-background-path"
+            class="form-input"
+            type="text"
+            placeholder="/images/invitation-background.jpg"
+            [value]="
+              draft().backgroundImageUrl.startsWith('blob:') ? '' : draft().backgroundImageUrl
+            "
+            (input)="updateText('backgroundImageUrl', $event)"
+          />
+          <ng-container
+            *ngTemplateOutlet="
+              imagePicker;
+              context: {
+                $implicit: 'locationImageUrl',
+                label: 'Venue layout image',
+                url: draft().locationImageUrl,
+              }
+            "
+          />
+          <label class="form-label" for="design-location-image-path">{{
+            'Venue layout file path' | t
+          }}</label>
+          <input
+            id="design-location-image-path"
+            class="form-input"
+            type="text"
+            placeholder="/images/venue-layout.jpg"
+            [value]="draft().locationImageUrl.startsWith('blob:') ? '' : draft().locationImageUrl"
+            (input)="updateText('locationImageUrl', $event)"
+          />
+          <p class="form-hint design-note">
+            {{
+              'Save uploaded images in the public/images folder and use their file paths to keep them available after reload.'
+                | t
+            }}
+          </p>
+          @if (uploadError()) {
+            <p class="form-error" role="alert">{{ uploadError() }}</p>
+          }
+        </div>
       }
-      <span class="form-label">{{ 'Dress code colours' | t }}</span>
-      <div class="design-colors">
-        @for (color of draft().dressCodeColors; track $index) {
-          <div class="design-color">
-            <input
-              type="color"
-              [value]="color"
-              [attr.aria-label]="'Dress code colour ' + ($index + 1)"
-              (input)="setColor($index, $event)"
-            />
-            <button
-              type="button"
-              [attr.aria-label]="'Remove colour ' + ($index + 1)"
-              (click)="removeColor($index)"
-            >
-              ×
+
+          <div class="modal-actions">
+            <button class="button button-secondary" type="button" (click)="closed.emit()">
+              {{ 'Cancel' | t }}
+            </button>
+            <button class="button button-primary" type="submit" [disabled]="isSaving()">
+              {{ (isSaving() ? 'Saving...' : 'Save changes') | t }}
             </button>
           </div>
-        }
-        @if (draft().dressCodeColors.length < maxColors) {
-          <button
-            class="button button-secondary design-add-color"
-            type="button"
-            (click)="addColor()"
-          >
-            + {{ 'Add colour' | t }}
-          </button>
-        }
+        </form>
       </div>
-      <label class="form-label" for="design-telegram">Telegram</label>
-      <input
-        id="design-telegram"
-        class="form-input"
-        type="url"
-        placeholder="https://t.me/..."
-        [value]="draft().telegramUrl"
-        (input)="updateText('telegramUrl', $event)"
-      />
-      <label class="form-label" for="design-facebook">Facebook</label>
-      <input
-        id="design-facebook"
-        class="form-input"
-        type="url"
-        placeholder="https://facebook.com/..."
-        [value]="draft().facebookUrl"
-        (input)="updateText('facebookUrl', $event)"
-      />
-      <label class="form-label" for="design-tiktok">TikTok</label>
-      <input
-        id="design-tiktok"
-        class="form-input"
-        type="url"
-        placeholder="https://tiktok.com/@..."
-        [value]="draft().tiktokUrl"
-        (input)="updateText('tiktokUrl', $event)"
-      />
-
-      <div class="modal-actions">
-        <button class="button button-secondary" type="button" (click)="closed.emit()">
-          {{ 'Cancel' | t }}
-        </button>
-        <button class="button button-primary" type="submit">{{ 'Save changes' | t }}</button>
-      </div>
-    </form>
+      @if (mode() === 'page') {
+        <aside class="design-page-preview" [attr.aria-label]="'Invitation preview' | t">
+          <header class="design-preview-toolbar">
+            <div>
+              <span class="eyebrow">{{ 'LIVE PREVIEW' | t }}</span>
+              <h3>{{ 'Preview the sample' | t }}</h3>
+            </div>
+            <div class="design-preview-actions">
+              @if (previewToken()) {
+                <a
+                  class="button button-secondary"
+                  [routerLink]="['/invite', previewToken()]"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {{ 'View in new tab' | t }} <span aria-hidden="true">↗</span>
+                </a>
+              }
+              <button
+                class="button button-primary"
+                type="submit"
+                form="invitation-design-form"
+                [disabled]="isSaving()"
+              >
+                {{ (isSaving() ? 'Saving...' : 'Save changes') | t }}
+              </button>
+            </div>
+          </header>
+          <div class="design-preview-stage">
+            <article
+              class="design-preview-card"
+              [style.--preview-accent]="draft().accentColor || '#b58a45'"
+              [attr.data-gallery-layout]="draft().galleryLayout"
+            >
+              <div class="design-preview-cover">
+                @if (draft().coverPhotoUrl) {
+                  <img [src]="draft().coverPhotoUrl" alt="" />
+                }
+                <div class="design-preview-cover-shade"></div>
+                <div class="design-preview-cover-content">
+                  <p>{{ 'Wedding Celebration' | t }}</p>
+                  @if (draft().showNamesOnCover) {
+                    <h1
+                      [style.color]="draft().titleColor || '#fff'"
+                      [style.font-family]="previewFontFamily() || null"
+                    >
+                      {{ previewNameOne() }} <span aria-hidden="true">♥</span>
+                      {{ previewNameTwo() }}
+                    </h1>
+                  }
+                  <strong>{{ previewProgramTitle() }}</strong>
+                  <span>{{ draft().ceremonyTime }}</span>
+                </div>
+              </div>
+              <div class="design-preview-paper">
+                @if (draft().backgroundImageUrl) {
+                  <img class="design-preview-background" [src]="draft().backgroundImageUrl" alt="" />
+                }
+                <div class="design-preview-paper-content">
+                  <h4>{{ draft().invitationHeading || ('We are honoured to invite you' | t) }}</h4>
+                  <p>{{ previewMessage() }}</p>
+                  <div class="design-preview-details">
+                    <span>{{ 'Venue' | t }}</span>
+                    <strong>{{ draft().venueAddress || ('Venue address' | t) }}</strong>
+                    <span>{{ 'Ceremony time' | t }}</span>
+                    <strong>{{ draft().ceremonyTime }}</strong>
+                  </div>
+                  @if (draft().locationImageUrl) {
+                    <img
+                      class="design-preview-location"
+                      [src]="draft().locationImageUrl"
+                      [alt]="'Venue layout' | t"
+                    />
+                  }
+                  @if (agenda().length) {
+                    <section class="design-preview-agenda">
+                      <h5>{{ 'Program Agenda' | t }}</h5>
+                      @for (agendaDay of agenda(); track $index; let dayIndex = $index) {
+                        <div class="design-preview-agenda-day">
+                          <strong>{{ 'Agenda for Day' | t }} {{ dayIndex + 1 }}</strong>
+                          <span>{{ agendaDay.date }}</span>
+                          @for (program of agendaDay.programs; track $index) {
+                            <p><time>{{ program.time }}</time> {{ program.name }}</p>
+                          }
+                        </div>
+                      }
+                    </section>
+                  }
+                  @if (draft().dressCodeColors.length) {
+                    <div class="design-preview-colors" [attr.aria-label]="'Dress code colours' | t">
+                      @for (color of draft().dressCodeColors; track $index) {
+                        <span [style.background]="color"></span>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            </article>
+          </div>
+        </aside>
+      }
+    </div>
   </section>
 </div>

@@ -1,9 +1,18 @@
 import express from 'express';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
-import { handleErrors, HttpError, loadSession, requireJsonForWrites } from './http.js';
+import {
+  handleErrors,
+  HttpError,
+  loadSession,
+  requireJsonForWrites,
+  requireUser,
+} from './http.js';
 import type { PaymentProvider } from './payments/provider.js';
 import { authRoutes } from './routes/auth.js';
+import { budgetRoutes } from './routes/budget.js';
+import { eventRoutes } from './routes/events.js';
+import { giftRoutes } from './routes/gifts.js';
 import { guestRoutes } from './routes/guests.js';
 import { storeRoutes } from './routes/store.js';
 
@@ -20,12 +29,16 @@ export function createApp(db: Db, config: Config, provider: PaymentProvider): ex
     res.send('ok');
   });
 
+  app.use(loadSession(db));
+  app.use('/api/events', requireUser('couple', 'planner'), express.json({ limit: '15mb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(requireJsonForWrites);
-  app.use(loadSession(db));
 
   app.use('/api/auth', authRoutes(db, config));
+  app.use('/api', eventRoutes(db));
+  app.use('/api', budgetRoutes(db));
   app.use('/api', guestRoutes(db));
+  app.use('/api', giftRoutes(db));
   app.use('/api', storeRoutes(db, config, provider));
 
   app.use('/api', () => {

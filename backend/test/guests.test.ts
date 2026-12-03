@@ -89,6 +89,26 @@ describe("guest list API", () => {
       .get(`/api/public/invitations/${created.invitationToken}`)
       .expect(200);
 
+    await request(api.app)
+      .post(`/api/public/invitations/${created.invitationToken}/rsvp`)
+      .send({ status: "Confirmed", attendees: 2, mealChoice: "Vegan" })
+      .expect(204);
+    const savedResponse = await agent.get("/api/guests").expect(200);
+    expect(savedResponse.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: created.id,
+          rsvp: "Confirmed",
+          attendingCount: 2,
+          mealChoice: "Vegan",
+        }),
+      ]),
+    );
+    await request(api.app)
+      .post(`/api/public/invitations/${created.invitationToken}/rsvp`)
+      .send({ status: "Confirmed", attendees: 5, mealChoice: "Vegan" })
+      .expect(400);
+
     await agent.delete(`/api/guests/${created.id}`).send({}).expect(204);
     const afterDelete = await agent.get("/api/guests").expect(200);
     expect(afterDelete.body).not.toEqual(

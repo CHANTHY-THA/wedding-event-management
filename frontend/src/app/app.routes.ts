@@ -4,13 +4,13 @@ import { authGuard, roleGuard, signedOutGuard } from './core/auth.guard';
 export const routes: Routes = [
   {
     path: 'events/create',
-    title: 'Create an event · PlanEssential',
+    title: 'Create an event · E-Planner',
     canActivate: [authGuard],
     canActivateChild: [roleGuard],
     children: [
       {
         path: '',
-        title: 'Create an event · PlanEssential',
+        title: 'Create an event · E-Planner',
         data: { page: 'events' },
         loadComponent: () =>
           import('./features/events/event-create-page').then((m) => m.EventCreatePage),
@@ -19,13 +19,13 @@ export const routes: Routes = [
   },
   {
     path: 'events',
-    title: 'Your events · PlanEssential',
+    title: 'Your events · E-Planner',
     canActivate: [authGuard],
     canActivateChild: [roleGuard],
     children: [
       {
         path: '',
-        title: 'Your events · PlanEssential',
+        title: 'Your events · E-Planner',
         data: { page: 'events' },
         loadComponent: () =>
           import('./features/events/events-page').then((m) => m.EventsPage),
@@ -34,14 +34,49 @@ export const routes: Routes = [
   },
   {
     path: 'event/:eventId',
-    title: 'Wedding dashboard · PlanEssential',
+    title: 'Wedding dashboard · E-Planner',
     canActivate: [authGuard],
     canActivateChild: [roleGuard],
     children: [
       {
         path: '',
-        title: 'Wedding dashboard · PlanEssential',
+        title: 'Wedding dashboard · E-Planner',
         data: { page: 'dashboard' },
+        loadComponent: () =>
+          import('./features/events/event-dashboard-page').then((m) => m.EventDashboardPage),
+      },
+      {
+        path: 'guests',
+        title: 'Guest management · E-Planner',
+        data: { page: 'guests' },
+        loadComponent: () =>
+          import('./features/events/event-dashboard-page').then((m) => m.EventDashboardPage),
+      },
+      {
+        path: 'budget',
+        title: 'Budget · E-Planner',
+        data: { page: 'budget' },
+        loadComponent: () =>
+          import('./features/events/event-dashboard-page').then((m) => m.EventDashboardPage),
+      },
+      {
+        path: 'gifts',
+        title: 'Wedding gifts · E-Planner',
+        data: { page: 'gifts' },
+        loadComponent: () =>
+          import('./features/events/event-dashboard-page').then((m) => m.EventDashboardPage),
+      },
+      {
+        path: 'templates/add',
+        title: 'Add invitation template · E-Planner',
+        data: { page: 'addTemplate' },
+        loadComponent: () =>
+          import('./features/events/event-dashboard-page').then((m) => m.EventDashboardPage),
+      },
+      {
+        path: 'templates',
+        title: 'Edit invitation template · E-Planner',
+        data: { page: 'templates' },
         loadComponent: () =>
           import('./features/events/event-dashboard-page').then((m) => m.EventDashboardPage),
       },
@@ -103,7 +138,7 @@ export const routes: Routes = [
       },
       {
         path: 'templates',
-        title: 'Invitation templates · Vows',
+        title: 'Edit invitation template · Vows',
         data: { page: 'templates' },
         loadComponent: () =>
           import('./features/templates/templates-page').then((m) => m.TemplatesPage),

@@ -30,6 +30,9 @@ export class BudgetPage {
   private readonly now = new Date();
 
   protected readonly budgetTotal = this.data.budgetTotal;
+  protected readonly budgetLoading = this.data.budgetLoading;
+  protected readonly budgetError = this.data.budgetError;
+  protected readonly budgetLoaded = this.data.budgetLoaded;
   protected readonly budgetPlanned = this.data.budgetPlanned;
   protected readonly budgetSpent = this.data.budgetSpent;
   protected readonly budgetDue = this.data.budgetDue;
@@ -71,6 +74,7 @@ export class BudgetPage {
 
   protected readonly isEditingTotal = signal(false);
   protected readonly totalDraft = signal(0);
+  protected readonly isSavingTotal = signal(false);
 
   protected readonly isFormOpen = signal(false);
   /** The item being edited, or null when adding a new one. */
@@ -79,8 +83,12 @@ export class BudgetPage {
   protected readonly paymentStatus = paymentStatus;
   protected readonly amountDue = amountDue;
 
-  protected vendorName(vendorId: number | null): string {
-    return this.data.findVendor(vendorId)?.name ?? '';
+  constructor() {
+    void this.data.ensureBudgetLoaded();
+  }
+
+  protected vendorName(vendorId: number | null, snapshot = ''): string {
+    return this.data.findVendor(vendorId)?.name ?? snapshot;
   }
 
   protected isOverdue(expense: BudgetExpense): boolean {
@@ -98,13 +106,29 @@ export class BudgetPage {
     this.isEditingTotal.set(true);
   }
 
-  protected saveTotal(): void {
+  protected async saveTotal(): Promise<void> {
     const total = Number(this.totalDraft());
-    if (total !== this.budgetTotal() && Number.isFinite(total) && total >= 0) {
-      this.data.setBudgetTotal(total);
-      this.toast.show('Total budget updated');
+    if (!Number.isFinite(total) || total < 0) {
+      return;
     }
-    this.isEditingTotal.set(false);
+    if (total === this.budgetTotal()) {
+      this.isEditingTotal.set(false);
+      return;
+    }
+    this.isSavingTotal.set(true);
+    try {
+      await this.data.setBudgetTotal(total);
+      this.toast.show('Total budget updated');
+      this.isEditingTotal.set(false);
+    } catch {
+      this.toast.show('Could not update total budget. Please try again.', 'danger');
+    } finally {
+      this.isSavingTotal.set(false);
+    }
+  }
+
+  protected retryLoading(): void {
+    void this.data.loadBudget();
   }
 
   protected openForm(expense: BudgetExpense | null): void {

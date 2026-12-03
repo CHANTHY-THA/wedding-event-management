@@ -129,14 +129,14 @@
       </label>
       <div class="modal-actions">
         @if (isEditing()) {
-          <button class="button button-danger modal-actions-start" type="button" (click)="delete()">
+          <button class="button button-danger modal-actions-start" type="button" [disabled]="isSaving()" (click)="delete()">
             {{ (confirmingDelete() ? 'Confirm delete' : 'Delete') | t }}
           </button>
         }
         <button class="button button-secondary" type="button" (click)="closed.emit()">
           {{ 'Cancel' | t }}
         </button>
-        <button class="button button-primary" type="submit" [disabled]="!isValid()">
+        <button class="button button-primary" type="submit" [disabled]="!isValid() || isSaving()">
           {{ (isEditing() ? 'Save changes' : 'Record gift') | t }}
         </button>
       </div>

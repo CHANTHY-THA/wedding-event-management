@@ -1,8 +1,8 @@
-<main class="gifts-page">
+<section class="gifts-page" aria-labelledby="wedding-gifts-title">
   <header class="gifts-heading">
     <div>
       <p class="gifts-eyebrow">{{ 'WITH THANKS TO EVERYONE' | t }}</p>
-      <h1>{{ 'Wedding Gifts' | t }}</h1>
+      <h1 id="wedding-gifts-title">{{ 'Wedding Gifts' | t }}</h1>
       <p class="gifts-subtitle">{{ 'Record who gave what, then keep track of thank-you notes.' | t }}</p>
     </div>
     <p class="private-note">
@@ -18,31 +18,48 @@
       <span class="summary-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm6-7.5a4 4 0 0 1 0 7.8M20 21v-2a4 4 0 0 0-3-3.87" /></svg>
       </span>
-      <strong>{{ gifts().length }}</strong>
-      <span>{{ 'Gifts Received' | t }}</span>
+      <div class="gift-summary-copy">
+        <strong>{{ gifts().length }}</strong>
+        <span>{{ 'Gifts Received' | t }}</span>
+      </div>
     </article>
     <article class="gift-summary-card summary-usd">
       <span class="summary-icon" aria-hidden="true">$</span>
-      <strong>{{ totals().USD | money: 'USD' : 'native' }}</strong>
-      <span>{{ 'Total Dollar ($)' | t }}</span>
+      <div class="gift-summary-copy">
+        <strong>{{ totals().USD | money: 'USD' : 'native' }}</strong>
+        <span>{{ 'Total Dollar ($)' | t }}</span>
+      </div>
     </article>
     <article class="gift-summary-card summary-khr">
       <span class="summary-icon" aria-hidden="true">៛</span>
-      <strong>{{ totals().KHR | money: 'KHR' : 'native' }}</strong>
-      <span>{{ 'Total Riel (៛)' | t }}</span>
+      <div class="gift-summary-copy">
+        <strong>{{ totals().KHR | money: 'KHR' : 'native' }}</strong>
+        <span>{{ 'Total Riel (៛)' | t }}</span>
+      </div>
     </article>
     <article class="gift-summary-card summary-combined">
       <span class="summary-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-9m-6 0h6v6" /></svg>
       </span>
-      <strong>{{ combinedUsdTotal() | money: 'USD' : 'native' }}</strong>
-      <span>
-        {{ 'Total as USD' | t }} · {{ 'Exchange rate' | t }}: 1 USD = {{ khrPerUsd() | number }} KHR
-      </span>
+      <div class="gift-summary-copy">
+        <strong>{{ combinedUsdTotal() | money: 'USD' : 'native' }}</strong>
+        <span>
+          {{ 'Total as USD' | t }} · {{ 'Exchange rate' | t }}: 1 USD = {{ khrPerUsd() | number }} KHR
+        </span>
+      </div>
     </article>
   </section>
 
   <section class="gifts-list-section" aria-labelledby="gift-list-title">
+    @if (giftsError()) {
+      <div class="gift-data-error" role="alert">
+        <span>{{ giftsError() | t }}</span>
+        <button type="button" class="text-link" (click)="retryLoading()">
+          {{ 'Try again' | t }}
+        </button>
+      </div>
+    }
+
     <div class="gifts-list-heading">
       <div>
         <p class="gifts-eyebrow">{{ 'GIFT BOOK' | t }}</p>
@@ -167,9 +184,13 @@
               <tr>
                 <td class="empty-state" colspan="6">
                   {{
-                    (gifts().length
-                      ? 'No gifts match your filters.'
-                      : 'No gifts recorded yet. Record the first envelope as it arrives.'
+                    (giftsLoading()
+                      ? 'Loading gifts...'
+                      : giftsError()
+                        ? 'Could not load gifts. Please try again.'
+                        : gifts().length
+                          ? 'No gifts match your filters.'
+                          : 'No gifts recorded yet. Record the first envelope as it arrives.'
                     ) | t
                   }}
                 </td>
@@ -185,7 +206,7 @@
       </footer>
     </div>
   </section>
-</main>
+</section>
 
 @if (isFormOpen()) {
   <app-gift-form-dialog [gift]="editingGift()" (closed)="isFormOpen.set(false)" />

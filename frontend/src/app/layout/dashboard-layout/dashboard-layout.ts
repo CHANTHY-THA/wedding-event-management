@@ -77,7 +77,7 @@ export class DashboardLayout {
       icon: ICONS.invitations,
       path: '/invitations',
     },
-    { label: 'Templates', page: 'templates', icon: ICONS.templates, path: '/templates' },
+    { label: 'Template', page: 'templates', icon: ICONS.templates, path: '/templates' },
     // { label: 'Seating', page: 'seating', icon: ICONS.seating, path: '/seating' },
     {
       label: 'Photo gallery',

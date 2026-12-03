@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -7,7 +7,9 @@ import { routes } from './app.routes';
 import { AuthService } from './core/auth.service';
 import { LocaleService } from './core/locale.service';
 import { WeddingDataService } from './core/wedding-data.service';
+import type { PublicInvitation } from './core/wedding.models';
 import { FakeApi, fakeApiInterceptor } from '../testing/fake-api';
+import { firstValueFrom } from 'rxjs';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -71,6 +73,18 @@ describe('App', () => {
       (field as HTMLInputElement).value = values[index];
       dispatch(field, 'input');
     });
+    root.querySelector<HTMLButtonElement>('.agenda-add-day')!.click();
+    await settle();
+    const agendaName = root.querySelector<HTMLInputElement>(
+      '.agenda-program-row input[type="text"]',
+    )!;
+    agendaName.value = 'Welcome guests';
+    dispatch(agendaName, 'input');
+    const agendaTime = root.querySelector<HTMLInputElement>(
+      '.agenda-program-row input[type="time"]',
+    )!;
+    agendaTime.value = '15:30';
+    dispatch(agendaTime, 'input');
     await settle();
     (root.querySelector('.submit-event-button') as HTMLButtonElement).click();
     await settle();
@@ -78,6 +92,9 @@ describe('App', () => {
     expect(router.url).toMatch(/^\/event\//);
     expect(root.querySelector('h1')?.textContent).toContain('Alex & Jamie');
     expect(wedding.details.partnerOne).toBe('Alex');
+    expect(wedding.activeEvent()?.programAgenda).toEqual([
+      { date: '2027-06-12', programs: [{ name: 'Welcome guests', time: '15:30' }] },
+    ]);
     expect(wedding.guests()).toHaveLength(0);
     expect(wedding.schedule()).toHaveLength(0);
 
@@ -87,7 +104,7 @@ describe('App', () => {
     (root.querySelector('.event-card-link') as HTMLAnchorElement).click();
     await settle();
     expect(router.url).toBe(`/event/${wedding.activeEventId()}`);
-    expect(root.querySelector('h1')?.textContent).toContain('Simeng & Chanthy');
+    expect(root.querySelector('h1')?.textContent).toBe('Simeng & Chanthy');
     await router.navigateByUrl('/events');
     await settle();
     (root.querySelectorAll('.event-menu-button')[1] as HTMLButtonElement).click();
@@ -124,9 +141,92 @@ describe('App', () => {
     expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
   });
 
+  it('should show the shared account menu in the event dashboard header', async () => {
+    const eventId = TestBed.inject(WeddingDataService).activeEventId();
+    const { root, settle } = await render(`/event/${eventId}`);
+    const avatar = root.querySelector<HTMLButtonElement>('.profile-avatar');
+
+    expect(avatar?.textContent?.trim()).toBe('SC');
+    avatar!.click();
+    await settle();
+
+    expect(root.querySelector('.account-menu-identity strong')?.textContent).toContain(
+      'Simeng & Chanthy',
+    );
+    expect(root.querySelector('.account-menu-language')).toBeTruthy();
+    expect(root.querySelector('.account-menu-currency')).toBeTruthy();
+
+    const khrButton = root.querySelector<HTMLButtonElement>(
+      '.currency-menu-options button[aria-label="KHR"]',
+    )!;
+    khrButton.click();
+    await settle();
+    expect(TestBed.inject(LocaleService).currency()).toBe('KHR');
+    expect(khrButton.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows chart details on focus and formats tooltip amounts in the selected currency', async () => {
+    TestBed.inject(LocaleService).currency.set('USD');
+    const eventId = TestBed.inject(WeddingDataService).activeEventId();
+    const { root, settle } = await render(`/event/${eventId}`);
+    const firstBar = root.querySelector<HTMLElement>('.bar-column');
+
+    expect(firstBar?.getAttribute('role')).toBe('img');
+    expect(firstBar?.getAttribute('tabindex')).toBe('0');
+    expect(firstBar?.getAttribute('data-tooltip')).toContain('$');
+    expect(root.querySelector('.guest-pie')?.getAttribute('data-tooltip')).toContain('Confirmed');
+
+    TestBed.inject(LocaleService).currency.set('KHR');
+    await settle();
+    expect(firstBar?.getAttribute('data-tooltip')).toContain('៛');
+  });
+
+  it('should keep event sections inside the selected event dashboard', async () => {
+    const eventId = TestBed.inject(WeddingDataService).activeEventId();
+    const { root, router, settle } = await render(`/event/${eventId}`);
+    const guestsTab = [...root.querySelectorAll<HTMLAnchorElement>('.dashboard-tab')].find((tab) =>
+      tab.textContent?.includes('Guests'),
+    )!;
+
+    guestsTab.click();
+    await settle();
+
+    expect(router.url).toBe(`/event/${eventId}/guests`);
+    expect(root.querySelector('.dashboard-topbar')).toBeTruthy();
+    expect(root.querySelector('.dashboard-topbar .dashboard-tabs')).toBeTruthy();
+    expect(root.querySelector('.dashboard-main .dashboard-tabs')).toBeNull();
+    expect(
+      [...root.querySelectorAll('.dashboard-tab')].find((tab) =>
+        tab.textContent?.includes('Guests'),
+      )?.classList,
+    ).toContain('active');
+    expect(root.querySelector('.guests-page h1')?.textContent).toContain('Guest Management');
+    expect(root.querySelector('.summary-grid')).toBeNull();
+    expect(root.querySelector('.sidebar')).toBeNull();
+
+    const sections = [
+      { label: 'Expenses', path: 'budget', heading: 'Wedding budget' },
+      { label: 'Wedding Gift', path: 'gifts', heading: 'Wedding Gifts' },
+      { label: 'Template', path: 'templates', heading: 'Invitation templates' },
+    ];
+    for (const section of sections) {
+      const tab = [...root.querySelectorAll<HTMLAnchorElement>('.dashboard-tab')].find((item) =>
+        item.textContent?.includes(section.label),
+      )!;
+      tab.click();
+      await settle();
+
+      expect(router.url).toBe(`/event/${eventId}/${section.path}`);
+      expect(root.querySelector('.dashboard-topbar')).toBeTruthy();
+      expect(root.querySelector('.dashboard-tabs')).toBeTruthy();
+      expect(root.querySelector('.sidebar')).toBeNull();
+      expect(root.textContent).toContain(section.heading);
+    }
+  });
+
   it('should manage event actions from the three-dot menu', async () => {
     const wedding = TestBed.inject(WeddingDataService);
-    const event = wedding.createEvent({
+    const event = await wedding.createEvent({
       name: 'Taylor & Morgan',
       type: 'Wedding',
       partnerOne: 'Taylor',
@@ -138,6 +238,7 @@ describe('App', () => {
       venueAddress: '',
       mapUrl: '',
       coverPhotoUrl: '',
+      programAgenda: [],
     });
     const { root, router, settle, dispatch } = await render('/events');
     const eventCard = () =>
@@ -330,8 +431,6 @@ describe('App', () => {
 
   it('should open a private invitation and update the live RSVP', async () => {
     const { root, router, settle, dispatch } = await render('/invite/a7d4e2c9f0614b83');
-    const wedding = TestBed.inject(WeddingDataService);
-
     expect(root.querySelector('.sidebar')).toBeNull();
     expect(root.textContent).toContain('Emma & James');
     expect(root.querySelector('.invitation-gallery img')?.getAttribute('alt')).toContain('Photo 1');
@@ -361,7 +460,14 @@ describe('App', () => {
     await settle();
 
     expect(root.textContent).toContain('Your response has been recorded');
-    expect(wedding.findGuestByToken('a7d4e2c9f0614b83')?.mealChoice).toBe('Vegan');
+    const invitation = await firstValueFrom(
+      TestBed.inject(HttpClient).get<PublicInvitation>('/api/public/invitations/a7d4e2c9f0614b83'),
+    );
+    expect(invitation.guest).toMatchObject({
+      rsvp: 'Confirmed',
+      attendingCount: 1,
+      mealChoice: 'Vegan',
+    });
 
     await router.navigateByUrl('/dashboard');
     await settle();
@@ -589,7 +695,7 @@ describe('App', () => {
   });
 
   it('should save the invitation design from the invitations page', async () => {
-    const { root, settle, dispatch } = await render('/invitations');
+    const { root, router, settle, dispatch } = await render('/invitations');
     const editButton = [...root.querySelectorAll('.design-summary-actions .button')].find(
       (button) => button.textContent?.includes('Edit invitation design'),
     ) as HTMLButtonElement;
@@ -602,6 +708,26 @@ describe('App', () => {
     const time = root.querySelector('#design-time') as HTMLInputElement;
     time.value = '12:00';
     dispatch(time, 'input');
+    const englishName = root.querySelector('#design-name-one-en') as HTMLInputElement;
+    englishName.value = 'Chanthy';
+    dispatch(englishName, 'input');
+    const programTitle = root.querySelector('#design-program-en') as HTMLInputElement;
+    programTitle.value = 'Wedding celebration';
+    dispatch(programTitle, 'input');
+    (root.querySelector('#invitation-example-tab') as HTMLButtonElement).click();
+    await settle();
+    const titleFont = root.querySelector('#design-title-font') as HTMLSelectElement;
+    titleFont.value = 'script';
+    dispatch(titleFont, 'change');
+    const galleryLayout = root.querySelector('#design-gallery-layout') as HTMLSelectElement;
+    galleryLayout.value = 'carousel';
+    dispatch(galleryLayout, 'change');
+    const titleColor = root.querySelector('#design-title-color') as HTMLInputElement;
+    titleColor.value = '#123456';
+    dispatch(titleColor, 'input');
+    const textShadow = root.querySelector('.design-toggle input') as HTMLInputElement;
+    textShadow.checked = true;
+    dispatch(textShadow, 'change');
     await settle();
     (
       root.querySelector('.design-panel .modal-actions .button-primary') as HTMLButtonElement
@@ -611,10 +737,25 @@ describe('App', () => {
     const settings = TestBed.inject(WeddingDataService).invitation();
     expect(settings.nameOne).toBe('ផា ចាន់ធី');
     expect(settings.ceremonyTime).toBe('12:00');
+    expect(settings.nameOneEnglish).toBe('Chanthy');
+    expect(settings.programTitleEnglish).toBe('Wedding celebration');
+    expect(settings.titleFont).toBe('script');
+    expect(settings.galleryLayout).toBe('carousel');
+    expect(settings.titleColor).toBe('#123456');
+    expect(settings.textShadow).toBe(true);
     expect(root.querySelector('.design-summary-cover')?.textContent).toContain('ផា ចាន់ធី');
+
+    await router.navigateByUrl('/invite/a7d4e2c9f0614b83');
+    await settle();
+    const invitation = root.querySelector('main.invite');
+    expect(invitation?.getAttribute('data-title-font')).toBe('script');
+    expect(invitation?.getAttribute('data-gallery-layout')).toBe('carousel');
+    expect(root.querySelector('#program-title')?.textContent).toContain('Wedding celebration');
+    expect(root.querySelector('.invite-signoff')?.textContent).toContain('Chanthy');
   });
 
   it('should buy a template and show it on the guest invitation', async () => {
+    await TestBed.inject(AuthService).login('planner@vows.local', 'vows-planner');
     const { root, router, settle } = await render('/templates');
     const card = (name: string) =>
       [...root.querySelectorAll('.template-card')].find((entry) =>
@@ -653,6 +794,48 @@ describe('App', () => {
     expect(root.querySelector('.preview-ribbon')).toBeNull();
   });
 
+  it('should show only the editor and save the program agenda from the template menu', async () => {
+    await TestBed.inject(AuthService).login('planner@vows.local', 'vows-planner');
+    const { root, settle, dispatch } = await render('/templates');
+    expect(root.querySelector('.design-page-preview')).toBeTruthy();
+    expect(root.querySelector('#invitation-settings-panel')).toBeTruthy();
+    expect(root.querySelector('#invitation-example-panel')).toBeTruthy();
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+    expect(root.querySelector('.design-tabs')).toBeNull();
+    expect(root.querySelector('.template-grid')).toBeNull();
+
+    (root.querySelector('.design-agenda-add-day') as HTMLButtonElement).click();
+    await settle();
+    const fill = (selector: string, value: string) => {
+      const input = root.querySelector(selector) as HTMLInputElement;
+      input.value = value;
+      dispatch(input, 'input');
+    };
+    fill('.design-agenda-program input[type="text"]', 'Ceremony');
+    fill('.design-agenda-program input[type="time"]', '15:30');
+    (root.querySelector('.design-preview-actions button[type="submit"]') as HTMLButtonElement).click();
+    await settle();
+    await settle();
+    expect(TestBed.inject(WeddingDataService).activeEvent()?.programAgenda[0].programs).toEqual([
+      { name: 'Ceremony', time: '15:30' },
+    ]);
+
+    expect(root.querySelector('.design-page-preview')).toBeTruthy();
+  });
+
+  it('should list available templates from the Add Template menu', async () => {
+    await TestBed.inject(AuthService).login('planner@vows.local', 'vows-planner');
+    const { root, router, settle } = await render('/event/seed-wedding');
+    (root.querySelector('.add-template-tab') as HTMLAnchorElement).click();
+    await settle();
+    await settle();
+
+    expect(router.url).toBe('/event/seed-wedding/templates/add');
+    expect(root.querySelector('.template-grid')).toBeTruthy();
+    expect(root.querySelectorAll('.template-card').length).toBeGreaterThan(0);
+    expect(root.querySelector('.design-page-preview')).toBeNull();
+  });
+
   it('should show guests the template their couple chose on the server', async () => {
     TestBed.inject(FakeApi).activeTemplateId = 'floral';
     const { root } = await render('/invite/a7d4e2c9f0614b83');
@@ -661,6 +844,7 @@ describe('App', () => {
   });
 
   it('should offer a new QR once an unpaid order expires', async () => {
+    await TestBed.inject(AuthService).login('planner@vows.local', 'vows-planner');
     const { root, settle } = await render('/templates');
     const button = (label: string) =>
       [...root.querySelectorAll('.modal-actions button')].find(
@@ -691,6 +875,9 @@ describe('App', () => {
 
   it('should select the blush watercolor design and show its section navigation', async () => {
     const { root, router, settle } = await render('/templates');
+    await settle();
+    expect(root.querySelectorAll('.template-card').length).toBeGreaterThan(0);
+    expect(root.querySelector('.template-preview iframe')).toBeTruthy();
     const card = [...root.querySelectorAll('.template-card')].find((entry) =>
       entry.querySelector('h2')?.textContent?.includes('Blush watercolor gold'),
     )!;
@@ -711,6 +898,18 @@ describe('App', () => {
     expect(root.querySelector('.wedding-calendar-day.is-wedding-day')).toBeTruthy();
     expect(root.querySelectorAll('.watercolor-nav a').length).toBeGreaterThanOrEqual(3);
     expect(root.querySelector('.watercolor-nav a[href="#program-title"]')).toBeTruthy();
+  });
+
+  it('should let the admin use premium templates without purchasing them', async () => {
+    const { root, settle } = await render('/templates');
+    const royal = [...root.querySelectorAll('.template-card')].find((entry) =>
+      entry.querySelector('h2')?.textContent?.includes('Royal night gold'),
+    )!;
+    expect(royal.querySelector('.button-buy')).toBeNull();
+    (royal.querySelector('.button-primary') as HTMLButtonElement).click();
+    await settle();
+    expect(royal.classList).toContain('is-active');
+    expect(TestBed.inject(FakeApi).owned.has('royal')).toBe(false);
   });
 
   it('should record a riel envelope and track the thank-you', async () => {
@@ -963,7 +1162,7 @@ describe('App', () => {
       expect(router.url).toBe('/login?returnUrl=%2Fguests');
       expect(root.querySelector('.sidebar')).toBeNull();
       expect(root.querySelector('h1')?.textContent).toContain('Login Account');
-      expect(root.querySelector('.login-brand')?.textContent).toContain('PlanEssential');
+      expect(root.querySelector('.login-brand')?.textContent).toContain('E-Planner');
       expect(root.querySelectorAll('.social-login-button')).toHaveLength(2);
       expect(root.querySelector('#login-email')).toBeTruthy();
     });

@@ -1,7 +1,7 @@
-<main class="guests-page">
+<section class="guests-page" aria-labelledby="guest-management-title">
   <header class="guests-heading">
     <div>
-      <h1>{{ 'Guest Management' | t }}</h1>
+      <h1 id="guest-management-title">{{ 'Guest Management' | t }}</h1>
       <p class="guests-count">
         <svg
           width="24"
@@ -24,17 +24,25 @@
         </button>
       </p>
     </div>
-    <label class="button button-secondary csv-button">
-      {{ 'Import CSV' | t }}
-      <input
-        class="visually-hidden"
-        type="file"
-        accept=".csv,text/csv"
-        aria-label="Import guest list CSV"
-        [disabled]="isImporting()"
-        (change)="importCsv($event)"
-      />
-    </label>
+    <div class="csv-actions">
+      <div class="csv-action-buttons">
+        <a class="button button-secondary" href="/guest-import-template.csv" download>
+          {{ 'Download CSV template' | t }}
+        </a>
+        <label class="button button-secondary csv-button">
+          {{ 'Import CSV' | t }}
+          <input
+            class="visually-hidden"
+            type="file"
+            accept=".csv,text/csv"
+            aria-label="Import guest list CSV"
+            [disabled]="isImporting()"
+            (change)="importCsv($event)"
+          />
+        </label>
+      </div>
+      <small class="csv-hint">{{ 'Save Excel files as CSV UTF-8 to preserve Khmer names.' | t }}</small>
+    </div>
   </header>
 
   @if (csvMessage()) {
@@ -414,7 +422,7 @@
       </div>
     </footer>
   </section>
-</main>
+</section>
 
 @if (isGuestFormOpen()) {
   <app-guest-form-dialog

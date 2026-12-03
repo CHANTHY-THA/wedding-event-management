@@ -16,6 +16,10 @@
   @return url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 220'><g transform='#{$transform}' fill='none' stroke='%238d7090' stroke-linecap='round' stroke-width='2'><path d='M10 215Q40 150 85 105T150 20M38 160Q20 145 22 125M63 130Q85 140 102 132M110 72Q92 54 94 35'/><path d='M24 124q-22-12-17-34 18 2 17 34zM101 132q14-26 39-21-5 23-39 21zM94 36q-15-17-4-34 18 8 4 34z'/></g><g fill='%23f0d7e1' stroke='%238d7090' stroke-width='1.5'><path d='M34 75q-15-20 1-30 12 13-1 30zm0 0q20-15 29 1-13 12-29-1zm0 0q15 20-1 30-12-13 1-30zm0 0q-20 15-29-1 13-12 29 1z'/><circle cx='34' cy='75' r='4' fill='%23d6b17c'/><path d='M143 177q-13-17 1-27 11 11-1 27zm0 0q18-13 26 1-11 11-26-1zm0 0q13 18-1 26-11-11 1-26zm0 0q-18 13-26-1 11-11 26 1z'/><circle cx='143' cy='177' r='4' fill='%23d6b17c'/></g></svg>");
 }
 
+@function watercolor-bouquet($transform) {
+  @return url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 280'><g transform='#{$transform}'><path d='M8 275Q54 220 85 163T162 18M45 224Q19 204 15 176M72 184Q101 189 122 173M115 113Q86 91 91 64M142 61Q167 66 181 49' fill='none' stroke='%238a9b76' stroke-width='3' opacity='.6'/><g fill='%239eaa81' opacity='.6'><path d='M18 178q-22-32 1-48 23 22-1 48zM119 174q16-36 49-27-15 33-49 27zM91 66Q65 41 83 18q25 22 8 48zM177 51q8-30 37-30-4 30-37 30zM53 215q-7-31 16-43 13 29-16 43z'/></g><g fill='%23e4c3cd' opacity='.66' filter='url(%23soft)'><circle cx='48' cy='105' r='38'/><circle cx='176' cy='217' r='45'/></g><g fill='%23e8cad4' opacity='.78'><path d='M50 110Q21 91 38 68q22 15 12 42zm0 0q4-33 31-30 1 27-31 30zm0 0q30-11 41 13-20 19-41-13zm0 0q18 26-3 43-22-16 3-43zm0 0q-31 10-41-15 21-18 41 15z'/><path d='M176 219q-29-20-10-43 23 15 10 43zm0 0q4-33 31-30 1 27-31 30zm0 0q30-11 41 13-20 19-41-13zm0 0q18 26-3 43-22-16 3-43zm0 0q-31 10-41-15 21-18 41 15z'/></g><g fill='%23d7b17e'><circle cx='50' cy='110' r='5'/><circle cx='176' cy='219' r='5'/></g></g><defs><filter id='soft' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='10'/></filter></defs></svg>");
+}
+
 app-guest-invitation-page {
   & {
     --gold: #c5a065;
@@ -36,8 +40,7 @@ app-guest-invitation-page {
       radial-gradient(ellipse at 8% 12%, rgb(169 182 204 / 55%), transparent 38%),
       radial-gradient(ellipse at 92% 30%, rgb(176 189 210 / 50%), transparent 34%),
       radial-gradient(ellipse at 12% 78%, rgb(186 198 216 / 55%), transparent 40%),
-      radial-gradient(ellipse at 88% 88%, rgb(170 184 206 / 50%), transparent 36%),
-      #eef1f6;
+      radial-gradient(ellipse at 88% 88%, rgb(170 184 206 / 50%), transparent 36%), #eef1f6;
     color: #3d4656;
     font-family: var(--body);
   }
@@ -121,8 +124,7 @@ app-guest-invitation-page {
     border-radius: 34px 34px 0 0;
     background:
       radial-gradient(ellipse 70% 40% at 100% 0%, rgb(233 211 163 / 30%), transparent 70%),
-      radial-gradient(ellipse 70% 40% at 0% 100%, rgb(233 211 163 / 25%), transparent 70%),
-      #fbf7ef;
+      radial-gradient(ellipse 70% 40% at 0% 100%, rgb(233 211 163 / 25%), transparent 70%), #fbf7ef;
     box-shadow: 0 30px 70px rgb(40 46 60 / 28%);
     color: var(--hero-ink);
     animation: rise-in 900ms var(--ease-out) both;
@@ -323,6 +325,7 @@ app-guest-invitation-page {
   // Shared section layout
   // One continuous sheet under the cover, with a soft blue-grey watercolour wash.
   .invite-paper {
+    position: relative;
     overflow: hidden;
     border-radius: 0 0 34px 34px;
     background:
@@ -330,12 +333,13 @@ app-guest-invitation-page {
       radial-gradient(ellipse 50% 30% at 100% 22%, rgb(190 200 218 / 40%), transparent 70%),
       radial-gradient(ellipse 55% 30% at 10% 55%, rgb(200 210 226 / 40%), transparent 70%),
       radial-gradient(ellipse 60% 35% at 95% 78%, rgb(176 189 210 / 40%), transparent 70%),
-      radial-gradient(ellipse 70% 25% at 50% 100%, rgb(186 198 216 / 45%), transparent 70%),
-      #f6f8fb;
+      radial-gradient(ellipse 70% 25% at 50% 100%, rgb(186 198 216 / 45%), transparent 70%), #f6f8fb;
     box-shadow: 0 30px 70px rgb(40 46 60 / 18%);
   }
 
   .invite-paper .invite-section {
+    position: relative;
+    z-index: 1;
     margin-top: 0;
     border-radius: 0;
     background: transparent;
@@ -363,6 +367,13 @@ app-guest-invitation-page {
     font-size: clamp(28px, 4vw, 40px);
     font-weight: 600;
     line-height: 1.5;
+  }
+
+  .section-subtitle {
+    margin: -12px 0 18px;
+    color: var(--color-muted);
+    font-size: 15px;
+    line-height: 1.7;
   }
 
   // Khmer: elegant Moulpali for section titles and Moul (heavy) only for the main invitation
@@ -574,6 +585,26 @@ app-guest-invitation-page {
     grid-column: 1 / -1;
   }
 
+  .invite[data-gallery-layout='carousel'] .invitation-gallery {
+    display: flex;
+    overflow-x: auto;
+    padding: 4px 2px 16px;
+    scroll-padding-inline: 2px;
+    scroll-snap-type: x mandatory;
+  }
+
+  .invite[data-gallery-layout='carousel'] .invitation-gallery figure {
+    flex: 0 0 min(78vw, 350px);
+    aspect-ratio: 3 / 4;
+    scroll-snap-align: start;
+  }
+
+  .invite[data-gallery-layout='carousel'] .invitation-gallery figure.landscape {
+    flex-basis: min(82vw, 460px);
+    aspect-ratio: 16 / 9;
+    grid-column: auto;
+  }
+
   .invitation-gallery img {
     display: block;
     width: 100%;
@@ -615,12 +646,27 @@ app-guest-invitation-page {
     object-fit: cover;
   }
 
+  .location-layout-photo {
+    display: block;
+    width: 100%;
+    max-height: 440px;
+    border: 1px solid rgb(255 255 255 / 28%);
+    border-radius: 18px;
+    object-fit: contain;
+    background: rgb(255 255 255 / 95%);
+  }
+
   .event-card::before,
   .gift-card::before {
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: linear-gradient(110deg, rgb(70 76 88 / 82%) 0%, rgb(90 96 108 / 60%) 55%, rgb(90 96 108 / 35%) 100%);
+    background: linear-gradient(
+      110deg,
+      rgb(70 76 88 / 82%) 0%,
+      rgb(90 96 108 / 60%) 55%,
+      rgb(90 96 108 / 35%) 100%
+    );
     content: '';
   }
 
@@ -1227,8 +1273,7 @@ app-guest-invitation-page {
       radial-gradient(ellipse at 8% 12%, rgb(169 182 204 / 55%), transparent 38%),
       radial-gradient(ellipse at 92% 30%, rgb(176 189 210 / 50%), transparent 34%),
       radial-gradient(ellipse at 12% 78%, rgb(186 198 216 / 55%), transparent 40%),
-      radial-gradient(ellipse at 88% 88%, rgb(170 184 206 / 50%), transparent 36%),
-      #eef1f6;
+      radial-gradient(ellipse at 88% 88%, rgb(170 184 206 / 50%), transparent 36%), #eef1f6;
     animation: fade-in 500ms ease both;
   }
 
@@ -1615,8 +1660,7 @@ app-guest-invitation-page {
     background:
       radial-gradient(ellipse at 12% 18%, rgb(245 217 225 / 48%), transparent 34%),
       radial-gradient(ellipse at 88% 48%, rgb(249 231 204 / 56%), transparent 38%),
-      radial-gradient(ellipse at 10% 86%, rgb(244 216 226 / 42%), transparent 34%),
-      #fbf7f1;
+      radial-gradient(ellipse at 10% 86%, rgb(244 216 226 / 42%), transparent 34%), #fbf7f1;
     color: #594632;
   }
 
@@ -1933,45 +1977,41 @@ app-guest-invitation-page {
   }
 
   [data-template='watercolor'] .opening {
+    padding: 0;
     background:
-      radial-gradient(ellipse at 12% 18%, rgb(245 217 225 / 56%), transparent 38%),
-      radial-gradient(ellipse at 88% 48%, rgb(249 231 204 / 56%), transparent 38%),
-      #fbf7f1;
-  }
-
-  [data-template='watercolor'] .opening-cover {
-    width: min(100%, 520px);
-    border-radius: 0;
+      radial-gradient(ellipse at 14% 12%, rgb(245 221 229 / 75%), transparent 34%),
+      radial-gradient(ellipse at 88% 78%, rgb(250 240 211 / 66%), transparent 36%), #fbf8f2;
   }
 
   [data-template='watercolor'] .watercolor-opening {
     position: relative;
     display: flex;
-    width: min(100%, 484px);
-    min-height: min(780px, calc(100svh - 32px));
+    width: min(100%, 500px);
+    min-height: 100svh;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 20px;
+    justify-content: flex-start;
+    gap: 0;
     overflow: hidden;
-    padding: 82px 34px 60px;
+    padding: clamp(52px, 9.5vh, 78px) 48px max(56px, env(safe-area-inset-bottom, 0px));
     background:
-      watercolor-spray('') top left / 145px auto no-repeat,
-      watercolor-spray('matrix(-1 0 0 1 180 0)') top right / 145px auto no-repeat,
-      watercolor-spray('matrix(1 0 0 -1 0 220)') bottom left / 150px auto no-repeat,
-      watercolor-spray('matrix(-1 0 0 -1 180 220)') bottom right / 150px auto no-repeat,
-      radial-gradient(ellipse at 2% 12%, rgb(245 214 224 / 80%), transparent 36%),
-      radial-gradient(ellipse at 98% 90%, rgb(248 222 202 / 62%), transparent 40%),
+      watercolor-bouquet('') top left / 190px auto no-repeat,
+      watercolor-bouquet('matrix(-1 0 0 1 240 0)') top right / 190px auto no-repeat,
+      watercolor-bouquet('matrix(1 0 0 -1 0 280)') bottom left / 190px auto no-repeat,
+      watercolor-bouquet('matrix(-1 0 0 -1 240 280)') bottom right / 190px auto no-repeat,
+      radial-gradient(ellipse at 2% 12%, rgb(247 221 229 / 72%), transparent 36%),
+      radial-gradient(ellipse at 98% 90%, rgb(250 235 220 / 58%), transparent 40%),
       #fffdfd;
-    box-shadow: 0 18px 48px rgb(102 74 52 / 10%);
+    box-shadow: 0 0 28px rgb(128 93 75 / 10%);
     color: #594632;
     text-align: center;
   }
 
   [data-template='watercolor'] .watercolor-opening::before {
     position: absolute;
-    inset: 14px;
-    border: 1px solid rgb(201 159 94 / 26%);
+    z-index: 0;
+    inset: 0;
+    border-inline: 1px solid rgb(201 159 94 / 10%);
     content: '';
     pointer-events: none;
   }
@@ -1979,93 +2019,125 @@ app-guest-invitation-page {
   [data-template='watercolor'] .watercolor-language {
     position: absolute;
     z-index: 1;
-    top: 20px;
+    top: 24px;
     left: 18px;
   }
 
   [data-template='watercolor'] .watercolor-emblem {
+    position: relative;
     display: grid;
-    width: 124px;
-    height: 164px;
+    width: 174px;
+    height: 224px;
     place-items: center;
-    border: 3px double #d4b16f;
-    border-radius: 48% 48% 44% 44%;
-    color: #c39b58;
-    font-family: Georgia, serif;
-    font-size: 80px;
-    text-shadow: 0 4px 8px rgb(133 98 49 / 22%);
+    margin-bottom: 20px;
+    color: #d3ad69;
+    filter: drop-shadow(0 2px 2px rgb(133 98 49 / 16%));
+  }
+
+  [data-template='watercolor'] .watercolor-emblem-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  [data-template='watercolor'] .watercolor-emblem-names {
+    display: grid;
+    gap: 0;
+    color: #c49a53;
+    font-family: 'Moulpali', 'Moul', serif;
+    font-size: 25px;
+    line-height: 1.25;
+    text-shadow: 0 2px 3px rgb(133 98 49 / 15%);
   }
 
   [data-template='watercolor'] .watercolor-opening-title {
     margin: 0;
-    padding: 0.25em 0.2em;
+    padding: 0 0 4px;
     background: var(--gold-text);
     background-clip: text;
     color: transparent;
     font-family: 'Moulpali', 'Moul', serif;
-    font-size: clamp(24px, 5vw, 34px);
+    font-size: clamp(23px, 5vw, 30px);
     font-weight: 400;
     line-height: 1.65;
   }
 
   [data-template='watercolor'] .watercolor-opening-subtitle {
-    margin: 4px 0 0;
+    margin: 24px 0 22px;
     color: var(--gold-deep);
     font-family: 'Moulpali', 'Moul', serif;
-    font-size: 19px;
+    font-size: clamp(17px, 3.8vw, 21px);
   }
 
   [data-template='watercolor'] .watercolor-name-plaque {
     position: relative;
     display: flex;
     width: 100%;
-    min-height: 100px;
-    flex-direction: column;
+    min-height: 78px;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    padding: 15px 20px;
+    padding: 14px 22px;
     border: 3px double #d2a864;
-    border-radius: 10px;
-    background: rgb(255 255 255 / 72%);
-    box-shadow: inset 0 0 0 5px rgb(210 168 100 / 8%);
+    border-radius: 12px;
+    background: rgb(255 255 255 / 82%);
+    box-shadow: inset 0 0 0 4px rgb(210 168 100 / 8%);
     color: #594632;
     font-family: 'Moul', 'Battambang', serif;
-    font-size: 19px;
+    font-size: clamp(16px, 3.6vw, 19px);
     font-weight: 400;
-    line-height: 1.55;
+    line-height: 1.7;
   }
 
-  [data-template='watercolor'] .watercolor-name-ampersand {
-    color: var(--gold-deep);
+  [data-template='watercolor'] .watercolor-name-plaque::before,
+  [data-template='watercolor'] .watercolor-name-plaque::after {
+    position: absolute;
+    left: 50%;
+    padding: 0 8px;
+    background: #fffdfd;
+    color: #c69b5c;
+    content: '❧ ❦ ❧';
     font-family: Georgia, serif;
-    font-size: 15px;
-    line-height: 1;
+    font-size: 19px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    transform: translateX(-50%);
   }
 
-  [data-template='watercolor'] .watercolor-opening-guest {
-    margin: 0;
-    color: #8d765b;
-    font-size: 14px;
+  [data-template='watercolor'] .watercolor-name-plaque::before {
+    top: -15px;
+  }
+
+  [data-template='watercolor'] .watercolor-name-plaque::after {
+    bottom: -15px;
   }
 
   [data-template='watercolor'] .watercolor-open-button {
-    min-width: 250px;
-    min-height: 50px;
-    padding: 8px 26px;
-    border: 2px solid #c29a5c;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #c99f64, #e1c18b, #bd9254);
-    box-shadow: 0 8px 18px rgb(101 72 39 / 30%);
+    position: relative;
+    min-width: min(300px, 100%);
+    min-height: 54px;
+    margin-top: auto;
+    padding: 10px 32px;
+    border: 3px double #b9894d;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #e8c18c, #c99d68);
+    box-shadow:
+      inset 0 0 0 3px rgb(255 255 255 / 24%),
+      0 5px 9px rgb(79 57 40 / 30%);
     color: #fff;
     cursor: pointer;
     font-family: 'Moulpali', 'Moul', serif;
-    font-size: 17px;
-    transition: transform 160ms ease, box-shadow 160ms ease;
+    font-size: 16px;
+    transition:
+      transform 160ms ease,
+      box-shadow 160ms ease;
   }
 
   [data-template='watercolor'] .watercolor-open-button:hover {
-    box-shadow: 0 11px 22px rgb(101 72 39 / 34%);
+    box-shadow:
+      inset 0 0 0 3px rgb(255 255 255 / 24%),
+      0 8px 14px rgb(79 57 40 / 34%);
     transform: translateY(-2px);
   }
 
@@ -2075,14 +2147,30 @@ app-guest-invitation-page {
   }
 
   [data-template='watercolor'] .watercolor-opening-hint {
-    margin: -8px 0 0;
+    margin: 12px 0 0;
     color: #8d765b;
     font-size: 12px;
   }
 
+  [data-template='watercolor'] .watercolor-language .lang-toggle {
+    border-color: #cfa364;
+    background: rgb(255 253 250 / 90%);
+    box-shadow: 0 3px 9px rgb(79 57 40 / 12%);
+  }
+
+  [data-template='watercolor'] .watercolor-language .lang-toggle button {
+    color: #a77a43;
+  }
+
+  [data-template='watercolor'] .watercolor-language .lang-toggle button.selected {
+    background: #c49a62;
+    color: #fff;
+  }
+
   [data-template='watercolor'].lang-km .watercolor-opening-title,
   [data-template='watercolor'].lang-km .watercolor-opening-subtitle,
-  [data-template='watercolor'].lang-km .watercolor-open-button {
+  [data-template='watercolor'].lang-km .watercolor-open-button,
+  [data-template='watercolor'].lang-km .watercolor-emblem-names {
     font-family: 'Moulpali', 'Moul', serif;
   }
 
@@ -2129,11 +2217,11 @@ app-guest-invitation-page {
     [data-template='watercolor'] .watercolor-opening {
       width: 100%;
       min-height: 100svh;
-      padding: 82px 28px 54px;
+      padding: 64px 32px max(48px, env(safe-area-inset-bottom, 0px));
     }
 
     [data-template='watercolor'] .watercolor-name-plaque {
-      font-size: 17px;
+      font-size: 16px;
     }
   }
 
@@ -2156,5 +2244,61 @@ app-guest-invitation-page {
     text-transform: uppercase;
     transform: rotate(-45deg);
     pointer-events: none;
+  }
+
+  .invite-background {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.16;
+    pointer-events: none;
+  }
+
+  .invite[data-title-font='serif'] .hero-title,
+  .invite[data-title-font='serif'] .hero-names,
+  .invite[data-title-font='serif'] .section-title,
+  .invite[data-title-font='serif'] .invite-signoff {
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+
+  .invite[data-title-font='sans'] .hero-title,
+  .invite[data-title-font='sans'] .hero-names,
+  .invite[data-title-font='sans'] .section-title,
+  .invite[data-title-font='sans'] .invite-signoff {
+    font-family: Arial, sans-serif;
+  }
+
+  .invite[data-title-font='script'] .hero-title,
+  .invite[data-title-font='script'] .hero-names,
+  .invite[data-title-font='script'] .section-title,
+  .invite[data-title-font='script'] .invite-signoff {
+    font-family: cursive;
+  }
+
+  .invite.has-custom-title-color .hero-title,
+  .invite.has-custom-title-color .hero-names,
+  .invite.has-custom-title-color .section-title,
+  .invite.has-custom-title-color .invite-signoff {
+    background: none;
+    color: var(--invite-title-color);
+  }
+
+  .invite.has-custom-accent-color .gold-button,
+  .invite.has-custom-accent-color .gold-tile {
+    border-color: var(--invite-accent-color);
+    background: var(--invite-accent-color);
+  }
+
+  .invite.has-custom-body-color .invite-message,
+  .invite.has-custom-body-color .section-subtitle,
+  .invite.has-custom-body-color .invite-signoff {
+    color: var(--invite-body-color);
+  }
+
+  .invite.has-text-shadow .hero-names {
+    text-shadow: 0 3px 14px rgb(0 0 0 / 35%);
   }
 }

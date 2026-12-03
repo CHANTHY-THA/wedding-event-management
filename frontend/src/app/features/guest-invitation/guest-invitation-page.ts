@@ -5,19 +5,20 @@ import {
   ElementRef,
   PLATFORM_ID,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of } from 'rxjs';
+import { catchError, firstValueFrom, of, tap } from 'rxjs';
 import { FREE_TEMPLATE_ID, isTemplateId } from '../../core/invitation-templates';
 import { LocaleService } from '../../core/locale.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
-import { Currency, GuestRsvp } from '../../core/wedding.models';
+import { Currency, GuestRsvp, PublicInvitation } from '../../core/wedding.models';
 import { LanguageToggle } from '../../shared/language-toggle/language-toggle';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { LightboxPhoto, PhotoLightbox } from '../../shared/photo-lightbox/photo-lightbox';
@@ -77,25 +78,36 @@ const CALENDAR_MONTHS_KM = [
 export class GuestInvitationPage {
   private readonly wedding = inject(WeddingDataService);
   private readonly locale = inject(LocaleService);
+  private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly route = inject(ActivatedRoute);
 
   protected readonly token = this.route.snapshot.paramMap.get('token') ?? '';
-  /**
-   * The design the couple chose, from the server (fetched while the page renders on the server,
-   * then reused by the browser). The free design if the link is unknown or the API is down.
-   */
-  private readonly chosenTemplate = toSignal(
-    inject(HttpClient)
-      .get<{ templateId: string }>(`/api/public/invitations/${encodeURIComponent(this.token)}`)
+  protected readonly invitationLoading = signal(true);
+  protected readonly invitationLoadError = signal('');
+  private readonly invitationData = toSignal(
+    this.http
+      .get<PublicInvitation>(`/api/public/invitations/${encodeURIComponent(this.token)}`)
       .pipe(
-        map(({ templateId }) => (isTemplateId(templateId) ? templateId : FREE_TEMPLATE_ID)),
-        catchError(() => of(FREE_TEMPLATE_ID)),
+        tap(() => this.invitationLoading.set(false)),
+        catchError((error: unknown) => {
+          this.invitationLoading.set(false);
+          this.invitationLoadError.set(
+            error instanceof HttpErrorResponse && error.status === 404
+              ? 'Invitation not found'
+              : 'Could not load invitation. Please try again.',
+          );
+          return of(null);
+        }),
       ),
-    { initialValue: FREE_TEMPLATE_ID },
+    { initialValue: null },
   );
+  private readonly chosenTemplate = computed(() => {
+    const templateId = this.invitationData()?.templateId;
+    return templateId && isTemplateId(templateId) ? templateId : FREE_TEMPLATE_ID;
+  });
   /** `?template=<id>` previews a design from the template store; otherwise the couple's chosen one. */
   private readonly previewTemplate = this.route.snapshot.queryParamMap.get('template');
   protected readonly template = computed(() =>
@@ -105,20 +117,40 @@ export class GuestInvitationPage {
   protected readonly isPreview = computed(
     () => isTemplateId(this.previewTemplate) && this.previewTemplate !== this.chosenTemplate(),
   );
-  protected readonly guest = computed(() => this.wedding.findGuestByToken(this.token));
+  protected readonly guest = computed(() => this.invitationData()?.guest ?? null);
   protected readonly scheduleDays = computed(() => groupScheduleByDay(this.wedding.schedule()));
   protected readonly details = this.wedding.details;
   protected readonly settings = this.wedding.invitation;
   protected readonly photos = this.wedding.availablePhotos;
   protected readonly meals = this.wedding.meals;
   protected readonly petals = PETALS;
-
   protected readonly isKhmer = computed(() => this.locale.language() === 'km');
+  protected readonly nameOne = computed(() =>
+    this.isKhmer()
+      ? this.settings().nameOne
+      : this.settings().nameOneEnglish || this.details.partnerOne,
+  );
+  protected readonly nameTwo = computed(() =>
+    this.isKhmer()
+      ? this.settings().nameTwo
+      : this.settings().nameTwoEnglish || this.details.partnerTwo,
+  );
+
   /** The cover file that failed to load (not added yet); the first gallery photo is used instead. */
   private readonly failedCoverUrl = signal('');
   protected readonly coverPhoto = computed(() => {
     const cover = this.settings().coverPhotoUrl;
     return (cover && cover !== this.failedCoverUrl() ? cover : '') || this.photos()[0]?.url || '';
+  });
+  private readonly failedBackgroundUrl = signal('');
+  protected readonly backgroundImageUrl = computed(() => {
+    const url = this.settings().backgroundImageUrl;
+    return url && url !== this.failedBackgroundUrl() ? url : '';
+  });
+  private readonly failedLocationImageUrl = signal('');
+  protected readonly locationImageUrl = computed(() => {
+    const url = this.settings().locationImageUrl;
+    return url && url !== this.failedLocationImageUrl() ? url : '';
   });
   /** A second photo for the event card, so it differs from the cover where possible. */
   protected readonly eventPhoto = computed(() => this.photos()[1]?.url || this.coverPhoto());
@@ -155,7 +187,10 @@ export class GuestInvitationPage {
         const day = index - firstWeekday + 1;
         return day < 1 || day > daysInMonth
           ? null
-          : { label: this.isKhmer() ? toKhmerDigits(day) : String(day), selected: day === weddingDay };
+          : {
+              label: this.isKhmer() ? toKhmerDigits(day) : String(day),
+              selected: day === weddingDay,
+            };
       }),
     };
   });
@@ -233,13 +268,15 @@ export class GuestInvitationPage {
   protected readonly landscapeIds = signal<ReadonlySet<number>>(new Set());
 
   constructor() {
-    const guest = this.guest();
-    if (guest) {
-      this.attendees.set(guest.rsvp === 'Confirmed' ? guest.attendingCount : guest.partySize);
-      if (guest.mealChoice) {
-        this.mealChoice.set(guest.mealChoice);
+    effect(() => {
+      const guest = this.guest();
+      if (guest) {
+        this.attendees.set(guest.rsvp === 'Confirmed' ? guest.attendingCount : guest.partySize);
+        if (guest.mealChoice) {
+          this.mealChoice.set(guest.mealChoice);
+        }
       }
-    }
+    });
     if (this.isBrowser) {
       const timer = setInterval(() => this.now.set(Date.now()), 1000);
       inject(DestroyRef).onDestroy(() => clearInterval(timer));
@@ -254,7 +291,7 @@ export class GuestInvitationPage {
         this.document.getElementById('welcome-title')?.scrollIntoView({ behavior: 'smooth' }),
       );
     }
-    if (this.hasMusic()) {
+    if (this.hasMusic() && this.settings().autoPlayMusic) {
       void this.playMusic();
     }
   }
@@ -295,6 +332,14 @@ export class GuestInvitationPage {
     this.failedCoverUrl.set(url);
   }
 
+  protected onBackgroundImageError(url: string): void {
+    this.failedBackgroundUrl.set(url);
+  }
+
+  protected onLocationImageError(url: string): void {
+    this.failedLocationImageUrl.set(url);
+  }
+
   protected onGiftQrError(url: string): void {
     this.failedGiftUrls.update((urls) => new Set(urls).add(url));
   }
@@ -310,7 +355,7 @@ export class GuestInvitationPage {
     link.click();
   }
 
-  protected respond(status: GuestRsvp['status']): void {
+  protected async respond(status: GuestRsvp['status']): Promise<void> {
     const guest = this.guest();
     if (!guest) {
       return;
@@ -321,13 +366,27 @@ export class GuestInvitationPage {
       attendees: Number(this.attendees()),
       mealChoice: this.mealChoice(),
     };
-    if (!this.wedding.updateRsvp(this.token, response)) {
+    if (
+      !Number.isInteger(response.attendees) ||
+      response.attendees < 1 ||
+      response.attendees > guest.partySize
+    ) {
       this.error.set('Choose an attending guest count within your invitation limit.');
       return;
     }
 
-    this.error.set('');
-    this.submitted.set(true);
+    try {
+      await firstValueFrom(
+        this.http.post<void>(
+          `/api/public/invitations/${encodeURIComponent(this.token)}/rsvp`,
+          response,
+        ),
+      );
+      this.error.set('');
+      this.submitted.set(true);
+    } catch {
+      this.error.set('Could not save your response. Please try again.');
+    }
   }
 
   protected detectOrientation(photoId: number, event: Event): void {

@@ -68,6 +68,25 @@
   color: #c91435;
 }
 
+.csv-actions {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 4px;
+}
+
+.csv-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.csv-hint {
+  color: #77727a;
+  font-size: 11px;
+}
+
 .csv-button {
   position: relative;
   flex: none;
@@ -578,6 +597,20 @@
   .guests-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .csv-actions {
+    width: 100%;
+    justify-items: stretch;
+  }
+
+  .csv-action-buttons > .button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .csv-hint {
+    text-align: left;
   }
 
   .guest-table-panel {

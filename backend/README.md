@@ -11,7 +11,7 @@ and keeps its data in `backend/.data/`.
 ```sh
 cd backend
 npm install
-npm run seed     # creates the tables and the demo wedding, accounts and guest links
+npm run seed     # creates tables and the demo wedding, event, accounts and guest links
 npm run dev      # API on http://localhost:3000, restarts when files change
 ```
 
@@ -44,7 +44,10 @@ npm run typecheck
 
 ## Production
 
-1. Create a PostgreSQL database and set `DATABASE_URL`. Run `npm run migrate` on each release.
+1. Create a PostgreSQL database and set `DATABASE_URL`. Run `npm run migrate` against that
+   database on each release before deploying. The Cloudflare Worker does not apply migrations
+   automatically; confirm the output includes `009_budget_vendor_name.sql`, `010_events.sql`,
+   `011_events_program_agenda.sql`, and `012_normalize_event_agendas.sql`.
 2. Run the API with `NODE_ENV=production npm start` (HTTPS in front of it). The demo seed and
    the sandbox payment provider refuse to run in production.
 3. Build the app and run its server with `API_URL` pointing at the API, and `NG_ALLOWED_HOSTS`

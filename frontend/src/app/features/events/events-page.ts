@@ -1,30 +1,27 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../core/auth.service';
-import { LocaleService } from '../../core/locale.service';
 import { ToastService } from '../../core/toast.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
 import { WeddingEventRecord } from '../../core/wedding.models';
+import { AccountMenu } from '../../shared/account-menu/account-menu';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-events-page',
-  imports: [DatePipe, RouterLink, TranslatePipe],
+  imports: [AccountMenu, DatePipe, RouterLink, TranslatePipe],
   templateUrl: './events-page.html',
   styleUrl: './events-page.scss',
 })
 export class EventsPage {
   private readonly data = inject(WeddingDataService);
-  private readonly auth = inject(AuthService);
-  private readonly locale = inject(LocaleService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
-  protected readonly session = this.auth.session;
-  protected readonly language = this.locale.language;
-  protected readonly accountMenuOpen = signal(false);
   protected readonly showingArchived = signal(false);
+  protected readonly eventsLoading = this.data.eventsLoading;
+  protected readonly eventsError = this.data.eventsError;
+  protected readonly isMutating = signal(false);
   protected readonly activeMenuId = signal<string | null>(null);
   protected readonly managerEventId = signal<string | null>(null);
   protected readonly deleteEventId = signal<string | null>(null);
@@ -38,24 +35,12 @@ export class EventsPage {
   protected readonly events = computed(() =>
     this.data.events().filter((event) => event.archived === this.showingArchived()),
   );
-  protected readonly profileInitials = computed(() =>
-    (this.session()?.name ?? 'P')
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0] ?? '')
-      .join('')
-      .toUpperCase(),
-  );
-
-  protected toggleLanguage(): void {
-    this.language.set(this.language() === 'en' ? 'km' : 'en');
+  constructor() {
+    void this.data.ensureEventsLoaded();
   }
 
-  protected logout(): void {
-    this.accountMenuOpen.set(false);
-    this.auth.logout();
-    void this.router.navigateByUrl('/login');
-    this.toast.show('You have signed out', 'info');
+  protected retryEvents(): void {
+    void this.data.loadEvents();
   }
 
   protected openCreate(): void {
@@ -76,18 +61,25 @@ export class EventsPage {
     }
   }
 
-  protected toggleArchive(event: WeddingEventRecord): void {
-    if (event.archived) {
-      if (this.data.restoreEvent(event.id)) {
-        this.toast.show('Event restored');
-        this.showingArchived.set(false);
+  protected async toggleArchive(event: WeddingEventRecord): Promise<void> {
+    this.isMutating.set(true);
+    try {
+      if (event.archived) {
+        if (await this.data.restoreEvent(event.id)) {
+          this.toast.show('Event restored');
+          this.showingArchived.set(false);
+        }
+      } else if (await this.data.archiveEvent(event.id)) {
+        this.toast.show('Event archived', 'info');
+      } else {
+        this.toast.show('Keep at least one active event.', 'danger');
       }
-    } else if (this.data.archiveEvent(event.id)) {
-      this.toast.show('Event archived', 'info');
-    } else {
-      this.toast.show('Keep at least one active event.', 'danger');
+    } catch {
+      this.toast.show('Could not update the event. Please try again.', 'danger');
+    } finally {
+      this.isMutating.set(false);
+      this.activeMenuId.set(null);
     }
-    this.activeMenuId.set(null);
   }
 
   protected toggleMenu(id: string): void {
@@ -112,22 +104,39 @@ export class EventsPage {
     }
   }
 
-  protected addManager(): void {
+  protected async addManager(): Promise<void> {
     const event = this.managerEvent();
-    if (!event) {
+    if (!event || this.isMutating()) {
       return;
     }
-    if (!this.data.addEventManager(event.id, this.managerEmail())) {
-      this.toast.show('Enter a valid, unique email address.', 'danger');
-      return;
+    this.isMutating.set(true);
+    try {
+      if (!await this.data.addEventManager(event.id, this.managerEmail())) {
+        this.toast.show('Enter a valid, unique email address.', 'danger');
+        return;
+      }
+      this.managerEmail.set('');
+      this.toast.show('Manager added');
+    } catch {
+      this.toast.show('Could not add the manager. Please try again.', 'danger');
+    } finally {
+      this.isMutating.set(false);
     }
-    this.managerEmail.set('');
-    this.toast.show('Manager added');
   }
 
-  protected removeManager(event: WeddingEventRecord, email: string): void {
-    if (this.data.removeEventManager(event.id, email)) {
-      this.toast.show('Manager removed', 'info');
+  protected async removeManager(event: WeddingEventRecord, email: string): Promise<void> {
+    if (this.isMutating()) {
+      return;
+    }
+    this.isMutating.set(true);
+    try {
+      if (await this.data.removeEventManager(event.id, email)) {
+        this.toast.show('Manager removed', 'info');
+      }
+    } catch {
+      this.toast.show('Could not remove the manager. Please try again.', 'danger');
+    } finally {
+      this.isMutating.set(false);
     }
   }
 
@@ -136,16 +145,23 @@ export class EventsPage {
     this.deleteEventId.set(event.id);
   }
 
-  protected confirmDelete(): void {
+  protected async confirmDelete(): Promise<void> {
     const event = this.eventToDelete();
-    if (!event) {
+    if (!event || this.isMutating()) {
       return;
     }
-    if (!this.data.deleteEvent(event.id)) {
-      this.toast.show('Event not found.', 'danger');
-      return;
+    this.isMutating.set(true);
+    try {
+      if (!await this.data.deleteEvent(event.id)) {
+        this.toast.show('Event not found.', 'danger');
+        return;
+      }
+      this.deleteEventId.set(null);
+      this.toast.show('Event deleted', 'info');
+    } catch {
+      this.toast.show('Could not delete the event. Please try again.', 'danger');
+    } finally {
+      this.isMutating.set(false);
     }
-    this.deleteEventId.set(null);
-    this.toast.show('Event deleted', 'info');
   }
 }

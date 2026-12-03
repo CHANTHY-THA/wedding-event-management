@@ -1,6 +1,6 @@
 <div class="events-page">
   <header class="events-topbar">
-    <a class="events-brand" routerLink="/events" aria-label="PlanEssential">
+    <a class="events-brand" routerLink="/events" aria-label="E-Planner">
       <svg viewBox="0 0 40 40" aria-hidden="true">
         <path
           d="M20 34s-13-7.8-13-17a7.2 7.2 0 0 1 13-4.3A7.2 7.2 0 0 1 33 17c0 9.2-13 17-13 17Z"
@@ -17,66 +17,14 @@
       {{ 'Events' | t }}
     </a>
     <div class="topbar-actions">
-      <div class="profile-menu-wrap">
-        <button
-          class="profile-avatar"
-          type="button"
-          [attr.aria-label]="'Account menu' | t"
-          [attr.aria-expanded]="accountMenuOpen()"
-          aria-controls="account-menu"
-          (click)="accountMenuOpen.update((open) => !open)"
-        >
-          {{ profileInitials() }}
-        </button>
-        @if (accountMenuOpen()) {
-          <section class="account-menu" id="account-menu" aria-label="Account options">
-            <div class="account-menu-identity">
-              <span class="account-menu-avatar" aria-hidden="true">{{ profileInitials() }}</span>
-              <div>
-                <strong>{{ session()?.name ?? 'Planner access' }}</strong>
-                <small>{{ session()?.email ?? '' }}</small>
-              </div>
-            </div>
-            <div class="account-menu-language">
-              <span class="language-menu-label">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18" />
-                </svg>
-                {{ 'Language' | t }}
-              </span>
-              <div class="language-menu-options" role="group" [attr.aria-label]="'Language' | t">
-                <button
-                  type="button"
-                  lang="km"
-                  [class.selected]="language() === 'km'"
-                  [attr.aria-pressed]="language() === 'km'"
-                  (click)="language.set('km')"
-                >ខ្មែរ</button>
-                <button
-                  type="button"
-                  [class.selected]="language() === 'en'"
-                  [attr.aria-pressed]="language() === 'en'"
-                  (click)="language.set('en')"
-                >EN</button>
-              </div>
-            </div>
-            <button class="account-menu-logout" type="button" (click)="logout()">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M10 17l5-5-5-5m5 5H3m8-9h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-8" />
-              </svg>
-              {{ 'Logout' | t }}
-            </button>
-          </section>
-        }
-      </div>
+      <app-account-menu />
     </div>
   </header>
 
   <main class="events-main">
     <section class="events-heading">
       <div>
-        <p class="events-eyebrow">{{ 'PlanEssential' | t }}</p>
+        <!-- <p class="events-eyebrow">{{ 'E-Planner' | t }}</p> -->
         <h1>{{ 'Your events' | t }}</h1>
         <p class="events-subtitle">{{ 'Manage your celebrations in one place.' | t }}</p>
       </div>
@@ -101,7 +49,17 @@
     </section>
 
     <section class="event-grid" [attr.aria-label]="showingArchived() ? 'Archived events' : 'Events'">
-      @for (event of events(); track event.id) {
+      @if (eventsLoading()) {
+        <div class="events-status" role="status">{{ 'Loading events...' | t }}</div>
+      } @else if (eventsError()) {
+        <div class="events-status events-status-error" role="alert">
+          <p>{{ eventsError() | t }}</p>
+          <button type="button" class="manage-event-button" (click)="retryEvents()">
+            {{ 'Try again' | t }}
+          </button>
+        </div>
+      } @else {
+        @for (event of events(); track event.id) {
         <article class="event-card">
           @if (!event.archived) {
             <a
@@ -136,7 +94,12 @@
             </p>
             <div class="event-card-actions">
               @if (event.archived) {
-                <button class="manage-event-button" type="button" (click)="toggleArchive(event)">
+                <button
+                  class="manage-event-button"
+                  type="button"
+                  [disabled]="isMutating()"
+                  (click)="toggleArchive(event)"
+                >
                   {{ 'Restore event' | t }}
                 </button>
               } @else {
@@ -193,6 +156,7 @@
                       type="button"
                       role="menuitem"
                       data-action="archive"
+                      [disabled]="isMutating()"
                       (click)="toggleArchive(event)"
                     >
                       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -218,7 +182,7 @@
             </div>
           </div>
         </article>
-      } @empty {
+        } @empty {
         <div class="events-empty">
           <span class="empty-heart" aria-hidden="true">♡</span>
           <h2>{{ 'No events to show' | t }}</h2>
@@ -235,6 +199,7 @@
             </button>
           }
         </div>
+        }
       }
     </section>
     @if (managerEvent(); as managedEvent) {
@@ -264,7 +229,9 @@
                 required
               />
             </label>
-            <button class="dialog-primary-button" type="submit">{{ 'Add manager' | t }}</button>
+            <button class="dialog-primary-button" type="submit" [disabled]="isMutating()">
+              {{ 'Add manager' | t }}
+            </button>
           </form>
           <h3>{{ 'Managers' | t }}</h3>
           @if (managedEvent.managers.length) {
@@ -272,7 +239,7 @@
               @for (email of managedEvent.managers; track email) {
                 <li>
                   <span>{{ email }}</span>
-                  <button type="button" (click)="removeManager(managedEvent, email)">
+                  <button type="button" [disabled]="isMutating()" (click)="removeManager(managedEvent, email)">
                     {{ 'Remove' | t }}
                   </button>
                 </li>
@@ -304,7 +271,12 @@
             <button class="dialog-secondary-button" type="button" (click)="deleteEventId.set(null)">
               {{ 'Cancel' | t }}
             </button>
-            <button class="dialog-danger-button" type="button" (click)="confirmDelete()">
+            <button
+              class="dialog-danger-button"
+              type="button"
+              [disabled]="isMutating()"
+              (click)="confirmDelete()"
+            >
               {{ 'Delete' | t }}
             </button>
           </div>
@@ -312,7 +284,7 @@
       </div>
     }
     <footer class="events-footer">
-      {{ 'Interactive preview · changes reset when you refresh the page.' | t }}
+      {{ 'Your event changes are saved to your account.' | t }}
     </footer>
   </main>
 </div>

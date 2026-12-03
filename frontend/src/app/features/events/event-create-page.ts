@@ -1,4 +1,5 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
@@ -8,7 +9,7 @@ import { WeddingDataService } from '../../core/wedding-data.service';
 import { NewWeddingEvent } from '../../core/wedding.models';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
-type EventDraftField = keyof NewWeddingEvent;
+type EventDraftField = Exclude<keyof NewWeddingEvent, 'programAgenda'>;
 
 function today(): string {
   const date = new Date();
@@ -30,12 +31,13 @@ function emptyDraft(): NewWeddingEvent {
     venueAddress: '',
     mapUrl: '',
     coverPhotoUrl: '/images/cover.jpg',
+    programAgenda: [],
   };
 }
 
 @Component({
   selector: 'app-event-create-page',
-  imports: [FormsModule, RouterLink, TranslatePipe],
+  imports: [DatePipe, FormsModule, RouterLink, TranslatePipe],
   templateUrl: './event-create-page.html',
   styleUrl: './event-create-page.scss',
 })
@@ -46,19 +48,26 @@ export class EventCreatePage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
-  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly session = this.auth.session;
   protected readonly language = this.locale.language;
   protected readonly draft = signal<NewWeddingEvent>(emptyDraft());
   protected readonly coverPhotoUrl = signal('/images/cover.jpg');
   protected readonly editingEvent = signal<string | null>(null);
-  private keepCoverPhoto = false;
-  private originalCoverPhotoUrl = '/images/cover.jpg';
+  protected readonly isSaving = signal(false);
+  protected readonly isReadingCover = signal(false);
 
   constructor() {
     const eventId = this.route.snapshot.queryParamMap.get('edit');
     if (eventId) {
+      if (!this.data.eventsLoaded()) {
+        this.toast.show(
+          this.data.eventsError() || 'Could not load events. Please try again.',
+          'danger',
+        );
+        void this.router.navigateByUrl('/events');
+        return;
+      }
       const event = this.data.events().find((entry) => entry.id === eventId);
       if (!event) {
         this.toast.show('Event not found.', 'danger');
@@ -66,7 +75,6 @@ export class EventCreatePage {
         return;
       }
       this.editingEvent.set(event.id);
-      this.originalCoverPhotoUrl = event.coverPhotoUrl;
       this.coverPhotoUrl.set(event.coverPhotoUrl);
       this.draft.set({
         name: event.name,
@@ -80,15 +88,10 @@ export class EventCreatePage {
         venueAddress: event.venueAddress,
         mapUrl: event.mapUrl,
         coverPhotoUrl: event.coverPhotoUrl,
+        programAgenda: structuredClone(event.programAgenda),
         rsvpDeadline: event.details.rsvpDeadline,
       });
     }
-    this.destroyRef.onDestroy(() => {
-      const url = this.coverPhotoUrl();
-      if (!this.keepCoverPhoto && url.startsWith('blob:') && url !== this.originalCoverPhotoUrl) {
-        URL.revokeObjectURL(url);
-      }
-    });
   }
 
   protected toggleLanguage(): void {
@@ -107,7 +110,76 @@ export class EventCreatePage {
     this.draft.update((draft) => ({ ...draft, [field]: target.value }));
   }
 
-  protected chooseCoverPhoto(event: Event): void {
+  protected updateAgendaDate(dayIndex: number, event: Event): void {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+    this.draft.update((draft) => ({
+      ...draft,
+      programAgenda: draft.programAgenda.map((day, index) =>
+        index === dayIndex ? { ...day, date: target.value } : day,
+      ),
+    }));
+  }
+
+  protected updateAgendaProgram(
+    dayIndex: number,
+    programIndex: number,
+    field: 'name' | 'time',
+    event: Event,
+  ): void {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+    this.draft.update((draft) => ({
+      ...draft,
+      programAgenda: draft.programAgenda.map((day, index) =>
+        index === dayIndex
+          ? {
+              ...day,
+              programs: day.programs.map((program, itemIndex) =>
+                itemIndex === programIndex ? { ...program, [field]: target.value } : program,
+              ),
+            }
+          : day,
+      ),
+    }));
+  }
+
+  protected addAgendaDay(): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      programAgenda:
+        draft.programAgenda.length >= 30
+          ? draft.programAgenda
+          : [
+              ...draft.programAgenda,
+              { date: draft.date || today(), programs: [{ name: '', time: '' }] },
+            ],
+    }));
+  }
+
+  protected removeAgendaDay(dayIndex: number): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      programAgenda: draft.programAgenda.filter((_, index) => index !== dayIndex),
+    }));
+  }
+
+  protected addAgendaProgram(dayIndex: number): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      programAgenda: draft.programAgenda.map((day, index) =>
+        index === dayIndex && day.programs.length < 30
+          ? { ...day, programs: [...day.programs, { name: '', time: '' }] }
+          : day,
+      ),
+    }));
+  }
+
+  protected async chooseCoverPhoto(event: Event): Promise<void> {
     const target = event.target;
     if (!(target instanceof HTMLInputElement)) {
       return;
@@ -116,8 +188,8 @@ export class EventCreatePage {
     if (!file) {
       return;
     }
-    if (!file.type.startsWith('image/')) {
-      this.toast.show('Choose an image file.', 'danger');
+    if (!/^image\/(?:jpeg|png|webp|gif|avif)$/.test(file.type)) {
+      this.toast.show('Choose a PNG, JPG, WebP, GIF, or AVIF image.', 'danger');
       target.value = '';
       return;
     }
@@ -127,46 +199,67 @@ export class EventCreatePage {
       return;
     }
 
-    const previousUrl = this.coverPhotoUrl();
-    if (previousUrl.startsWith('blob:') && previousUrl !== this.originalCoverPhotoUrl) {
-      URL.revokeObjectURL(previousUrl);
+    this.isReadingCover.set(true);
+    try {
+      const coverPhotoUrl = await this.readCoverPhoto(file);
+      this.coverPhotoUrl.set(coverPhotoUrl);
+      this.draft.update((draft) => ({ ...draft, coverPhotoUrl }));
+    } catch {
+      this.toast.show('Could not read the cover photo. Please try another image.', 'danger');
+    } finally {
+      this.isReadingCover.set(false);
+      target.value = '';
     }
-    const url = URL.createObjectURL(file);
-    this.coverPhotoUrl.set(url);
-    this.draft.update((draft) => ({ ...draft, coverPhotoUrl: url }));
-    target.value = '';
   }
 
   protected removeCoverPhoto(): void {
-    const currentUrl = this.coverPhotoUrl();
-    if (currentUrl.startsWith('blob:') && currentUrl !== this.originalCoverPhotoUrl) {
-      URL.revokeObjectURL(currentUrl);
-    }
     this.coverPhotoUrl.set('');
     this.draft.update((draft) => ({ ...draft, coverPhotoUrl: '' }));
   }
 
-  protected submit(): void {
-    const editingEventId = this.editingEvent();
-    if (editingEventId) {
-      if (!this.data.updateEvent(editingEventId, this.draft())) {
-        this.toast.show('Event not found.', 'danger');
-        return;
-      }
-      if (
-        this.originalCoverPhotoUrl.startsWith('blob:') &&
-        this.originalCoverPhotoUrl !== this.coverPhotoUrl()
-      ) {
-        URL.revokeObjectURL(this.originalCoverPhotoUrl);
-      }
-      this.keepCoverPhoto = this.coverPhotoUrl().startsWith('blob:');
-      this.toast.show('Event updated');
-      void this.router.navigateByUrl('/events');
+  private readCoverPhoto(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read the cover photo.'));
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          resolve(reader.result);
+        } else {
+          reject(new Error('Could not read the cover photo.'));
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  protected async submit(): Promise<void> {
+    if (this.isSaving() || this.isReadingCover()) {
       return;
     }
-    const event = this.data.createEvent(this.draft());
-    this.keepCoverPhoto = event.coverPhotoUrl.startsWith('blob:');
-    this.toast.show('Event created');
-    void this.router.navigateByUrl(`/event/${event.id}`);
+    this.isSaving.set(true);
+    const editingEventId = this.editingEvent();
+    try {
+      if (editingEventId) {
+        if (!await this.data.updateEvent(editingEventId, this.draft())) {
+          this.toast.show('Event not found.', 'danger');
+          return;
+        }
+        this.toast.show('Event updated');
+        await this.router.navigateByUrl('/events');
+      } else {
+        const event = await this.data.createEvent(this.draft());
+        this.toast.show('Event created');
+        await this.router.navigateByUrl(`/event/${event.id}`);
+      }
+    } catch {
+      this.toast.show(
+        editingEventId
+          ? 'Could not update the event. Please try again.'
+          : 'Could not create the event. Please try again.',
+        'danger',
+      );
+    } finally {
+      this.isSaving.set(false);
+    }
   }
 }

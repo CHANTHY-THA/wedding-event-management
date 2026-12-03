@@ -1,11 +1,15 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../core/auth.service';
 import { LocaleService } from '../../core/locale.service';
 import { ToastService } from '../../core/toast.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
 import { WeddingEventRecord } from '../../core/wedding.models';
+import { AccountMenu } from '../../shared/account-menu/account-menu';
+import { BudgetPage } from '../budget/budget-page';
+import { GiftsPage } from '../gifts/gifts-page';
+import { GuestsPage } from '../guests/guests-page';
+import { TemplatesPage } from '../templates/templates-page';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
@@ -17,18 +21,28 @@ interface ChartBar {
 
 @Component({
   selector: 'app-event-dashboard-page',
-  imports: [DatePipe, DecimalPipe, MoneyPipe, RouterLink, TranslatePipe],
+  imports: [
+    BudgetPage,
+    AccountMenu,
+    DatePipe,
+    DecimalPipe,
+    GiftsPage,
+    GuestsPage,
+    MoneyPipe,
+    RouterLink,
+    TemplatesPage,
+    TranslatePipe,
+  ],
   templateUrl: './event-dashboard-page.html',
 })
 export class EventDashboardPage {
   private readonly data = inject(WeddingDataService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly auth = inject(AuthService);
   private readonly locale = inject(LocaleService);
   private readonly toast = inject(ToastService);
 
-  protected readonly session = this.auth.session;
+  protected readonly currentView: string = this.route.snapshot.data['page'] ?? 'dashboard';
   protected readonly event = this.data.activeEvent;
   protected readonly invitedCount = this.data.invitedCount;
   protected readonly confirmedCount = this.data.confirmedCount;
@@ -87,9 +101,12 @@ export class EventDashboardPage {
       .map(([name, amount]) => ({ name, amount }))
       .sort((left, right) => right.amount - left.amount);
   });
+  protected readonly categoryExpenseTotal = computed(() =>
+    this.expenseCategories().reduce((sum, category) => sum + category.amount, 0),
+  );
   protected readonly categoryBackground = computed(() => {
     const categories = this.expenseCategories();
-    const total = categories.reduce((sum, category) => sum + category.amount, 0);
+    const total = this.categoryExpenseTotal();
     if (!total) {
       return '#e8e8ec';
     }

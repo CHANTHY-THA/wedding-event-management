@@ -61,6 +61,16 @@ export async function seedDemo(db: Db): Promise<number> {
         [weddingId, token, name],
       );
     }
+    await tx.query(
+      `INSERT INTO wedding_events
+         (wedding_id, id, name, type, partner_one, partner_two, event_date, rsvp_deadline,
+          time, venue, city, venue_address, map_url, cover_photo_url)
+       VALUES ($1, 'seed-wedding', $2, 'Wedding', 'Simeng', 'Chanthy', '2028-01-08',
+               '2027-12-15', '17:00', 'Battambang', 'Cambodia', 'Battambang, Cambodia',
+               'https://maps.google.com/?q=Battambang+Cambodia', '/images/cover.jpg')
+       ON CONFLICT (wedding_id, id) DO NOTHING`,
+      [weddingId, DEMO_WEDDING_NAME],
+    );
     return weddingId;
   });
 }
