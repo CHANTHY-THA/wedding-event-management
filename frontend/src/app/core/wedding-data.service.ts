@@ -1,11 +1,12 @@
+import { HttpClient } from '@angular/common/http';
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import {
   BUDGET_TOTAL,
   GALLERY_SHARE_CODE,
   SEED_EXPENSES,
   SEED_GIFTS,
-  SEED_GUESTS,
   SEED_INVITATION,
   SEED_PHOTOS,
   SEED_SCHEDULE,
@@ -66,6 +67,8 @@ export const MAX_SHARED_UPLOAD = 10;
 
 @Injectable({ providedIn: 'root' })
 export class WeddingDataService {
+  private readonly http = inject(HttpClient);
+
   readonly events = signal<WeddingEventRecord[]>([
     {
       id: 'seed-wedding',
@@ -86,7 +89,12 @@ export class WeddingDataService {
   );
   private readonly workspaceStates = new Map<string, WeddingWorkspace>();
 
-  readonly guests = signal<Guest[]>(structuredClone(SEED_GUESTS));
+  /** Guests come from the API; the list starts empty until loadGuests() finishes. */
+  readonly guests = signal<Guest[]>([]);
+  readonly guestsLoading = signal(false);
+  readonly guestsError = signal('');
+  private guestsLoaded = false;
+
   readonly schedule = signal<ScheduleItem[]>(structuredClone(SEED_SCHEDULE));
   readonly photos = signal<WeddingPhoto[]>(structuredClone(SEED_PHOTOS));
   /** Photo files that failed to load (not added to the folder yet). */
@@ -447,47 +455,81 @@ export class WeddingDataService {
     this.missingPhotoUrls.update((urls) => new Set(urls).add(url));
   }
 
-  addGuest(details: NewGuest): Guest {
-    const guest: Guest = {
-      ...details,
-      id: Math.max(0, ...this.guests().map((entry) => entry.id)) + 1,
-      invitationToken: crypto.randomUUID().replaceAll('-', ''),
-      nickname: details.nickname?.trim() ?? '',
-      initials: details.name
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => part[0])
-        .join('')
-        .toUpperCase(),
-      rsvp: 'Pending',
-      attendingCount: 0,
-      checkedIn: false,
-      mealChoice: '',
-      wish: details.wish?.trim() ?? '',
-      note: details.note?.trim() ?? '',
-      tableId: null,
-    };
-    this.guests.update((guests) => [guest, ...guests]);
-    return guest;
-  }
+  // ---- Guests (backed by the API) -------------------------------------------------------
 
-  addGuests(guests: NewGuest[]): void {
-    for (const guest of guests) {
-      this.addGuest(guest);
+  /** Loads the guest list once; pages that show guest numbers call this. */
+  async ensureGuestsLoaded(): Promise<void> {
+    if (!this.guestsLoaded) {
+      await this.loadGuests();
     }
   }
 
-  updateGuest(updated: Guest): void {
-    this.guests.update((guests) =>
-      guests.map((guest) => (guest.id === updated.id ? { ...updated } : guest)),
+  async loadGuests(): Promise<void> {
+    this.guestsLoading.set(true);
+    this.guestsError.set('');
+    try {
+      this.guests.set(await firstValueFrom(this.http.get<Guest[]>('/api/guests')));
+      this.guestsLoaded = true;
+    } catch {
+      this.guestsError.set('Could not load guests. Please try again.');
+    } finally {
+      this.guestsLoading.set(false);
+    }
+  }
+
+  /** Call on logout so the next account never sees this one's guests. */
+  clearGuests(): void {
+    this.guests.set([]);
+    this.guestsLoaded = false;
+    this.guestsError.set('');
+  }
+
+  async addGuest(details: NewGuest): Promise<Guest> {
+    const created = await firstValueFrom(this.http.post<Guest>('/api/guests', details));
+    this.guests.update((guests) => [created, ...guests]);
+    return created;
+  }
+
+  async addGuests(details: NewGuest[]): Promise<void> {
+    for (const guest of details) {
+      await this.addGuest(guest); // switch to a bulk endpoint if the API has one
+    }
+  }
+
+  async updateGuest(updated: Guest): Promise<void> {
+    const saved = await firstValueFrom(
+      this.http.put<Guest>(`/api/guests/${updated.id}`, updated),
     );
+    this.guests.update((guests) => guests.map((guest) => (guest.id === saved.id ? saved : guest)));
+    this.gifts.update((gifts) =>
+      gifts.map((gift) => (gift.guestId === saved.id ? { ...gift, giverName: saved.name } : gift)),
+    );
+  }
+
+  async removeGuests(ids: ReadonlySet<number>): Promise<void> {
+    if (!ids.size) {
+      return;
+    }
+    for (const id of ids) {
+      await firstValueFrom(this.http.delete(`/api/guests/${id}`));
+    }
+    this.guests.update((guests) => guests.filter((guest) => !ids.has(guest.id)));
     this.gifts.update((gifts) =>
       gifts.map((gift) =>
-        gift.guestId === updated.id ? { ...gift, giverName: updated.name } : gift,
+        gift.guestId !== null && ids.has(gift.guestId) ? { ...gift, guestId: null } : gift,
       ),
     );
   }
 
+  async toggleCheckIn(id: number): Promise<void> {
+    const saved = await firstValueFrom(this.http.post<Guest>(`/api/guests/${id}/check-in`, {}));
+    this.guests.update((guests) => guests.map((guest) => (guest.id === saved.id ? saved : guest)));
+  }
+
+  /**
+   * Still local only: a new token is not saved to the server yet, so a reset here is lost on
+   * reload. Convert it together with the public invitation page.
+   */
   resetInvitationToken(id: number): string | null {
     const guest = this.guests().find((entry) => entry.id === id);
     if (!guest) {
@@ -501,18 +543,7 @@ export class WeddingDataService {
     return invitationToken;
   }
 
-  removeGuests(ids: ReadonlySet<number>): void {
-    if (!ids.size) {
-      return;
-    }
-    this.guests.update((guests) => guests.filter((guest) => !ids.has(guest.id)));
-    this.gifts.update((gifts) =>
-      gifts.map((gift) =>
-        gift.guestId !== null && ids.has(gift.guestId) ? { ...gift, guestId: null } : gift,
-      ),
-    );
-  }
-
+  /** Still local only: converted together with the public invitation page. */
   updateRsvp(token: string, response: GuestRsvp): boolean {
     const guest = this.findGuestByToken(token);
     if (
@@ -546,15 +577,7 @@ export class WeddingDataService {
     return this.guests().find((guest) => guest.invitationToken === token);
   }
 
-  toggleCheckIn(id: number): void {
-    this.guests.update((guests) =>
-      guests.map((guest) =>
-        guest.id === id && guest.rsvp === 'Confirmed'
-          ? { ...guest, checkedIn: !guest.checkedIn }
-          : guest,
-      ),
-    );
-  }
+  // ---- Everything below is still local data ----------------------------------------------
 
   toggleTask(id: number): void {
     this.tasks.update((tasks) =>

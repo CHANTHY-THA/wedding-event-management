@@ -3,6 +3,7 @@ import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core
 import { isPlatformBrowser } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { ROLE_LABELS } from './permissions';
+import { WeddingDataService } from './wedding-data.service';
 import { UserRole } from './wedding.models';
 
 export interface AdminSession {
@@ -21,6 +22,7 @@ export type LoginResult = { ok: true } | { ok: false; message: string };
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly weddingData = inject(WeddingDataService);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private loaded: Promise<void> | null = null;
 
@@ -53,6 +55,7 @@ export class AuthService {
 
   logout(): void {
     this.session.set(null);
+    this.weddingData.clearGuests();
     // The cookie is cleared by the server; if that fails, the session still expires on its own.
     this.http.post('/api/auth/logout', {}).subscribe({ error: () => undefined });
   }

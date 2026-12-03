@@ -40,6 +40,16 @@
     <p class="csv-message" role="status">{{ csvMessage() | t }}</p>
   }
 
+  <!-- NEW: shown when the guest list could not be loaded from the API -->
+  @if (loadError()) {
+    <p class="csv-message" role="alert">
+      {{ loadError() | t }}
+      <button type="button" class="button button-secondary" (click)="retryLoad()">
+        {{ 'Try again' | t }}
+      </button>
+    </p>
+  }
+
   <section class="guest-table-panel" aria-label="Guest list">
     <div class="guest-toolbar">
       <label class="search-field guest-search">
@@ -295,7 +305,14 @@
             </tr>
           } @empty {
             <tr>
-              <td class="empty-state" colspan="9">{{ 'No guests match your filters.' | t }}</td>
+              <!-- CHANGED: say "Loading" while the list loads, instead of "No guests found" -->
+              <td class="empty-state" colspan="9">
+                @if (loading()) {
+                  {{ 'Loading guests…' | t }}
+                } @else {
+                  {{ 'No guests found' | t }}
+                }
+              </td>
             </tr>
           }
         </tbody>

@@ -1,7 +1,8 @@
 {
   "/api": {
-    "target": "https://wedding-api.thachanthy90.workers.dev",
-    "secure": true,
-    "changeOrigin": true
+    "target": "http://localhost:3000",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
   }
 }

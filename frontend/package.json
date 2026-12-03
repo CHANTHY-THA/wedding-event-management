@@ -4,6 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "start:remote": "ng serve --configuration remote",
     "build": "ng build",
     "build-uat": "node inject-build-info.js --configuration uat && ng build --configuration uat && node package-build.js --configuration uat",
     "build-production": "node inject-build-info.js --configuration production && ng build --configuration production && node package-build.js --configuration production",

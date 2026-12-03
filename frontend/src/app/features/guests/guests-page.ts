@@ -1,5 +1,5 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { Component, computed, inject, PLATFORM_ID, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, PLATFORM_ID, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ToastService } from '../../core/toast.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
@@ -19,7 +19,7 @@ const MAX_CSV_BYTES = 2_000_000;
   templateUrl: './guests-page.html',
   styleUrl: './guests-page.scss',
 })
-export class GuestsPage {
+export class GuestsPage implements OnInit {
   private readonly data = inject(WeddingDataService);
   private readonly toast = inject(ToastService);
   private readonly document = inject(DOCUMENT);
@@ -27,6 +27,8 @@ export class GuestsPage {
 
   protected readonly invitedCount = this.data.invitedCount;
   protected readonly guests = this.data.guests;
+  protected readonly loading = this.data.guestsLoading;
+  protected readonly loadError = this.data.guestsError;
 
   protected readonly searchTerm = signal('');
   protected readonly statusFilter = signal<RsvpFilter>('all');
@@ -76,6 +78,16 @@ export class GuestsPage {
       this.visibleGuests().length > 0 &&
       this.visibleGuests().every((guest) => this.selectedGuestIds().has(guest.id)),
   );
+
+  ngOnInit(): void {
+    if (this.isBrowser) {
+      void this.data.loadGuests();
+    }
+  }
+
+  protected retryLoad(): void {
+    void this.data.loadGuests();
+  }
 
   protected resetFilters(): void {
     this.searchTerm.set('');
@@ -161,13 +173,18 @@ export class GuestsPage {
     }
   }
 
-  protected confirmDelete(): void {
+  protected async confirmDelete(): Promise<void> {
     const guests = this.deletePrompt();
     if (!guests?.length) {
       return;
     }
     const ids = new Set(guests.map((guest) => guest.id));
-    this.data.removeGuests(ids);
+    try {
+      await this.data.removeGuests(ids);
+    } catch {
+      this.toast.show('Could not delete. Please try again.', 'danger');
+      return;
+    }
     this.selectedGuestIds.update((selected) => new Set([...selected].filter((id) => !ids.has(id))));
     this.deletePrompt.set(null);
     this.toast.show(
@@ -265,8 +282,12 @@ export class GuestsPage {
     this.currentPage.set(1);
   }
 
-  protected toggleCheckIn(id: number): void {
-    this.data.toggleCheckIn(id);
+  protected async toggleCheckIn(id: number): Promise<void> {
+    try {
+      await this.data.toggleCheckIn(id);
+    } catch {
+      this.toast.show('Could not update check-in. Please try again.', 'danger');
+    }
   }
 
   protected async importCsv(event: Event): Promise<void> {
@@ -304,7 +325,12 @@ export class GuestsPage {
 
     const { guests, skipped } = result;
     if (guests.length) {
-      this.data.addGuests(guests);
+      try {
+        await this.data.addGuests(guests);
+      } catch {
+        this.csvMessage.set('Could not save the imported guests. Please try again.');
+        return;
+      }
       this.resetFilters();
       this.selectedGuestIds.set(new Set());
     }
