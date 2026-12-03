@@ -39,6 +39,7 @@ export class GuestFormDialog {
 
   protected readonly draft = signal<NewGuest>({ ...EMPTY_GUEST });
   protected readonly isEditing = computed(() => this.guest() !== null);
+  protected readonly isSaving = signal(false);
 
   constructor() {
     effect(() => {
@@ -84,7 +85,17 @@ export class GuestFormDialog {
     }));
   }
 
-  protected submit(): void {
+  protected close(): void {
+    if (!this.isSaving()) {
+      this.closed.emit();
+    }
+  }
+
+  protected async submit(): Promise<void> {
+    if (this.isSaving()) {
+      return;
+    }
+
     const draft = this.draft();
     const name = draft.name.trim();
     if (!name || !isValidParty(draft.partySize, draft.plusOnes, draft.children)) {
@@ -103,22 +114,31 @@ export class GuestFormDialog {
       note: draft.note?.trim() ?? '',
     };
     const existing = this.guest();
-    if (existing) {
-      this.data.updateGuest({
-        ...existing,
-        ...details,
-        initials: name
-          .split(/\s+/)
-          .slice(0, 2)
-          .map((part) => part[0])
-          .join('')
-          .toUpperCase(),
-      });
-      this.toast.show(`${name} updated`);
-    } else {
-      this.data.addGuest(details);
-      this.toast.show(`${name} added to the guest list`);
+    this.isSaving.set(true);
+    try {
+      if (existing) {
+        await this.data.updateGuest({
+          ...existing,
+          ...details,
+          initials: name
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((part) => part[0])
+            .join('')
+            .toUpperCase(),
+        });
+      } else {
+        await this.data.addGuest(details);
+      }
+    } catch (error) {
+      console.error('Could not save guest details.', error);
+      this.toast.show('Could not save guest details. Please try again.', 'danger');
+      return;
+    } finally {
+      this.isSaving.set(false);
     }
+
+    this.toast.show(existing ? `${name} updated` : `${name} added to the guest list`);
     this.added.emit();
     this.closed.emit();
   }

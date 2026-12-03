@@ -1,13 +1,9 @@
-import { PGlite } from '@electric-sql/pglite';
-import { mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
 import pg from 'pg';
 import type { Config } from './config.js';
 
 /**
- * The few database calls the API needs. PostgreSQL in production (`DATABASE_URL`), or PGlite
- * (PostgreSQL compiled to WebAssembly, nothing to install) on a developer machine and in tests.
- * Both speak the same SQL, with `$1, $2...` parameters.
+ * The few database calls the API needs. Uses PostgreSQL via the configured Neon connection URL.
+ * Queries use `$1, $2...` parameters.
  */
 export interface Db {
   query<T extends object>(sql: string, params?: unknown[]): Promise<T[]>;
@@ -18,32 +14,11 @@ export interface Db {
   close(): Promise<void>;
 }
 
-export async function connect(config: Pick<Config, 'databaseUrl' | 'pgliteDir'>): Promise<Db> {
-  return config.databaseUrl ? connectPostgres(config.databaseUrl) : connectPglite(config.pgliteDir);
-}
-
-async function connectPglite(dataDir: string): Promise<Db> {
-  if (!dataDir.includes('://')) {
-    // PGlite creates its own folder but not the folders above it.
-    await mkdir(dirname(dataDir), { recursive: true });
+export async function connect(config: Pick<Config, 'databaseUrl'>): Promise<Db> {
+  if (!config.databaseUrl) {
+    throw new Error('DATABASE_URL is required to connect to Neon PostgreSQL.');
   }
-  const lite = await PGlite.create(dataDir);
-  const wrap = (runner: Pick<PGlite, 'query' | 'exec'>): Db => ({
-    async query<T extends object>(sql: string, params: unknown[] = []) {
-      return (await runner.query<T>(sql, params)).rows;
-    },
-    async exec(sql: string) {
-      await runner.exec(sql);
-    },
-    // PGlite runs one transaction at a time, so nested calls reuse the open one.
-    transaction: (work) => work(wrap(runner)),
-    close: async () => undefined,
-  });
-  return {
-    ...wrap(lite),
-    transaction: (work) => lite.transaction((tx) => work(wrap(tx))),
-    close: () => lite.close(),
-  };
+  return connectPostgres(config.databaseUrl);
 }
 
 async function connectPostgres(connectionString: string): Promise<Db> {

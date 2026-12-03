@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import type { Db } from './db.js';
-import { HttpError } from './http.js';
+import { randomUUID } from "node:crypto";
+import type { Db } from "./db.js";
+import { HttpError } from "./http.js";
 
 /** What a planner may edit. RSVP, check-in and the invitation token are never taken from a client. */
 export interface GuestInput {
@@ -11,6 +11,10 @@ export interface GuestInput {
   phone: string;
   email: string;
   partySize: number;
+  plusOnes: number;
+  children: number;
+  side: "Bride" | "Groom" | "Shared";
+  relationship: string;
   wish: string;
   note: string;
 }
@@ -24,7 +28,11 @@ export interface GuestRow {
   phone: string;
   email: string;
   party_size: number;
-  rsvp: 'Pending' | 'Confirmed' | 'Declined';
+  plus_ones: number;
+  children: number;
+  side: "Bride" | "Groom" | "Shared";
+  relationship: string;
+  rsvp: "Pending" | "Confirmed" | "Declined";
   attending_count: number;
   checked_in: boolean;
   meal_choice: string;
@@ -33,18 +41,21 @@ export interface GuestRow {
   table_id: number | null;
   invitation_token: string;
   responded_at: Date | string | null;
+  disabled_at: Date | string | null;
 }
 
-const COLUMNS = `id, name, nickname, guest_group, tags, phone, email, party_size, rsvp,
-  attending_count, checked_in, meal_choice, wish, note, table_id, invitation_token, responded_at`;
+const COLUMNS = `id, name, nickname, guest_group, tags, phone, email, party_size, plus_ones,
+  children, side, relationship, rsvp, attending_count, checked_in, meal_choice, wish, note,
+  table_id, invitation_token, responded_at, disabled_at`;
+const MAX_PARTY_SIZE = 20;
 
 function initialsOf(name: string): string {
   return name
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((part) => [...part][0] ?? '')
-    .join('')
+    .map((part) => [...part][0] ?? "")
+    .join("")
     .toUpperCase();
 }
 
@@ -60,6 +71,10 @@ export function guestView(row: GuestRow) {
     phone: row.phone,
     email: row.email,
     partySize: row.party_size,
+    plusOnes: row.plus_ones,
+    children: row.children,
+    side: row.side,
+    relationship: row.relationship,
     rsvp: row.rsvp,
     attendingCount: row.attending_count,
     checkedIn: row.checked_in,
@@ -68,13 +83,27 @@ export function guestView(row: GuestRow) {
     note: row.note,
     tableId: row.table_id,
     invitationToken: row.invitation_token,
-    respondedAt: row.responded_at ? new Date(row.responded_at).toISOString() : undefined,
+    respondedAt: row.responded_at
+      ? new Date(row.responded_at).toISOString()
+      : undefined,
+    disabledAt: row.disabled_at
+      ? new Date(row.disabled_at).toISOString()
+      : null,
   };
 }
 
-function text(value: unknown, field: string, max: number, required = false): string {
+function text(
+  value: unknown,
+  field: string,
+  max: number,
+  required = false,
+): string {
   const result =
-    typeof value === 'string' ? value.trim() : value === undefined || value === null ? '' : null;
+    typeof value === "string"
+      ? value.trim()
+      : value === undefined || value === null
+        ? ""
+        : null;
   if (result === null) {
     throw new HttpError(400, `${field} must be text.`);
   }
@@ -88,60 +117,104 @@ function text(value: unknown, field: string, max: number, required = false): str
 }
 
 export function parseGuestInput(body: unknown): GuestInput {
-  if (typeof body !== 'object' || body === null) {
-    throw new HttpError(400, 'Guest details are required.');
+  if (typeof body !== "object" || body === null) {
+    throw new HttpError(400, "Guest details are required.");
   }
   const input = body as Record<string, unknown>;
 
-  const partySize = Number(input['partySize'] ?? 1);
-  if (!Number.isInteger(partySize) || partySize < 1 || partySize > 50) {
-    throw new HttpError(400, 'Party size must be a whole number from 1 to 50.');
+  const partySize = Number(input["partySize"] ?? 1);
+  if (
+    !Number.isInteger(partySize) ||
+    partySize < 1 ||
+    partySize > MAX_PARTY_SIZE
+  ) {
+    throw new HttpError(
+      400,
+      `Party size must be a whole number from 1 to ${MAX_PARTY_SIZE}.`,
+    );
   }
 
-  const rawTags = input['tags'] ?? [];
+  const plusOnes = Number(input["plusOnes"] ?? 0);
+  const children = Number(input["children"] ?? 0);
+  if (
+    !Number.isInteger(plusOnes) ||
+    plusOnes < 0 ||
+    !Number.isInteger(children) ||
+    children < 0 ||
+    plusOnes + children > partySize
+  ) {
+    throw new HttpError(
+      400,
+      "Plus-ones and children must be valid and not exceed party size.",
+    );
+  }
+
+  const side = input["side"] ?? "Shared";
+  if (side !== "Bride" && side !== "Groom" && side !== "Shared") {
+    throw new HttpError(400, "Wedding side must be Bride, Groom, or Shared.");
+  }
+
+  const rawTags = input["tags"] ?? [];
   if (!Array.isArray(rawTags) || rawTags.length > 20) {
-    throw new HttpError(400, 'Tags must be a list of up to 20 items.');
+    throw new HttpError(400, "Tags must be a list of up to 20 items.");
   }
-  const tags = [...new Set(rawTags.map((tag) => text(tag, 'Tag', 40)).filter(Boolean))];
+  const tags = [
+    ...new Set(rawTags.map((tag) => text(tag, "Tag", 40)).filter(Boolean)),
+  ];
 
-  const email = text(input['email'], 'Email', 254);
+  const email = text(input["email"], "Email", 254);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new HttpError(400, 'Email is not valid.');
+    throw new HttpError(400, "Email is not valid.");
   }
 
   return {
-    name: text(input['name'], 'Name', 120, true),
-    nickname: text(input['nickname'], 'Nickname', 120),
-    group: text(input['group'], 'Group', 80),
+    name: text(input["name"], "Name", 120, true),
+    nickname: text(input["nickname"], "Nickname", 120),
+    group: text(input["group"], "Group", 80),
     tags,
-    phone: text(input['phone'], 'Phone', 40),
+    phone: text(input["phone"], "Phone", 40),
     email,
     partySize,
-    wish: text(input['wish'], 'Wish', 500),
-    note: text(input['note'], 'Note', 500),
+    plusOnes,
+    children,
+    side,
+    relationship: text(input["relationship"], "Relationship", 120),
+    wish: text(input["wish"], "Wish", 500),
+    note: text(input["note"], "Note", 500),
   };
 }
 
 function first<T>(rows: T[]): T {
   const row = rows[0];
   if (!row) {
-    throw new Error('The database returned no row.');
+    throw new Error("The database returned no row.");
   }
   return row;
 }
 
-export function listGuests(db: Db, weddingId: number): Promise<GuestRow[]> {
+export function listGuests(
+  db: Db,
+  weddingId: number,
+  disabled = false,
+): Promise<GuestRow[]> {
   return db.query<GuestRow>(
-    `SELECT ${COLUMNS} FROM guests WHERE wedding_id = $1 ORDER BY id DESC`,
+    `SELECT ${COLUMNS} FROM guests
+      WHERE wedding_id = $1 AND disabled_at IS ${disabled ? "NOT " : ""}NULL
+      ORDER BY id DESC`,
     [weddingId],
   );
 }
 
-export async function createGuest(db: Db, weddingId: number, input: GuestInput): Promise<GuestRow> {
+export async function createGuest(
+  db: Db,
+  weddingId: number,
+  input: GuestInput,
+): Promise<GuestRow> {
   const rows = await db.query<GuestRow>(
     `INSERT INTO guests
-       (wedding_id, name, nickname, guest_group, tags, phone, email, party_size, wish, note, invitation_token)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11)
+       (wedding_id, name, nickname, guest_group, tags, phone, email, party_size, plus_ones,
+        children, side, relationship, wish, note, invitation_token)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      RETURNING ${COLUMNS}`,
     [
       weddingId,
@@ -152,16 +225,24 @@ export async function createGuest(db: Db, weddingId: number, input: GuestInput):
       input.phone,
       input.email,
       input.partySize,
+      input.plusOnes,
+      input.children,
+      input.side,
+      input.relationship,
       input.wish,
       input.note,
-      randomUUID().replaceAll('-', ''),
+      randomUUID().replaceAll("-", ""),
     ],
   );
   return first(rows);
 }
 
 /** All or nothing: one bad row leaves the list unchanged. */
-export function createGuests(db: Db, weddingId: number, inputs: GuestInput[]): Promise<GuestRow[]> {
+export function createGuests(
+  db: Db,
+  weddingId: number,
+  inputs: GuestInput[],
+): Promise<GuestRow[]> {
   return db.transaction(async (tx) => {
     const created: GuestRow[] = [];
     for (const input of inputs) {
@@ -180,9 +261,10 @@ export async function updateGuest(
   const rows = await db.query<GuestRow>(
     `UPDATE guests SET
        name = $3, nickname = $4, guest_group = $5, tags = $6::jsonb, phone = $7, email = $8,
-       party_size = $9, wish = $10, note = $11,
+       party_size = $9, plus_ones = $10, children = $11, side = $12, relationship = $13,
+       wish = $14, note = $15,
        attending_count = LEAST(attending_count, $9)
-     WHERE id = $1 AND wedding_id = $2
+     WHERE id = $1 AND wedding_id = $2 AND disabled_at IS NULL
      RETURNING ${COLUMNS}`,
     [
       id,
@@ -194,32 +276,63 @@ export async function updateGuest(
       input.phone,
       input.email,
       input.partySize,
+      input.plusOnes,
+      input.children,
+      input.side,
+      input.relationship,
       input.wish,
       input.note,
     ],
   );
   if (!rows.length) {
-    throw new HttpError(404, 'Guest not found.');
+    throw new HttpError(404, "Guest not found.");
   }
   return first(rows);
 }
 
-export async function deleteGuests(db: Db, weddingId: number, ids: number[]): Promise<number> {
+export async function disableGuests(
+  db: Db,
+  weddingId: number,
+  ids: number[],
+): Promise<number> {
   if (!ids.length) {
     return 0;
   }
-  const marks = ids.map((_, index) => `$${index + 2}`).join(', ');
+  const marks = ids.map((_, index) => `$${index + 2}`).join(", ");
   const rows = await db.query<{ id: number }>(
-    `DELETE FROM guests WHERE wedding_id = $1 AND id IN (${marks}) RETURNING id`,
+    `UPDATE guests SET disabled_at = now()
+      WHERE wedding_id = $1 AND disabled_at IS NULL AND id IN (${marks})
+      RETURNING id`,
     [weddingId, ...ids],
   );
   return rows.length;
 }
 
-export async function toggleCheckIn(db: Db, weddingId: number, id: number): Promise<GuestRow> {
+export async function restoreGuest(
+  db: Db,
+  weddingId: number,
+  id: number,
+): Promise<GuestRow> {
+  const rows = await db.query<GuestRow>(
+    `UPDATE guests SET disabled_at = NULL
+      WHERE id = $1 AND wedding_id = $2
+      RETURNING ${COLUMNS}`,
+    [id, weddingId],
+  );
+  if (!rows.length) {
+    throw new HttpError(404, "Guest not found.");
+  }
+  return first(rows);
+}
+
+export async function toggleCheckIn(
+  db: Db,
+  weddingId: number,
+  id: number,
+): Promise<GuestRow> {
   const rows = await db.query<GuestRow>(
     `UPDATE guests SET checked_in = NOT checked_in
-     WHERE id = $1 AND wedding_id = $2 AND rsvp = 'Confirmed'
+     WHERE id = $1 AND wedding_id = $2 AND disabled_at IS NULL AND rsvp = 'Confirmed'
      RETURNING ${COLUMNS}`,
     [id, weddingId],
   );
@@ -227,10 +340,10 @@ export async function toggleCheckIn(db: Db, weddingId: number, id: number): Prom
     return first(rows);
   }
   const exists = await db.query<{ id: number }>(
-    'SELECT id FROM guests WHERE id = $1 AND wedding_id = $2',
+    "SELECT id FROM guests WHERE id = $1 AND wedding_id = $2 AND disabled_at IS NULL",
     [id, weddingId],
   );
   throw exists.length
-    ? new HttpError(409, 'Only confirmed guests can be checked in.')
-    : new HttpError(404, 'Guest not found.');
+    ? new HttpError(409, "Only confirmed guests can be checked in.")
+    : new HttpError(404, "Guest not found.");
 }

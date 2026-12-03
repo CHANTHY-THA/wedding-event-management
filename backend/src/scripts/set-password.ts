@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { hashPassword } from '../auth/passwords.js';
 import { loadConfig } from '../config.js';
 import { connect } from '../db.js';

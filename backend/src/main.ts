@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { connect } from './db.js';
@@ -7,6 +8,14 @@ import { sweepOrders } from './store.js';
 
 const config = loadConfig();
 const db = await connect(config);
+try {
+  await db.query('SELECT 1');
+  console.log('Database connection successful.');
+} catch (error) {
+  console.error('Database connection failed:', error instanceof Error ? error.message : error);
+  throw error;
+}
+
 const applied = await migrate(db);
 if (applied.length) {
   console.log(`Applied migrations: ${applied.join(', ')}`);

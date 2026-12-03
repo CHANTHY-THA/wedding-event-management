@@ -1,4 +1,4 @@
-<div class="modal-backdrop" (click)="closed.emit()">
+<div class="modal-backdrop" (click)="close()">
   <section
     class="modal-panel"
     role="dialog"
@@ -6,7 +6,15 @@
     aria-labelledby="modal-panel-title"
     (click)="$event.stopPropagation()"
   >
-    <button class="modal-close" type="button" aria-label="Close" (click)="closed.emit()">×</button>
+    <button
+      class="modal-close"
+      type="button"
+      aria-label="Close"
+      [disabled]="isSaving()"
+      (click)="close()"
+    >
+      ×
+    </button>
     <span class="eyebrow">{{ (isEditing() ? 'EDIT GUEST' : 'ADD TO YOUR CELEBRATION') | t }}</span>
     <h2 id="modal-panel-title">{{ (isEditing() ? 'Edit guest' : 'Add a guest') | t }}</h2>
     <p class="modal-copy">
@@ -17,168 +25,190 @@
         ) | t
       }}
     </p>
-    <form (ngSubmit)="submit()">
-      <label class="form-label" for="guest-name">{{ 'Guest or party name' | t }}</label>
-      <input
-        id="guest-name"
-        class="form-input"
-        type="text"
-        [value]="draft().name"
-        (input)="updateField('name', $event)"
-        required
-        maxlength="80"
-        placeholder="e.g. Alex Morgan"
-      />
-      <div class="form-grid">
-        <div>
-          <label class="form-label" for="guest-group">{{ 'Family or group' | t }}</label
-          ><input
-            id="guest-group"
-            class="form-input"
-            type="text"
-            [value]="draft().group"
-            (input)="updateField('group', $event)"
-            placeholder="Bride’s family"
-          />
+    <form [attr.aria-busy]="isSaving()" (ngSubmit)="submit()">
+      <fieldset class="guest-form-fields" [disabled]="isSaving()">
+        <label class="form-label" for="guest-name">{{ 'Guest or party name' | t }}</label>
+        <input
+          id="guest-name"
+          class="form-input"
+          type="text"
+          [value]="draft().name"
+          (input)="updateField('name', $event)"
+          required
+          maxlength="80"
+          placeholder="e.g. Alex Morgan"
+        />
+        <div class="form-grid">
+          <div>
+            <label class="form-label" for="guest-group">{{ 'Family or group' | t }}</label
+            ><input
+              id="guest-group"
+              class="form-input"
+              type="text"
+              [value]="draft().group"
+              (input)="updateField('group', $event)"
+              placeholder="Bride’s family"
+            />
+          </div>
+          <div>
+            <label class="form-label" for="guest-side">{{ 'Wedding side' | t }}</label
+            ><select
+              id="guest-side"
+              class="form-input"
+              [value]="draft().side"
+              (change)="updateField('side', $event)"
+            >
+              <option>Shared</option>
+              <option>Bride</option>
+              <option>Groom</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="party-size">{{ 'Invited guests' | t }}</label
+            ><input
+              id="party-size"
+              class="form-input"
+              type="number"
+              [value]="draft().partySize"
+              (input)="updateField('partySize', $event)"
+              min="1"
+              max="20"
+            />
+          </div>
+          <div>
+            <label class="form-label" for="plus-ones">{{ 'Plus-ones' | t }}</label
+            ><input
+              id="plus-ones"
+              class="form-input"
+              type="number"
+              [value]="draft().plusOnes"
+              (input)="updateField('plusOnes', $event)"
+              min="0"
+              max="20"
+            />
+          </div>
+          <div>
+            <label class="form-label" for="children">{{ 'Children' | t }}</label
+            ><input
+              id="children"
+              class="form-input"
+              type="number"
+              [value]="draft().children"
+              (input)="updateField('children', $event)"
+              min="0"
+              max="20"
+            />
+          </div>
+          <div>
+            <label class="form-label" for="relationship">{{ 'Relationship' | t }}</label
+            ><input
+              id="relationship"
+              class="form-input"
+              type="text"
+              [value]="draft().relationship"
+              (input)="updateField('relationship', $event)"
+              placeholder="Friend, cousin..."
+            />
+          </div>
+          <div>
+            <label class="form-label" for="guest-nickname">{{
+              'Nickname Or English Name' | t
+            }}</label
+            ><input
+              id="guest-nickname"
+              class="form-input"
+              type="text"
+              [value]="draft().nickname ?? ''"
+              (input)="updateField('nickname', $event)"
+              maxlength="80"
+            />
+          </div>
+          <div>
+            <label class="form-label" for="guest-email">{{ 'Email' | t }}</label
+            ><input
+              id="guest-email"
+              class="form-input"
+              type="email"
+              [value]="draft().email"
+              (input)="updateField('email', $event)"
+            />
+          </div>
+          <div>
+            <label class="form-label" for="guest-phone">{{ 'Phone' | t }}</label
+            ><input
+              id="guest-phone"
+              class="form-input"
+              type="tel"
+              [value]="draft().phone"
+              (input)="updateField('phone', $event)"
+            />
+          </div>
         </div>
-        <div>
-          <label class="form-label" for="guest-side">{{ 'Wedding side' | t }}</label
-          ><select
-            id="guest-side"
-            class="form-input"
-            [value]="draft().side"
-            (change)="updateField('side', $event)"
-          >
-            <option>Shared</option>
-            <option>Bride</option>
-            <option>Groom</option>
-          </select>
-        </div>
-        <div>
-          <label class="form-label" for="party-size">{{ 'Invited guests' | t }}</label
-          ><input
-            id="party-size"
-            class="form-input"
-            type="number"
-            [value]="draft().partySize"
-            (input)="updateField('partySize', $event)"
-            min="1"
-            max="20"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="plus-ones">{{ 'Plus-ones' | t }}</label
-          ><input
-            id="plus-ones"
-            class="form-input"
-            type="number"
-            [value]="draft().plusOnes"
-            (input)="updateField('plusOnes', $event)"
-            min="0"
-            max="20"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="children">{{ 'Children' | t }}</label
-          ><input
-            id="children"
-            class="form-input"
-            type="number"
-            [value]="draft().children"
-            (input)="updateField('children', $event)"
-            min="0"
-            max="20"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="relationship">{{ 'Relationship' | t }}</label
-          ><input
-            id="relationship"
-            class="form-input"
-            type="text"
-            [value]="draft().relationship"
-            (input)="updateField('relationship', $event)"
-            placeholder="Friend, cousin..."
-          />
-        </div>
-        <div>
-          <label class="form-label" for="guest-nickname">{{ 'Nickname Or English Name' | t }}</label
-          ><input
-            id="guest-nickname"
-            class="form-input"
-            type="text"
-            [value]="draft().nickname ?? ''"
-            (input)="updateField('nickname', $event)"
-            maxlength="80"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="guest-email">{{ 'Email' | t }}</label
-          ><input
-            id="guest-email"
-            class="form-input"
-            type="email"
-            [value]="draft().email"
-            (input)="updateField('email', $event)"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="guest-phone">{{ 'Phone' | t }}</label
-          ><input
-            id="guest-phone"
-            class="form-input"
-            type="tel"
-            [value]="draft().phone"
-            (input)="updateField('phone', $event)"
-          />
-        </div>
-      </div>
-      <label class="form-label" for="guest-tags">{{ 'Tags' | t }}</label>
-      <input
-        id="guest-tags"
-        class="form-input"
-        type="text"
-        [value]="draft().tags.join(', ')"
-        (input)="updateField('tags', $event)"
-        placeholder="VIP, dietary needs, transport..."
-      />
-      <label class="form-label" for="guest-wish">{{ 'Wish' | t }}</label>
-      <input
-        id="guest-wish"
-        class="form-input"
-        type="text"
-        [value]="draft().wish ?? ''"
-        (input)="updateField('wish', $event)"
-        maxlength="240"
-      />
-      <label class="form-label" for="guest-note">{{ 'Note' | t }}</label>
-      <input
-        id="guest-note"
-        class="form-input"
-        type="text"
-        [value]="draft().note ?? ''"
-        (input)="updateField('note', $event)"
-        maxlength="240"
-      />
-      @if (draft().plusOnes + draft().children > draft().partySize) {
-        <p class="form-error" role="alert">
-          {{ "Plus-ones and children can't exceed the invited guest count." | t }}
-        </p>
-      }
+        <label class="form-label" for="guest-tags">{{ 'Tags' | t }}</label>
+        <input
+          id="guest-tags"
+          class="form-input"
+          type="text"
+          [value]="draft().tags.join(', ')"
+          (input)="updateField('tags', $event)"
+          placeholder="VIP, dietary needs, transport..."
+        />
+        <label class="form-label" for="guest-wish">{{ 'Wish' | t }}</label>
+        <input
+          id="guest-wish"
+          class="form-input"
+          type="text"
+          [value]="draft().wish ?? ''"
+          (input)="updateField('wish', $event)"
+          maxlength="240"
+        />
+        <label class="form-label" for="guest-note">{{ 'Note' | t }}</label>
+        <input
+          id="guest-note"
+          class="form-input"
+          type="text"
+          [value]="draft().note ?? ''"
+          (input)="updateField('note', $event)"
+          maxlength="240"
+        />
+        @if (draft().plusOnes + draft().children > draft().partySize) {
+          <p class="form-error" role="alert">
+            {{ "Plus-ones and children can't exceed the invited guest count." | t }}
+          </p>
+        }
+      </fieldset>
       <div class="modal-actions">
-        <button class="button button-secondary" type="button" (click)="closed.emit()">
+        <button
+          class="button button-secondary"
+          type="button"
+          [disabled]="isSaving()"
+          (click)="close()"
+        >
           {{ 'Cancel' | t }}
         </button>
         <button
           class="button button-primary"
           type="submit"
           [disabled]="
+            isSaving() ||
             !draft().name.trim() ||
             draft().partySize < 1 ||
             draft().plusOnes + draft().children > draft().partySize
           "
         >
-          {{ (isEditing() ? 'Save changes' : 'Add guest') | t }}
+          @if (isSaving()) {
+            <span class="loading-spinner" aria-hidden="true"></span>
+          }
+          {{
+            (isSaving()
+              ? isEditing()
+                ? 'Saving…'
+                : 'Adding…'
+              : isEditing()
+                ? 'Save changes'
+                : 'Add guest'
+            ) | t
+          }}
         </button>
       </div>
     </form>

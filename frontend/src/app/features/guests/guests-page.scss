@@ -75,8 +75,20 @@
 }
 
 .csv-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: -8px 0 0;
   color: var(--color-success-ink);
+  font-size: 13px;
+}
+
+.guest-loading-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 12px;
+  color: #77727a;
   font-size: 13px;
 }
 
@@ -268,7 +280,10 @@
 .guest-status-column {
   width: 105px;
 }
-.guest-wish-column, .guest-note-column { display: none; }
+.guest-wish-column,
+.guest-note-column {
+  display: none;
+}
 .guest-table th {
   height: 48px;
   padding: 10px 11px;
@@ -283,6 +298,28 @@
   padding: 9px 11px;
   color: #242328;
   font-size: 13px;
+}
+
+.guest-row-enter {
+  animation: guest-row-enter 180ms ease-out both;
+}
+
+.guest-row-leave {
+  animation: guest-row-leave 120ms ease-in both;
+}
+
+@keyframes guest-row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes guest-row-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
 }
 .guest-identity {
   display: flex;
@@ -535,7 +572,6 @@
   .guest-tags-column {
     display: none;
   }
-
 }
 
 @media (max-width: 640px) {
@@ -586,7 +622,6 @@
   .guest-actions-cell {
     width: 140px;
   }
-
 }
 
 @media (min-width: 1700px) {

@@ -23,6 +23,8 @@ export interface Guest {
   note?: string;
   /** ISO timestamp of the latest RSVP response, if any. */
   respondedAt?: string;
+  /** ISO timestamp when this guest was disabled, or null while active. */
+  disabledAt?: string | null;
   /** Seating table the party sits at, or null while unseated. */
   tableId: number | null;
 }

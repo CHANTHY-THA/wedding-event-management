@@ -55,7 +55,7 @@ export class GiftsPage {
   protected readonly editingGift = signal<GiftRecord | null>(null);
 
   protected guestGroup(gift: GiftRecord): string {
-    return this.data.guests().find((guest) => guest.id === gift.guestId)?.group ?? '';
+    return this.data.allGuests().find((guest) => guest.id === gift.guestId)?.group ?? '';
   }
 
   protected toggleThanked(gift: GiftRecord): void {
@@ -71,7 +71,7 @@ export class GiftsPage {
   }
 
   protected exportCsv(): void {
-    const csv = giftsToCsv(this.gifts(), this.data.guests());
+    const csv = giftsToCsv(this.gifts(), this.data.allGuests());
     // A byte-order mark lets Excel open the file as UTF-8, so Khmer names stay readable.
     const blob = new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);

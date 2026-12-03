@@ -4,6 +4,7 @@ import type { Db } from './db.js';
 import { handleErrors, HttpError, loadSession, requireJsonForWrites } from './http.js';
 import type { PaymentProvider } from './payments/provider.js';
 import { authRoutes } from './routes/auth.js';
+import { guestRoutes } from './routes/guests.js';
 import { storeRoutes } from './routes/store.js';
 
 /** The API as an Express app, so tests can call it without opening a port. */
@@ -24,6 +25,7 @@ export function createApp(db: Db, config: Config, provider: PaymentProvider): ex
   app.use(loadSession(db));
 
   app.use('/api/auth', authRoutes(db, config));
+  app.use('/api', guestRoutes(db));
   app.use('/api', storeRoutes(db, config, provider));
 
   app.use('/api', () => {

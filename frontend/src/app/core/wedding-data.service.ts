@@ -43,6 +43,7 @@ import {
 
 interface WeddingWorkspace {
   guests: Guest[];
+  disabledGuests: Guest[];
   schedule: ScheduleItem[];
   photos: WeddingPhoto[];
   invitation: InvitationSettings;
@@ -91,6 +92,8 @@ export class WeddingDataService {
 
   /** Guests come from the API; the list starts empty until loadGuests() finishes. */
   readonly guests = signal<Guest[]>([]);
+  readonly disabledGuests = signal<Guest[]>([]);
+  readonly allGuests = computed(() => [...this.guests(), ...this.disabledGuests()]);
   readonly guestsLoading = signal(false);
   readonly guestsError = signal('');
   private guestsLoaded = false;
@@ -399,6 +402,7 @@ export class WeddingDataService {
   private captureWorkspace(): WeddingWorkspace {
     return {
       guests: this.guests(),
+      disabledGuests: this.disabledGuests(),
       schedule: this.schedule(),
       photos: this.photos(),
       invitation: this.invitation(),
@@ -416,6 +420,7 @@ export class WeddingDataService {
   private emptyWorkspace(details: WeddingDetails): WeddingWorkspace {
     return {
       guests: [],
+      disabledGuests: [],
       schedule: [],
       photos: [],
       invitation: {
@@ -437,6 +442,7 @@ export class WeddingDataService {
 
   private applyWorkspace(workspace: WeddingWorkspace): void {
     this.guests.set(workspace.guests);
+    this.disabledGuests.set(workspace.disabledGuests);
     this.schedule.set(workspace.schedule);
     this.photos.set(workspace.photos);
     this.invitation.set(workspace.invitation);
@@ -468,8 +474,28 @@ export class WeddingDataService {
     this.guestsLoading.set(true);
     this.guestsError.set('');
     try {
-      this.guests.set(await firstValueFrom(this.http.get<Guest[]>('/api/guests')));
+      const [guests, disabledGuests] = await Promise.all([
+        firstValueFrom(this.http.get<Guest[]>('/api/guests')),
+        firstValueFrom(this.http.get<Guest[]>('/api/guests?disabled=true')),
+      ]);
+      this.guests.set(guests);
+      this.disabledGuests.set(disabledGuests);
       this.guestsLoaded = true;
+    } catch {
+      this.guestsError.set('Could not load guests. Please try again.');
+    } finally {
+      this.guestsLoading.set(false);
+    }
+  }
+
+  async loadDisabledGuests(): Promise<void> {
+    this.guestsLoading.set(true);
+    this.guestsError.set('');
+    this.disabledGuests.set([]);
+    try {
+      this.disabledGuests.set(
+        await firstValueFrom(this.http.get<Guest[]>('/api/guests?disabled=true')),
+      );
     } catch {
       this.guestsError.set('Could not load guests. Please try again.');
     } finally {
@@ -480,6 +506,7 @@ export class WeddingDataService {
   /** Call on logout so the next account never sees this one's guests. */
   clearGuests(): void {
     this.guests.set([]);
+    this.disabledGuests.set([]);
     this.guestsLoaded = false;
     this.guestsError.set('');
   }
@@ -491,34 +518,51 @@ export class WeddingDataService {
   }
 
   async addGuests(details: NewGuest[]): Promise<void> {
-    for (const guest of details) {
-      await this.addGuest(guest); // switch to a bulk endpoint if the API has one
+    if (!details.length) {
+      return;
     }
+    const created = await firstValueFrom(
+      this.http.post<Guest[]>('/api/guests/import', { guests: details }),
+    );
+    this.guests.update((guests) =>
+      [...created, ...guests].sort((left, right) => right.id - left.id),
+    );
   }
 
   async updateGuest(updated: Guest): Promise<void> {
-    const saved = await firstValueFrom(
-      this.http.put<Guest>(`/api/guests/${updated.id}`, updated),
-    );
+    const saved = await firstValueFrom(this.http.put<Guest>(`/api/guests/${updated.id}`, updated));
     this.guests.update((guests) => guests.map((guest) => (guest.id === saved.id ? saved : guest)));
     this.gifts.update((gifts) =>
       gifts.map((gift) => (gift.guestId === saved.id ? { ...gift, giverName: saved.name } : gift)),
     );
   }
 
-  async removeGuests(ids: ReadonlySet<number>): Promise<void> {
+  async disableGuests(ids: ReadonlySet<number>): Promise<void> {
     if (!ids.size) {
       return;
     }
-    for (const id of ids) {
-      await firstValueFrom(this.http.delete(`/api/guests/${id}`));
-    }
+    await firstValueFrom(
+      this.http.post<{ disabled: number }>('/api/guests/bulk-delete', { ids: [...ids] }),
+    );
+    const disabledAt = new Date().toISOString();
+    const disabledGuests = this.guests()
+      .filter((guest) => ids.has(guest.id))
+      .map((guest) => ({ ...guest, disabledAt }));
+    this.disabledGuests.update((guests) => [
+      ...disabledGuests.filter((disabled) => !guests.some((guest) => guest.id === disabled.id)),
+      ...guests,
+    ]);
     this.guests.update((guests) => guests.filter((guest) => !ids.has(guest.id)));
-    this.gifts.update((gifts) =>
-      gifts.map((gift) =>
-        gift.guestId !== null && ids.has(gift.guestId) ? { ...gift, guestId: null } : gift,
+  }
+
+  async restoreGuest(id: number): Promise<void> {
+    const restored = await firstValueFrom(this.http.post<Guest>(`/api/guests/${id}/restore`, {}));
+    this.guests.update((guests) =>
+      [...guests.filter((guest) => guest.id !== id), restored].sort(
+        (left, right) => right.id - left.id,
       ),
     );
+    this.disabledGuests.update((guests) => guests.filter((guest) => guest.id !== id));
   }
 
   async toggleCheckIn(id: number): Promise<void> {

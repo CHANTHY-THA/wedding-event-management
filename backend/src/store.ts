@@ -1,9 +1,13 @@
-import { randomBytes } from 'node:crypto';
-import type { Db } from './db.js';
-import { HttpError } from './http.js';
-import type { Currency, PaymentCheck, PaymentProvider } from './payments/provider.js';
+import { randomBytes } from "node:crypto";
+import type { Db } from "./db.js";
+import { HttpError } from "./http.js";
+import type {
+  Currency,
+  PaymentCheck,
+  PaymentProvider,
+} from "./payments/provider.js";
 
-export type OrderStatus = 'pending' | 'paid' | 'expired' | 'failed' | 'review';
+export type OrderStatus = "pending" | "paid" | "expired" | "failed" | "review";
 
 interface OrderRow {
   id: number;
@@ -42,7 +46,7 @@ export async function listTemplates(db: Db, weddingId: number) {
     [weddingId],
   );
   const [wedding] = await db.query<{ active_template_id: string }>(
-    'SELECT active_template_id FROM weddings WHERE id = $1',
+    "SELECT active_template_id FROM weddings WHERE id = $1",
     [weddingId],
   );
   return { templates, activeTemplateId: wedding.active_template_id };
@@ -59,13 +63,19 @@ export async function createOrder(
   const { templates } = await listTemplates(db, buyer.weddingId);
   const template = templates.find((entry) => entry.id === templateId);
   if (!template) {
-    throw new HttpError(404, 'That template is not available.');
+    throw new HttpError(404, "That template is not available.");
   }
   if (template.owned) {
-    throw new HttpError(409, 'You already own this template.');
+    throw new HttpError(409, "You already own this template.");
   }
 
-  const order = await insertOrder(db, provider.name, ttlMinutes, buyer, template);
+  const order = await insertOrder(
+    db,
+    provider.name,
+    ttlMinutes,
+    buyer,
+    template,
+  );
   try {
     const payment = await provider.createPayment({
       reference: order.reference,
@@ -74,25 +84,36 @@ export async function createOrder(
       expiresAt: order.expires_at,
     });
     const [updated] = await db.query<OrderRow>(
-      'UPDATE orders SET provider_ref = $2, qr_string = $3 WHERE id = $1 RETURNING *',
+      "UPDATE orders SET provider_ref = $2, qr_string = $3 WHERE id = $1 RETURNING *",
       [order.id, payment.providerRef, payment.qrString],
     );
-    await logEvent(db, order.id, 'created', { providerRef: payment.providerRef });
+    await logEvent(db, order.id, "created", {
+      providerRef: payment.providerRef,
+    });
     return updated;
   } catch (error) {
-    await db.query(`UPDATE orders SET status = 'failed' WHERE id = $1`, [order.id]);
-    await logEvent(db, order.id, 'create-failed', { message: String(error) });
-    throw new HttpError(502, 'The payment service is not available. Please try again.');
+    await db.query(`UPDATE orders SET status = 'failed' WHERE id = $1`, [
+      order.id,
+    ]);
+    await logEvent(db, order.id, "create-failed", { message: String(error) });
+    throw new HttpError(
+      502,
+      "The payment service is not available. Please try again.",
+    );
   }
 }
 
-export async function findOrder(db: Db, orderId: number, weddingId: number): Promise<OrderRow> {
+export async function findOrder(
+  db: Db,
+  orderId: number,
+  weddingId: number,
+): Promise<OrderRow> {
   const [order] = await db.query<OrderRow>(
-    'SELECT * FROM orders WHERE id = $1 AND wedding_id = $2',
+    "SELECT * FROM orders WHERE id = $1 AND wedding_id = $2",
     [orderId, weddingId],
   );
   if (!order) {
-    throw new HttpError(404, 'Order not found.');
+    throw new HttpError(404, "Order not found.");
   }
   return order;
 }
@@ -101,42 +122,71 @@ export async function findOrder(db: Db, orderId: number, weddingId: number): Pro
  * Asks the provider about an unsettled order and records the answer: paid (template granted),
  * failed, or expired once its QR has run out. Settled orders are returned unchanged.
  */
-export async function refreshOrder(db: Db, provider: PaymentProvider, order: OrderRow): Promise<OrderRow> {
+export async function refreshOrder(
+  db: Db,
+  provider: PaymentProvider,
+  order: OrderRow,
+): Promise<OrderRow> {
   const lateLimit = order.expires_at.getTime() + LATE_PAYMENT_HOURS * 3_600_000;
   const checkable =
     order.provider_ref &&
-    (order.status === 'pending' || (order.status === 'expired' && Date.now() < lateLimit));
+    (order.status === "pending" ||
+      (order.status === "expired" && Date.now() < lateLimit));
   if (!checkable) {
     return order;
   }
 
   const check = await provider.checkPayment(order.provider_ref!);
-  if (check.status === 'paid') {
+  if (check.status === "paid") {
     await settleOrder(db, order, check);
-  } else if (check.status === 'failed') {
-    await db.query(`UPDATE orders SET status = 'failed' WHERE id = $1 AND status = 'pending'`, [order.id]);
-    await logEvent(db, order.id, 'failed', check.raw ?? {});
-  } else if (order.status === 'pending' && order.expires_at.getTime() <= Date.now()) {
-    await db.query(`UPDATE orders SET status = 'expired' WHERE id = $1 AND status = 'pending'`, [order.id]);
+  } else if (check.status === "failed") {
+    await db.query(
+      `UPDATE orders SET status = 'failed' WHERE id = $1 AND status = 'pending'`,
+      [order.id],
+    );
+    await logEvent(db, order.id, "failed", check.raw ?? {});
+  } else if (
+    order.status === "pending" &&
+    order.expires_at.getTime() <= Date.now()
+  ) {
+    await db.query(
+      `UPDATE orders SET status = 'expired' WHERE id = $1 AND status = 'pending'`,
+      [order.id],
+    );
   }
-  return (await db.query<OrderRow>('SELECT * FROM orders WHERE id = $1', [order.id]))[0];
+  return (
+    await db.query<OrderRow>("SELECT * FROM orders WHERE id = $1", [order.id])
+  )[0];
 }
 
 /**
  * Grants the template if the payment matches the order exactly. Runs in one transaction, and
  * the status check in the UPDATE means a payment seen twice (polling and callback) grants once.
  */
-async function settleOrder(db: Db, order: OrderRow, check: Extract<PaymentCheck, { status: 'paid' }>) {
+async function settleOrder(
+  db: Db,
+  order: OrderRow,
+  check: Extract<PaymentCheck, { status: "paid" }>,
+) {
   await db.transaction(async (tx) => {
-    if (check.amountCents !== order.amount_cents || check.currency !== order.currency) {
+    if (
+      check.amountCents !== order.amount_cents ||
+      check.currency !== order.currency
+    ) {
       const [held] = await tx.query(
         `UPDATE orders SET status = 'review' WHERE id = $1 AND status IN ('pending', 'expired') RETURNING id`,
         [order.id],
       );
       if (held) {
-        await logEvent(tx, order.id, 'amount-mismatch', {
-          expected: { amountCents: order.amount_cents, currency: order.currency },
-          received: { amountCents: check.amountCents, currency: check.currency },
+        await logEvent(tx, order.id, "amount-mismatch", {
+          expected: {
+            amountCents: order.amount_cents,
+            currency: order.currency,
+          },
+          received: {
+            amountCents: check.amountCents,
+            currency: check.currency,
+          },
           raw: check.raw ?? null,
         });
       }
@@ -155,12 +205,15 @@ async function settleOrder(db: Db, order: OrderRow, check: Extract<PaymentCheck,
        ON CONFLICT (wedding_id, template_id) DO NOTHING`,
       [order.wedding_id, order.template_id, order.id],
     );
-    await logEvent(tx, order.id, 'paid', check.raw ?? {});
+    await logEvent(tx, order.id, "paid", check.raw ?? {});
   });
 }
 
 /** Re-checks every order that could still be paid. Run on a timer by the server. */
-export async function sweepOrders(db: Db, provider: PaymentProvider): Promise<void> {
+export async function sweepOrders(
+  db: Db,
+  provider: PaymentProvider,
+): Promise<void> {
   const orders = await db.query<OrderRow>(
     `SELECT * FROM orders
       WHERE status = 'pending'
@@ -177,12 +230,21 @@ export async function sweepOrders(db: Db, provider: PaymentProvider): Promise<vo
 }
 
 /** Shows an owned template to the wedding's guests. */
-export async function setActiveTemplate(db: Db, weddingId: number, templateId: string): Promise<void> {
+export async function setActiveTemplate(
+  db: Db,
+  weddingId: number,
+  templateId: string,
+): Promise<void> {
   const { templates } = await listTemplates(db, weddingId);
-  if (!templates.some((template) => template.id === templateId && template.owned)) {
-    throw new HttpError(403, 'Buy this template before using it.');
+  if (
+    !templates.some((template) => template.id === templateId && template.owned)
+  ) {
+    throw new HttpError(403, "Buy this template before using it.");
   }
-  await db.query('UPDATE weddings SET active_template_id = $2 WHERE id = $1', [weddingId, templateId]);
+  await db.query("UPDATE weddings SET active_template_id = $2 WHERE id = $1", [
+    weddingId,
+    templateId,
+  ]);
 }
 
 /** What a guest's invitation page needs from the server. Public, so it reveals nothing else. */
@@ -190,11 +252,11 @@ export async function findInvitation(db: Db, token: string) {
   const [invitation] = await db.query<{ templateId: string }>(
     `SELECT w.active_template_id AS "templateId"
        FROM guests g JOIN weddings w ON w.id = g.wedding_id
-      WHERE g.invitation_token = $1`,
+      WHERE g.invitation_token = $1 AND g.disabled_at IS NULL`,
     [token],
   );
   if (!invitation) {
-    throw new HttpError(404, 'Invitation not found.');
+    throw new HttpError(404, "Invitation not found.");
   }
   return invitation;
 }
@@ -209,7 +271,7 @@ export function orderView(order: OrderRow, provider: PaymentProvider) {
     currency: order.currency,
     status: order.status,
     // Only an open order can still be paid, so only it needs its QR.
-    qrString: order.status === 'pending' ? order.qr_string : null,
+    qrString: order.status === "pending" ? order.qr_string : null,
     expiresAt: order.expires_at.toISOString(),
     paidAt: order.paid_at?.toISOString() ?? null,
     testMode: provider.testMode,
@@ -225,26 +287,38 @@ async function insertOrder(
 ): Promise<OrderRow> {
   // References are random, so a clash is very unlikely; try again on the rare one.
   for (let attempt = 0; attempt < 5; attempt++) {
-    const reference = `VW-${randomBytes(4).toString('hex').toUpperCase()}`;
+    const reference = `VW-${randomBytes(4).toString("hex").toUpperCase()}`;
     const [order] = await db.query<OrderRow>(
       `INSERT INTO orders (reference, wedding_id, template_id, created_by, amount_cents, currency,
                            provider, expires_at)
        VALUES ($1, $2, $3, $4, $5, 'USD', $6, now() + make_interval(mins => $7))
        ON CONFLICT (reference) DO NOTHING
        RETURNING *`,
-      [reference, buyer.weddingId, template.id, buyer.userId, template.priceCents, providerName, ttlMinutes],
+      [
+        reference,
+        buyer.weddingId,
+        template.id,
+        buyer.userId,
+        template.priceCents,
+        providerName,
+        ttlMinutes,
+      ],
     );
     if (order) {
       return order;
     }
   }
-  throw new HttpError(500, 'Could not create the order. Please try again.');
+  throw new HttpError(500, "Could not create the order. Please try again.");
 }
 
-async function logEvent(db: Db, orderId: number, kind: string, payload: unknown): Promise<void> {
-  await db.query('INSERT INTO payment_events (order_id, kind, payload) VALUES ($1, $2, $3::jsonb)', [
-    orderId,
-    kind,
-    JSON.stringify(payload),
-  ]);
+async function logEvent(
+  db: Db,
+  orderId: number,
+  kind: string,
+  payload: unknown,
+): Promise<void> {
+  await db.query(
+    "INSERT INTO payment_events (order_id, kind, payload) VALUES ($1, $2, $3::jsonb)",
+    [orderId, kind, JSON.stringify(payload)],
+  );
 }

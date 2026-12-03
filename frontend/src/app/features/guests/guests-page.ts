@@ -12,6 +12,9 @@ import { filterGuests, RsvpFilter } from '../../shared/utils/guests';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 const MAX_CSV_BYTES = 2_000_000;
+const MAX_GUESTS_PER_IMPORT = 200;
+const MAX_GUESTS_PER_DELETE = 500;
+type GuestListFilter = RsvpFilter | 'disabled';
 
 @Component({
   selector: 'app-guests-page',
@@ -27,11 +30,12 @@ export class GuestsPage implements OnInit {
 
   protected readonly invitedCount = this.data.invitedCount;
   protected readonly guests = this.data.guests;
+  protected readonly disabledGuests = this.data.disabledGuests;
   protected readonly loading = this.data.guestsLoading;
   protected readonly loadError = this.data.guestsError;
 
   protected readonly searchTerm = signal('');
-  protected readonly statusFilter = signal<RsvpFilter>('all');
+  protected readonly statusFilter = signal<GuestListFilter>('all');
   protected readonly groupFilter = signal('');
   protected readonly tagFilter = signal('');
   protected readonly pageSize = signal(10);
@@ -40,34 +44,44 @@ export class GuestsPage implements OnInit {
   protected readonly editingGuest = signal<Guest | null>(null);
   protected readonly inviteDialogGuest = signal<Guest | null>(null);
   protected readonly ticketGuest = signal<Guest | null>(null);
-  protected readonly deletePrompt = signal<Guest[] | null>(null);
+  protected readonly disablePrompt = signal<Guest[] | null>(null);
+  protected readonly isDisabling = signal(false);
+  protected readonly restoringGuestIds = signal<ReadonlySet<number>>(new Set());
   protected readonly selectedGuestIds = signal<ReadonlySet<number>>(new Set());
   protected readonly activeMenuGuest = signal<Guest | null>(null);
   protected readonly menuPosition = signal<{ top: number; left: number } | null>(null);
   protected readonly csvMessage = signal('');
+  protected readonly isImporting = signal(false);
+  protected readonly guestList = computed(() =>
+    this.statusFilter() === 'disabled' ? this.disabledGuests() : this.guests(),
+  );
   protected readonly groups = computed(() =>
-    [...new Set(this.guests().map((guest) => guest.group).filter(Boolean))].sort((a, b) =>
-      a.localeCompare(b),
-    ),
+    [
+      ...new Set(
+        this.guestList()
+          .map((guest) => guest.group)
+          .filter(Boolean),
+      ),
+    ].sort((a, b) => a.localeCompare(b)),
   );
   protected readonly tags = computed(() =>
-    [...new Set(this.guests().flatMap((guest) => guest.tags))].sort((a, b) =>
+    [...new Set(this.guestList().flatMap((guest) => guest.tags))].sort((a, b) =>
       a.localeCompare(b),
     ),
   );
-  protected readonly filteredGuests = computed(() =>
-    filterGuests(this.guests(), this.searchTerm(), this.statusFilter()).filter(
+  protected readonly filteredGuests = computed(() => {
+    const filter = this.statusFilter();
+    const rsvpFilter: RsvpFilter = filter === 'disabled' ? 'all' : filter;
+    return filterGuests(this.guestList(), this.searchTerm(), rsvpFilter).filter(
       (guest) =>
         (!this.groupFilter() || guest.group === this.groupFilter()) &&
         (!this.tagFilter() || guest.tags.includes(this.tagFilter())),
-    ),
-  );
+    );
+  });
   protected readonly pageCount = computed(() =>
     Math.max(1, Math.ceil(this.filteredGuests().length / this.pageSize())),
   );
-  protected readonly effectivePage = computed(() =>
-    Math.min(this.currentPage(), this.pageCount()),
-  );
+  protected readonly effectivePage = computed(() => Math.min(this.currentPage(), this.pageCount()));
   protected readonly visibleGuests = computed(() => {
     const start = (this.effectivePage() - 1) * this.pageSize();
     return this.filteredGuests().slice(start, start + this.pageSize());
@@ -86,7 +100,9 @@ export class GuestsPage implements OnInit {
   }
 
   protected retryLoad(): void {
-    void this.data.loadGuests();
+    void (this.statusFilter() === 'disabled'
+      ? this.data.loadDisabledGuests()
+      : this.data.loadGuests());
   }
 
   protected resetFilters(): void {
@@ -112,9 +128,14 @@ export class GuestsPage implements OnInit {
     this.currentPage.set(1);
   }
 
-  protected setStatusFilter(value: RsvpFilter): void {
+  protected setStatusFilter(value: GuestListFilter): void {
     this.statusFilter.set(value);
+    this.selectedGuestIds.set(new Set());
     this.currentPage.set(1);
+    this.closeMenu();
+    if (value === 'disabled') {
+      void this.data.loadDisabledGuests();
+    }
   }
 
   protected openAddForm(): void {
@@ -163,34 +184,67 @@ export class GuestsPage implements OnInit {
     });
   }
 
-  protected requestDelete(guest?: Guest): void {
+  protected requestDisable(guest?: Guest): void {
     const guests = guest
       ? [guest]
       : this.guests().filter((entry) => this.selectedGuestIds().has(entry.id));
+    if (guests.length > MAX_GUESTS_PER_DELETE) {
+      this.toast.show(`Disable up to ${MAX_GUESTS_PER_DELETE} guests at a time.`, 'danger');
+      return;
+    }
     if (guests.length) {
-      this.deletePrompt.set(guests);
+      this.disablePrompt.set(guests);
       this.closeMenu();
     }
   }
 
-  protected async confirmDelete(): Promise<void> {
-    const guests = this.deletePrompt();
-    if (!guests?.length) {
+  protected async confirmDisable(): Promise<void> {
+    const guests = this.disablePrompt();
+    if (!guests?.length || this.isDisabling()) {
       return;
     }
     const ids = new Set(guests.map((guest) => guest.id));
+    this.isDisabling.set(true);
     try {
-      await this.data.removeGuests(ids);
+      await this.data.disableGuests(ids);
     } catch {
-      this.toast.show('Could not delete. Please try again.', 'danger');
+      this.toast.show('Could not disable guests. Please try again.', 'danger');
       return;
+    } finally {
+      this.isDisabling.set(false);
     }
     this.selectedGuestIds.update((selected) => new Set([...selected].filter((id) => !ids.has(id))));
-    this.deletePrompt.set(null);
+    this.disablePrompt.set(null);
     this.toast.show(
-      `${guests.length} ${guests.length === 1 ? 'guest' : 'guests'} deleted`,
+      `${guests.length} ${guests.length === 1 ? 'guest' : 'guests'} disabled`,
       'info',
     );
+  }
+
+  protected closeDisablePrompt(): void {
+    if (!this.isDisabling()) {
+      this.disablePrompt.set(null);
+    }
+  }
+
+  protected async restoreGuest(guest: Guest): Promise<void> {
+    if (this.restoringGuestIds().has(guest.id)) {
+      return;
+    }
+    this.restoringGuestIds.update((ids) => new Set(ids).add(guest.id));
+    try {
+      await this.data.restoreGuest(guest.id);
+    } catch {
+      this.toast.show('Could not restore guest. Please try again.', 'danger');
+      return;
+    } finally {
+      this.restoringGuestIds.update((ids) => {
+        const next = new Set(ids);
+        next.delete(guest.id);
+        return next;
+      });
+    }
+    this.toast.show(`${guest.name} restored`, 'info');
   }
 
   protected toggleRowMenu(guest: Guest, event: MouseEvent): void {
@@ -324,12 +378,22 @@ export class GuestsPage implements OnInit {
     }
 
     const { guests, skipped } = result;
+    if (guests.length > MAX_GUESTS_PER_IMPORT) {
+      this.csvMessage.set(
+        `Import up to ${MAX_GUESTS_PER_IMPORT} valid guest rows at a time. Split the CSV and try again.`,
+      );
+      return;
+    }
     if (guests.length) {
+      this.isImporting.set(true);
+      this.csvMessage.set('Importing guests…');
       try {
         await this.data.addGuests(guests);
       } catch {
         this.csvMessage.set('Could not save the imported guests. Please try again.');
         return;
+      } finally {
+        this.isImporting.set(false);
       }
       this.resetFilters();
       this.selectedGuestIds.set(new Set());

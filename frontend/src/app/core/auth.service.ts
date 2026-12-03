@@ -47,6 +47,7 @@ export class AuthService {
       );
       this.session.set(session);
       this.loaded = Promise.resolve();
+      await this.loadManagedGuests(session);
       return { ok: true };
     } catch (error) {
       return { ok: false, message: loginErrorMessage(error) };
@@ -62,11 +63,19 @@ export class AuthService {
 
   private async fetchSession(): Promise<void> {
     try {
-      this.session.set(await firstValueFrom(this.http.get<AdminSession>('/api/auth/me')));
+      const session = await firstValueFrom(this.http.get<AdminSession>('/api/auth/me'));
+      this.session.set(session);
+      await this.loadManagedGuests(session);
     } catch {
       // Not signed in (401) or the API is unreachable: treat both as signed out.
       this.session.set(null);
     }
+  }
+
+  private loadManagedGuests(session: AdminSession): Promise<void> {
+    return session.role === 'couple' || session.role === 'planner'
+      ? this.weddingData.ensureGuestsLoaded()
+      : Promise.resolve();
   }
 }
 
