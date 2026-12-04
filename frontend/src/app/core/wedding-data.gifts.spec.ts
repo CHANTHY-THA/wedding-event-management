@@ -42,4 +42,18 @@ describe('WeddingDataService gift API', () => {
     await data.loadGifts();
     expect(data.gifts().some((gift) => gift.id === created.id)).toBe(false);
   });
+
+  it('keeps wedding gifts loaded when switching event workspaces', async () => {
+    const data = TestBed.inject(WeddingDataService);
+    await data.ensureGiftsLoaded();
+    const firstEvent = data.activeEvent()!;
+    const secondEvent = { ...firstEvent, id: 'another-event', name: 'Another event' };
+    data.events.set([...data.events(), secondEvent]);
+
+    expect(data.activateEvent(secondEvent.id)).toBe(true);
+    expect(data.gifts()).toHaveLength(4);
+
+    expect(data.activateEvent(firstEvent.id)).toBe(true);
+    expect(data.gifts()).toHaveLength(4);
+  });
 });

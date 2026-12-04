@@ -18,13 +18,13 @@ import { catchError, firstValueFrom, of, tap } from 'rxjs';
 import { FREE_TEMPLATE_ID, isTemplateId } from '../../core/invitation-templates';
 import { LocaleService } from '../../core/locale.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
-import { Currency, GuestRsvp, PublicInvitation } from '../../core/wedding.models';
+import { SEED_INVITATION } from '../../core/wedding-seed-data';
+import { Currency, GuestRsvp, PublicInvitation, ScheduleDay } from '../../core/wedding.models';
 import { LanguageToggle } from '../../shared/language-toggle/language-toggle';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { LightboxPhoto, PhotoLightbox } from '../../shared/photo-lightbox/photo-lightbox';
 import { QrCode } from '../../shared/qr-code/qr-code';
 import { englishTime, khmerDate, khmerTime, toKhmerDigits } from '../../shared/utils/khmer-date';
-import { groupScheduleByDay } from '../../shared/utils/schedule';
 
 interface Petal {
   left: number;
@@ -118,9 +118,43 @@ export class GuestInvitationPage {
     () => isTemplateId(this.previewTemplate) && this.previewTemplate !== this.chosenTemplate(),
   );
   protected readonly guest = computed(() => this.invitationData()?.guest ?? null);
-  protected readonly scheduleDays = computed(() => groupScheduleByDay(this.wedding.schedule()));
-  protected readonly details = this.wedding.details;
-  protected readonly settings = this.wedding.invitation;
+  protected get details() {
+    return this.invitationData()?.event?.details ?? this.wedding.details;
+  }
+  protected readonly settings = computed(() => {
+    const invitation = this.invitationData();
+    const saved = invitation?.settings ?? {};
+    const event = invitation?.event;
+    return {
+      ...structuredClone(SEED_INVITATION),
+      nameOne: saved.nameOne ?? event?.details.partnerOne ?? SEED_INVITATION.nameOne,
+      nameTwo: saved.nameTwo ?? event?.details.partnerTwo ?? SEED_INVITATION.nameTwo,
+      coverPhotoUrl: saved.coverPhotoUrl ?? event?.coverPhotoUrl ?? SEED_INVITATION.coverPhotoUrl,
+      ceremonyTime: saved.ceremonyTime ?? event?.time ?? SEED_INVITATION.ceremonyTime,
+      venueAddress: saved.venueAddress ?? event?.venueAddress ?? SEED_INVITATION.venueAddress,
+      mapUrl: saved.mapUrl ?? event?.mapUrl ?? SEED_INVITATION.mapUrl,
+      ...saved,
+      dressCodeColors: [...(saved.dressCodeColors ?? SEED_INVITATION.dressCodeColors)],
+    };
+  });
+  protected readonly scheduleDays = computed<ScheduleDay[]>(() => {
+    const invitation = this.invitationData();
+    const venue = invitation?.event?.details.venue ?? '';
+    return (invitation?.event?.programAgenda ?? []).map((day, dayIndex) => ({
+      date: day.date,
+      items: day.programs.map((program, programIndex) => ({
+        id: dayIndex * 100 + programIndex,
+        title: program.name,
+        time: program.time,
+        endTime: '',
+        location: venue,
+        type: '',
+        responsible: '',
+        vendorIds: [],
+        date: day.date,
+      })),
+    }));
+  });
   protected readonly photos = this.wedding.availablePhotos;
   protected readonly meals = this.wedding.meals;
   protected readonly petals = PETALS;

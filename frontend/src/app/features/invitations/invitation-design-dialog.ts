@@ -315,7 +315,7 @@ export class InvitationDesignDialog {
         }
       }
 
-      this.data.updateInvitation({
+      await this.data.updateInvitation({
         ...trimmed,
         ceremonyTime: trimmed.ceremonyTime || '09:00',
       });

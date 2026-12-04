@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Db } from "./db.js";
 import { HttpError } from "./http.js";
+import { listWeddingEvents } from "./events.js";
 import type {
   Currency,
   PaymentCheck,
@@ -8,6 +9,8 @@ import type {
 } from "./payments/provider.js";
 
 export type OrderStatus = "pending" | "paid" | "expired" | "failed" | "review";
+type InvitationSettingValue = string | boolean | string[];
+type InvitationSettings = Record<string, InvitationSettingValue>;
 
 interface OrderRow {
   id: number;
@@ -248,17 +251,53 @@ export async function setActiveTemplate(
   ]);
 }
 
+/** Invitation design settings are wedding-scoped and shared by every public guest link. */
+export async function getInvitationSettings(
+  db: Db,
+  weddingId: number,
+): Promise<InvitationSettings> {
+  const [row] = await db.query<{ settings: InvitationSettings }>(
+    'SELECT invitation_settings AS settings FROM weddings WHERE id = $1',
+    [weddingId],
+  );
+  if (!row) {
+    throw new HttpError(404, "Wedding not found.");
+  }
+  return row.settings;
+}
+
+export async function saveInvitationSettings(
+  db: Db,
+  weddingId: number,
+  value: unknown,
+): Promise<InvitationSettings> {
+  const settings = parseInvitationSettings(value);
+  const [row] = await db.query<{ settings: InvitationSettings }>(
+    `UPDATE weddings
+        SET invitation_settings = invitation_settings || $2::jsonb
+      WHERE id = $1 RETURNING invitation_settings AS settings`,
+    [weddingId, JSON.stringify(settings)],
+  );
+  if (!row) {
+    throw new HttpError(404, "Wedding not found.");
+  }
+  return row.settings;
+}
+
 /** What a guest's invitation page needs from the server. Public, so it reveals nothing else. */
 export async function findInvitation(db: Db, token: string) {
   const [invitation] = await db.query<{
     templateId: string;
+    weddingId: number;
+    settings: InvitationSettings;
     name: string;
     partySize: number;
     rsvp: "Pending" | "Confirmed" | "Declined";
     attendingCount: number;
     mealChoice: string;
   }>(
-    `SELECT w.active_template_id AS "templateId", g.name, g.party_size AS "partySize",
+    `SELECT w.id AS "weddingId", w.active_template_id AS "templateId",
+            w.invitation_settings AS settings, g.name, g.party_size AS "partySize",
             g.rsvp, g.attending_count AS "attendingCount", g.meal_choice AS "mealChoice"
        FROM guests g JOIN weddings w ON w.id = g.wedding_id
       WHERE g.invitation_token = $1 AND g.disabled_at IS NULL`,
@@ -267,8 +306,20 @@ export async function findInvitation(db: Db, token: string) {
   if (!invitation) {
     throw new HttpError(404, "Invitation not found.");
   }
+  const event = (await listWeddingEvents(db, invitation.weddingId)).find((item) => !item.archived);
   return {
     templateId: invitation.templateId,
+    settings: invitation.settings,
+    event: event
+      ? {
+          time: event.time,
+          details: event.details,
+          coverPhotoUrl: event.coverPhotoUrl,
+          venueAddress: event.venueAddress,
+          mapUrl: event.mapUrl,
+          programAgenda: event.programAgenda,
+        }
+      : null,
     guest: {
       name: invitation.name,
       partySize: invitation.partySize,
@@ -277,6 +328,93 @@ export async function findInvitation(db: Db, token: string) {
       mealChoice: invitation.mealChoice,
     },
   };
+}
+
+const INVITATION_STRING_FIELDS = new Set([
+  "nameOne",
+  "nameTwo",
+  "nameOneEnglish",
+  "nameTwoEnglish",
+  "coverPhotoUrl",
+  "backgroundImageUrl",
+  "ceremonyTime",
+  "lunarDate",
+  "venueAddress",
+  "mapUrl",
+  "locationImageUrl",
+  "invitationHeading",
+  "invitationMessage",
+  "invitationMessageEnglish",
+  "programTitleKhmer",
+  "programTitleEnglish",
+  "programSubtitleKhmer",
+  "programSubtitleEnglish",
+  "thankYouHeading",
+  "thankYouMessage",
+  "thankYouMessageEnglish",
+  "giftQrKhr",
+  "giftQrUsd",
+  "giftAccountName",
+  "musicUrl",
+  "telegramUrl",
+  "facebookUrl",
+  "tiktokUrl",
+  "titleColor",
+  "accentColor",
+  "bodyColor",
+]);
+const INVITATION_BOOLEAN_FIELDS = new Set([
+  "autoPlayMusic",
+  "textShadow",
+  "fallingRoses",
+  "showNamesOnCover",
+]);
+const INVITATION_ENUM_FIELDS: Record<string, readonly string[]> = {
+  titleFont: ["template", "serif", "sans", "script"],
+  galleryLayout: ["grid", "carousel"],
+};
+
+function parseInvitationSettings(value: unknown): InvitationSettings {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new HttpError(400, "Invitation settings must be an object.");
+  }
+  const input = value as Record<string, unknown>;
+  const settings: InvitationSettings = {};
+  for (const [key, entry] of Object.entries(input)) {
+    if (INVITATION_STRING_FIELDS.has(key)) {
+      if (typeof entry !== "string" || entry.length > 5000) {
+        throw new HttpError(400, `Invitation setting ${key} is invalid.`);
+      }
+      settings[key] = entry;
+    } else if (INVITATION_BOOLEAN_FIELDS.has(key)) {
+      if (typeof entry !== "boolean") {
+        throw new HttpError(400, `Invitation setting ${key} is invalid.`);
+      }
+      settings[key] = entry;
+    } else if (key === "dressCodeColors") {
+      if (
+        !Array.isArray(entry) ||
+        entry.length > 20 ||
+        !entry.every(
+          (color) => typeof color === "string" && /^#[\da-fA-F]{6}$/.test(color),
+        )
+      ) {
+        throw new HttpError(400, "Invitation dress-code colors are invalid.");
+      }
+      settings[key] = entry;
+    } else if (INVITATION_ENUM_FIELDS[key]) {
+      if (
+        typeof entry !== "string" ||
+        !INVITATION_ENUM_FIELDS[key].includes(entry)
+      ) {
+        throw new HttpError(400, `Invitation setting ${key} is invalid.`);
+      }
+      settings[key] = entry;
+    } else {
+      throw new HttpError(400, `Unknown invitation setting: ${key}.`);
+    }
+  }
+  return settings;
 }
 
 /** Saves the RSVP submitted by the holder of a guest's private invitation link. */

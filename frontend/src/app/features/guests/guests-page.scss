@@ -655,6 +655,35 @@
   .guest-actions-cell {
     width: 140px;
   }
+
+  .guest-table-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    gap: 10px;
+  }
+
+  .guest-page-size {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .guest-table-footer > span,
+  .guest-pagination > span {
+    white-space: nowrap;
+  }
+
+  .guest-pagination {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .guest-pagination button {
+    width: 34px;
+    height: 34px;
+    flex: none;
+  }
 }
 
 @media (min-width: 1700px) {

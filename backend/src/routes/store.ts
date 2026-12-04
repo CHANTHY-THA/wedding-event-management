@@ -8,9 +8,11 @@ import {
   createOrder,
   findInvitation,
   findOrder,
+  getInvitationSettings,
   listTemplates,
   orderView,
   refreshOrder,
+  saveInvitationSettings,
   saveInvitationRsvp,
   setActiveTemplate,
 } from '../store.js';
@@ -67,6 +69,14 @@ export function storeRoutes(db: Db, config: Config, provider: PaymentProvider): 
       canUsePremium,
     );
     res.json(await listTemplates(db, user.weddingId, canUsePremium));
+  });
+
+  router.get('/weddings/current/invitation', manager, async (_req, res) => {
+    res.json(await getInvitationSettings(db, currentUser(res)!.weddingId));
+  });
+
+  router.put('/weddings/current/invitation', manager, async (req, res) => {
+    res.json(await saveInvitationSettings(db, currentUser(res)!.weddingId, req.body));
   });
 
   // Public: a guest's link grants access only to the fields needed by their invitation.

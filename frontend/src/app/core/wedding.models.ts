@@ -53,6 +53,15 @@ export interface GuestRsvp {
 
 export interface PublicInvitation {
   templateId: string;
+  settings: Partial<InvitationSettings>;
+  event: {
+    time: string;
+    details: WeddingDetails;
+    coverPhotoUrl: string;
+    venueAddress: string;
+    mapUrl: string;
+    programAgenda: ProgramAgendaDay[];
+  } | null;
   guest: Pick<Guest, 'name' | 'partySize' | 'rsvp' | 'attendingCount' | 'mealChoice'>;
 }
 

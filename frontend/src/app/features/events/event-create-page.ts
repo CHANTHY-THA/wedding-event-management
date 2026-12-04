@@ -98,6 +98,10 @@ export class EventCreatePage {
     this.language.set(this.language() === 'en' ? 'km' : 'en');
   }
 
+  protected closeForm(): void {
+    void this.router.navigateByUrl('/events');
+  }
+
   protected updateField(field: EventDraftField, event: Event): void {
     const target = event.target;
     if (

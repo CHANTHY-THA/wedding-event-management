@@ -1,4 +1,8 @@
 .events-page {
+  .event-card:has(.event-actions-menu) {
+    z-index: 4;
+  }
+
   .event-menu-wrap:has(.event-actions-menu) {
     z-index: 4;
   }

@@ -28,7 +28,19 @@
 
   <main class="create-main">
     <section class="create-panel">
-      <h1>{{ (editingEvent() ? 'Edit event' : 'Create event') | t }}</h1>
+      <header class="create-panel-heading">
+        <h1>{{ (editingEvent() ? 'Edit event' : 'Create event') | t }}</h1>
+        <button
+          class="close-event-form-button"
+          type="button"
+          [attr.aria-label]="'Close' | t"
+          (click)="closeForm()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </header>
 
       <form (ngSubmit)="submit()">
         <div class="cover-section">

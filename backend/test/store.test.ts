@@ -158,13 +158,40 @@ describe('template store', () => {
   });
 
   it('answers guest pages publicly with invitation-safe data, and 404 for unknown links', async () => {
+    await request(api.app).get('/api/weddings/current/invitation').expect(401);
     const response = await request(api.app).get('/api/public/invitations/a7d4e2c9f0614b83').expect(200);
     expect(response.body).toMatchObject({
       templateId: 'split',
+      settings: {},
+      event: {
+        time: '17:00',
+        details: {
+          partnerOne: 'Simeng',
+          partnerTwo: 'Chanthy',
+          date: '2028-01-08',
+          venue: 'Battambang',
+        },
+        coverPhotoUrl: '/images/cover.jpg',
+      },
       guest: { name: 'Kimhong & Sreypich', partySize: 1 },
     });
+    expect(response.body.event).not.toHaveProperty('managers');
     expect(response.body.guest).not.toHaveProperty('email');
     expect(response.body.guest).not.toHaveProperty('phone');
     await request(api.app).get('/api/public/invitations/not-a-token').expect(404);
+
+    const planner = await api.signIn('planner@vows.local', 'vows-planner');
+    await planner
+      .put('/api/weddings/current/invitation')
+      .send({ nameOne: 'Chanthy', nameTwo: 'Simeng', ceremonyTime: '09:30' })
+      .expect(200);
+    const updated = await request(api.app)
+      .get('/api/public/invitations/a7d4e2c9f0614b83')
+      .expect(200);
+    expect(updated.body.settings).toEqual({
+      nameOne: 'Chanthy',
+      nameTwo: 'Simeng',
+      ceremonyTime: '09:30',
+    });
   });
 });

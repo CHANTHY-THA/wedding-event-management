@@ -45,10 +45,8 @@ interface WeddingWorkspace {
   disabledGuests: Guest[];
   schedule: ScheduleItem[];
   photos: WeddingPhoto[];
-  invitation: InvitationSettings;
   vendors: Vendor[];
   tables: SeatingTable[];
-  gifts: GiftRecord[];
   galleryOpen: boolean;
   sharedPhotos: SharedPhoto[];
   tasks: WeddingTask[];
@@ -117,6 +115,11 @@ export class WeddingDataService {
     return `${this.details.partnerOne} & ${this.details.partnerTwo}`;
   }
   readonly invitation = signal<InvitationSettings>(structuredClone(SEED_INVITATION));
+  readonly invitationLoading = signal(false);
+  readonly invitationError = signal('');
+  private invitationLoaded = false;
+  private invitationLoadPromise: Promise<void> | null = null;
+  private invitationLoadGeneration = 0;
 
   readonly budgetTotal = signal(0);
   readonly expenses = signal<BudgetExpense[]>([]);
@@ -288,7 +291,7 @@ export class WeddingDataService {
   private resetEventWorkspace(): void {
     this.workspaceStates.clear();
     this.activeEventId.set('');
-    this.applyWorkspace(this.emptyWorkspace(WEDDING_DETAILS));
+    this.applyWorkspace(this.emptyWorkspace());
   }
 
   async createEvent(details: NewWeddingEvent): Promise<WeddingEventRecord> {
@@ -299,7 +302,7 @@ export class WeddingDataService {
     const input = this.normalizeEventDetails(details);
     const event = await firstValueFrom(this.http.post<WeddingEventRecord>('/api/events', input));
     this.events.update((events) => [...events, event]);
-    this.workspaceStates.set(event.id, this.emptyWorkspace(event.details));
+    this.workspaceStates.set(event.id, this.emptyWorkspace());
     this.activateEvent(event.id);
     return event;
   }
@@ -422,7 +425,7 @@ export class WeddingDataService {
 
     this.workspaceStates.set(this.activeEventId(), this.captureWorkspace());
     this.activeEventId.set(id);
-    this.applyWorkspace(this.workspaceStates.get(id) ?? this.emptyWorkspace(event.details));
+    this.applyWorkspace(this.workspaceStates.get(id) ?? this.emptyWorkspace());
     return true;
   }
 
@@ -477,11 +480,11 @@ export class WeddingDataService {
       if (nextEvent) {
         this.activeEventId.set(nextEvent.id);
         this.applyWorkspace(
-          this.workspaceStates.get(nextEvent.id) ?? this.emptyWorkspace(nextEvent.details),
+          this.workspaceStates.get(nextEvent.id) ?? this.emptyWorkspace(),
         );
       } else {
         this.activeEventId.set('');
-        this.applyWorkspace(this.emptyWorkspace(WEDDING_DETAILS));
+        this.applyWorkspace(this.emptyWorkspace());
       }
     }
     this.events.update((events) => events.filter((entry) => entry.id !== id));
@@ -495,31 +498,22 @@ export class WeddingDataService {
       disabledGuests: this.disabledGuests(),
       schedule: this.schedule(),
       photos: this.photos(),
-      invitation: this.invitation(),
       vendors: this.vendors(),
       tables: this.tables(),
-      gifts: this.gifts(),
       galleryOpen: this.galleryOpen(),
       sharedPhotos: this.sharedPhotos(),
       tasks: this.tasks(),
     };
   }
 
-  private emptyWorkspace(details: WeddingDetails): WeddingWorkspace {
+  private emptyWorkspace(): WeddingWorkspace {
     return {
       guests: [],
       disabledGuests: [],
       schedule: [],
       photos: [],
-      invitation: {
-        ...structuredClone(SEED_INVITATION),
-        nameOne: details.partnerOne,
-        nameTwo: details.partnerTwo,
-        coverPhotoUrl: '/images/cover.jpg',
-      },
       vendors: [],
       tables: [],
-      gifts: [],
       galleryOpen: true,
       sharedPhotos: [],
       tasks: [],
@@ -531,15 +525,8 @@ export class WeddingDataService {
     this.disabledGuests.set(workspace.disabledGuests);
     this.schedule.set(workspace.schedule);
     this.photos.set(workspace.photos);
-    const savedInvitation: Partial<InvitationSettings> = workspace.invitation ?? {};
-    this.invitation.set({
-      ...structuredClone(SEED_INVITATION),
-      ...savedInvitation,
-      dressCodeColors: [...(savedInvitation.dressCodeColors ?? SEED_INVITATION.dressCodeColors)],
-    });
     this.vendors.set(workspace.vendors);
     this.tables.set(workspace.tables);
-    this.gifts.set(workspace.gifts);
     this.galleryOpen.set(workspace.galleryOpen);
     this.sharedPhotos.set(workspace.sharedPhotos);
     this.tasks.set(workspace.tasks);
@@ -548,6 +535,58 @@ export class WeddingDataService {
   /** Hides a photo whose file could not be loaded. */
   markPhotoMissing(url: string): void {
     this.missingPhotoUrls.update((urls) => new Set(urls).add(url));
+  }
+
+  async ensureInvitationLoaded(): Promise<void> {
+    if (this.invitationLoaded) {
+      return;
+    }
+    if (!this.invitationLoadPromise) {
+      const request = this.fetchInvitationSettings(this.invitationLoadGeneration);
+      this.invitationLoadPromise = request;
+      void request.finally(() => {
+        if (this.invitationLoadPromise === request) {
+          this.invitationLoadPromise = null;
+        }
+      });
+    }
+    await this.invitationLoadPromise;
+  }
+
+  private async fetchInvitationSettings(generation: number): Promise<void> {
+    this.invitationLoading.set(true);
+    this.invitationError.set('');
+    try {
+      const saved = await firstValueFrom(
+        this.http.get<Partial<InvitationSettings>>('/api/weddings/current/invitation'),
+      );
+      if (generation !== this.invitationLoadGeneration) {
+        return;
+      }
+      this.invitation.set({
+        ...structuredClone(SEED_INVITATION),
+        ...saved,
+        dressCodeColors: [...(saved.dressCodeColors ?? SEED_INVITATION.dressCodeColors)],
+      });
+      this.invitationLoaded = true;
+    } catch {
+      if (generation === this.invitationLoadGeneration) {
+        this.invitationError.set('Could not load invitation design. Please try again.');
+      }
+    } finally {
+      if (generation === this.invitationLoadGeneration) {
+        this.invitationLoading.set(false);
+      }
+    }
+  }
+
+  clearInvitation(): void {
+    this.invitationLoadGeneration += 1;
+    this.invitation.set(structuredClone(SEED_INVITATION));
+    this.invitationLoaded = false;
+    this.invitationLoadPromise = null;
+    this.invitationLoading.set(false);
+    this.invitationError.set('');
   }
 
   // ---- Guests (backed by the API) -------------------------------------------------------
@@ -656,9 +695,6 @@ export class WeddingDataService {
     this.giftsError.set('');
     this.giftsLoading.set(false);
     this.giftsLoadPromise = null;
-    for (const [eventId, workspace] of this.workspaceStates) {
-      this.workspaceStates.set(eventId, { ...workspace, gifts: [] });
-    }
   }
 
   ensureBudgetLoaded(): Promise<void> {
@@ -982,8 +1018,22 @@ export class WeddingDataService {
     this.gifts.update((gifts) => gifts.map((gift) => (gift.id === saved.id ? saved : gift)));
   }
 
-  updateInvitation(changes: Partial<InvitationSettings>): void {
-    this.invitation.update((settings) => ({ ...settings, ...changes }));
+  async updateInvitation(changes: Partial<InvitationSettings>): Promise<void> {
+    await this.ensureInvitationLoaded();
+    if (!this.invitationLoaded) {
+      throw new Error(this.invitationError() || 'Invitation design could not be loaded.');
+    }
+    const updated = { ...this.invitation(), ...changes };
+    const saved = await firstValueFrom(
+      this.http.put<Partial<InvitationSettings>>('/api/weddings/current/invitation', updated),
+    );
+    this.invitation.set({
+      ...structuredClone(SEED_INVITATION),
+      ...saved,
+      dressCodeColors: [...(saved.dressCodeColors ?? SEED_INVITATION.dressCodeColors)],
+    });
+    this.invitationLoaded = true;
+    this.invitationError.set('');
   }
 
   addSharedPhotos(urls: string[], uploaderName: string): void {

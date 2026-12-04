@@ -1277,63 +1277,6 @@ app-guest-invitation-page {
     animation: fade-in 500ms ease both;
   }
 
-  // Same size as the cover card, but a standalone card, so all four corners are rounded.
-  .opening-cover {
-    --hero-height: clamp(560px, calc(100svh - 32px), 820px);
-
-    width: min(100%, 1080px);
-    border-radius: 34px;
-  }
-
-  @media (max-width: 720px) {
-    // A shorter photo keeps the open button in view; taller content scrolls from the top.
-    .opening {
-      padding: 10px;
-      place-items: start center;
-    }
-
-    .opening-cover {
-      grid-template-rows: 40svh auto;
-      border-radius: 24px;
-    }
-  }
-
-  .opening-to {
-    margin: 8px 0 4px;
-  }
-
-  .opening-guest {
-    margin: 0 0 24px;
-    color: var(--hero-ink);
-    font-size: clamp(22px, 2.6vw, 28px);
-    font-weight: 700;
-  }
-
-  .opening-button {
-    animation: opening-glow 2.2s ease-in-out infinite;
-  }
-
-  @keyframes opening-glow {
-    0%,
-    100% {
-      box-shadow:
-        0 12px 26px rgb(169 129 63 / 35%),
-        0 0 0 0 rgb(233 211 163 / 55%);
-    }
-
-    50% {
-      box-shadow:
-        0 12px 26px rgb(169 129 63 / 35%),
-        0 0 0 14px rgb(233 211 163 / 0%);
-    }
-  }
-
-  .opening-hint {
-    margin: 16px 0 0;
-    color: rgb(74 61 46 / 70%);
-    font-size: 14px;
-  }
-
   // Gallery photos open the full-screen viewer.
   .gallery-open {
     display: block;
@@ -1390,8 +1333,7 @@ app-guest-invitation-page {
     box-shadow: 0 6px 14px rgb(0 0 0 / 25%);
   }
 
-  // Store templates. The split cover above is the free default; these restyle the same markup
-  // (set by `data-template` on the page), so the opening screen follows the chosen design too.
+  // Store templates restyle the revealed invitation cover; the opening uses a shared photo welcome.
 
   // Photo overlay: the photo fills the card and the gold text sits on it.
   [data-template='overlay'] {
@@ -2300,5 +2242,242 @@ app-guest-invitation-page {
 
   .invite.has-text-shadow .hero-names {
     text-shadow: 0 3px 14px rgb(0 0 0 / 35%);
+  }
+
+  .opening .opening-cover {
+    display: grid;
+    min-height: min(100svh, 900px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    border-radius: 24px;
+    background: #17191f;
+  }
+
+  .opening .opening-cover .hero-media,
+  .opening .opening-cover .hero-frame {
+    grid-area: 1 / 1;
+  }
+
+  .opening .opening-cover .hero-media {
+    width: auto;
+    height: auto;
+    aspect-ratio: auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .opening .opening-cover .hero-media::after {
+    inset: 0;
+    width: auto;
+    height: auto;
+    background:
+      linear-gradient(
+        180deg,
+        rgb(10 12 17 / 62%) 0%,
+        rgb(10 12 17 / 14%) 35%,
+        rgb(10 12 17 / 24%) 58%,
+        rgb(10 12 17 / 76%) 100%
+      ),
+      linear-gradient(90deg, rgb(10 12 17 / 12%), transparent 48%, rgb(10 12 17 / 20%));
+  }
+
+  .invite .opening-cover .hero-frame {
+    position: relative;
+    min-width: 0;
+    margin: clamp(14px, 3vw, 36px);
+    justify-content: space-between;
+    gap: 12px;
+    padding: max(28px, env(safe-area-inset-top, 0px)) 18px
+      max(42px, env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-radius: 0;
+    outline: 0;
+    color: #fff;
+    text-align: center;
+  }
+
+  .opening .opening-cover .hero-top {
+    width: 100%;
+  }
+
+  .invite .opening-cover .hero-title {
+    margin: 0;
+    padding: 0.3em 0.2em;
+    background: none;
+    color: #e7ecd9;
+    font-family: 'Moulpali', 'Moul', serif;
+    font-size: clamp(22px, 5vw, 38px);
+    font-weight: 400;
+    line-height: 1.55;
+    text-shadow: 0 2px 12px rgb(0 0 0 / 72%);
+    filter: none;
+  }
+
+  .opening .opening-cover .hero-bottom {
+    width: min(100%, 620px);
+    flex: 1;
+    justify-content: center;
+    gap: clamp(4px, 1.2vh, 12px);
+    margin: 0 auto;
+  }
+
+  .invite .opening-cover .hero-names {
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    color: #d3a18d;
+    font-family: var(--script);
+    font-size: clamp(36px, 8vw, 52px);
+    font-weight: 400;
+    letter-spacing: 0.015em;
+    line-height: 1.24;
+    text-shadow:
+      0 1px 0 rgb(255 245 238 / 48%),
+      0 3px 10px rgb(30 18 18 / 48%);
+  }
+
+  .invite.lang-km .opening-cover .hero-names {
+    font-family: 'Great Vibes', 'Moulpali', 'Moul', cursive;
+    font-size: clamp(29px, 6.6vw, 44px);
+  }
+
+  .opening .opening-cover .hero-heart {
+    width: clamp(26px, 5vw, 38px);
+  }
+
+  .opening-invitation-line,
+  .opening .opening-cover .opening-guest,
+  .opening .opening-cover .hero-date,
+  .opening .opening-cover .hero-time,
+  .opening .opening-cover .hero-numeric,
+  .opening .opening-cover .hero-place {
+    margin: 0;
+    color: #f5f0e2;
+    text-shadow: 0 2px 8px rgb(0 0 0 / 58%);
+  }
+
+  .opening-invitation-line {
+    color: #e1e8d7;
+    font-size: clamp(14px, 3.8vw, 19px);
+    line-height: 1.55;
+  }
+
+  .opening .opening-cover .opening-guest {
+    box-sizing: border-box;
+    width: min(100%, 360px);
+    position: relative;
+    padding: 10px 38px;
+    border: 1px solid rgb(103 105 85 / 72%);
+    border-radius: 999px;
+    outline: 1px solid rgb(151 143 115 / 64%);
+    outline-offset: -5px;
+    background: rgb(250 248 237 / 90%);
+    box-shadow: inset 0 0 0 3px rgb(151 143 115 / 12%);
+    color: #9b7838;
+    font-size: clamp(16px, 4vw, 20px);
+    font-weight: 700;
+    text-shadow: none;
+  }
+
+  .opening .opening-cover .opening-guest::before,
+  .opening .opening-cover .opening-guest::after {
+    position: absolute;
+    top: 50%;
+    color: rgb(103 105 85 / 78%);
+    content: '❧';
+    font-family: Georgia, serif;
+    font-size: 20px;
+    line-height: 1;
+    text-shadow: none;
+    transform: translateY(-50%);
+  }
+
+  .opening .opening-cover .opening-guest::before {
+    left: 10px;
+  }
+
+  .opening .opening-cover .opening-guest::after {
+    right: 10px;
+    transform: translateY(-50%) rotate(180deg);
+  }
+
+  .opening .opening-cover .hero-date {
+    font-size: clamp(17px, 4vw, 22px);
+    line-height: 1.5;
+  }
+
+  .opening .opening-cover .hero-time {
+    font-size: clamp(15px, 3.5vw, 18px);
+  }
+
+  .opening .opening-cover .hero-numeric {
+    gap: 8px;
+    font-size: clamp(15px, 3.5vw, 18px);
+  }
+
+  .opening .opening-cover .hero-numeric::before,
+  .opening .opening-cover .hero-numeric::after {
+    background: rgb(255 255 255 / 80%);
+  }
+
+  .opening .opening-cover .hero-place {
+    font-size: clamp(15px, 3.6vw, 18px);
+  }
+
+  .opening .opening-cover .hero-place svg {
+    color: #f2d89b;
+  }
+
+  .opening-button {
+    min-height: 44px;
+    padding: 0 22px;
+    font-size: 14px;
+    animation: opening-glow 2.2s ease-in-out infinite;
+  }
+
+  .opening-button svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  @keyframes opening-glow {
+    0%,
+    100% {
+      box-shadow:
+        0 12px 26px rgb(169 129 63 / 35%),
+        0 0 0 0 rgb(233 211 163 / 55%);
+    }
+
+    50% {
+      box-shadow:
+        0 12px 26px rgb(169 129 63 / 35%),
+        0 0 0 14px rgb(233 211 163 / 0%);
+    }
+  }
+
+  @media (max-width: 720px) {
+    .opening {
+      padding: 0;
+      place-items: stretch;
+    }
+
+    .opening .opening-cover {
+      width: 100%;
+      min-height: 100svh;
+      border-radius: 0;
+    }
+
+    .invite .opening-cover .hero-frame {
+      margin: 0;
+      padding: max(40px, env(safe-area-inset-top, 0px)) 22px
+        max(54px, env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .opening-button {
+      animation: none;
+    }
   }
 }

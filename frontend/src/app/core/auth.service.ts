@@ -60,6 +60,7 @@ export class AuthService {
     this.weddingData.clearGuests();
     this.weddingData.clearBudget();
     this.weddingData.clearGifts();
+    this.weddingData.clearInvitation();
     // The cookie is cleared by the server; if that fails, the session still expires on its own.
     this.http.post('/api/auth/logout', {}).subscribe({ error: () => undefined });
   }
@@ -81,6 +82,7 @@ export class AuthService {
       requests.push(this.weddingData.ensureEventsLoaded());
       requests.push(this.weddingData.ensureGuestsLoaded());
       requests.push(this.weddingData.ensureBudgetLoaded());
+      requests.push(this.weddingData.ensureInvitationLoaded());
     }
     if (session.role === 'couple' || session.role === 'helper') {
       requests.push(this.weddingData.ensureGiftsLoaded());

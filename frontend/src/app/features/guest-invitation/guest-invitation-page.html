@@ -153,7 +153,7 @@
             }
           </div>
         } @else {
-          <!-- Same card, photo and frame as the cover below, with the guest's name and the open button. -->
+          <!-- Full-photo welcome cover with wedding details and a way to continue to the full card. -->
           <div class="invite-hero opening-cover">
             <div class="hero-media">
               @if (coverPhoto()) {
@@ -163,8 +163,6 @@
             <div class="hero-frame">
               <div class="hero-top">
                 <p class="hero-title">{{ 'Wedding Celebration' | t }}</p>
-                <p class="hero-script">The Wedding Day</p>
-                <ng-container [ngTemplateOutlet]="ornament" />
               </div>
               <div class="hero-bottom">
                 @if (settings().showNamesOnCover) {
@@ -185,25 +183,36 @@
                     <span>{{ nameTwo() }}</span>
                   </h2>
                 }
-                <p class="hero-save opening-to">{{ 'Dear' | t }}</p>
+                <p class="opening-invitation-line">
+                  {{ settings().invitationHeading || ('You are warmly invited' | t) }}
+                </p>
                 <p class="opening-guest">{{ openingGuest.name }}</p>
-                <button class="gold-button opening-button" type="button" (click)="openInvitation()">
+                <p class="hero-date">
+                  @if (isKhmer()) {
+                    {{ dateText() }}
+                  } @else {
+                    {{ details.date + 'T12:00:00Z' | date: 'EEEE, d MMMM y' : '+0000' }}
+                  }
+                </p>
+                <p class="hero-time">{{ timeText() }}</p>
+                <p class="hero-numeric">{{ numericDate() }}</p>
+                <p class="hero-place">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+                    <circle cx="12" cy="9.5" r="2.5" />
+                  </svg>
+                  {{ details.venue | t }}
+                </p>
+                <button
+                  class="gold-button opening-button"
+                  type="button"
+                  (click)="openInvitation()"
+                >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M3 7h18v12H3zM3 8l9 6 9-6" />
                   </svg>
                   {{ 'Open invitation' | t }}
                 </button>
-                @if (hasMusic()) {
-                  <p class="opening-hint">
-                    ♪
-                    {{
-                      (settings().autoPlayMusic
-                        ? 'Music will play when you open the invitation'
-                        : 'Use the music button after opening'
-                      ) | t
-                    }}
-                  </p>
-                }
               </div>
             </div>
           </div>

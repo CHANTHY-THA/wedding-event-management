@@ -480,6 +480,16 @@ describe('App', () => {
     );
   });
 
+  it('should display an invitation link without requiring an admin login', async () => {
+    TestBed.inject(AuthService).logout();
+    const { root, router } = await render('/invite/a7d4e2c9f0614b83');
+
+    expect(router.url).toBe('/invite/a7d4e2c9f0614b83');
+    expect(root.querySelector('.sidebar')).toBeNull();
+    expect(root.querySelector('.hero-names')?.textContent).toContain('Simeng');
+    expect(root.textContent).toContain('Kimhong & Sreypich');
+  });
+
   it('should add, pay off and filter budget items', async () => {
     const { root, router, settle, dispatch } = await render('/dashboard');
     (root.querySelector('.main-nav a[href="/budget"]') as HTMLAnchorElement).click();
@@ -586,7 +596,7 @@ describe('App', () => {
 
   it('should show the invitation card in Khmer with gift QR tabs', async () => {
     const wedding = TestBed.inject(WeddingDataService);
-    wedding.updateInvitation({
+    await wedding.updateInvitation({
       giftQrKhr: '/khr-qr.png',
       giftQrUsd: '/usd-qr.png',
       lunarDate: 'ថ្ងៃសៅរ៍ ១២កើត',

@@ -4,7 +4,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { homePathFor } from '../../core/permissions';
 import { ToastService } from '../../core/toast.service';
-import { WeddingDataService } from '../../core/wedding-data.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 @Component({
@@ -18,7 +17,6 @@ export class LoginPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
-  private readonly data = inject(WeddingDataService);
 
   protected readonly showPassword = signal(false);
   protected readonly email = signal('');
@@ -38,18 +36,19 @@ export class LoginPage {
     if (this.submitting()) {
       return;
     }
-    if (!this.email().trim() || !this.password()) {
+    const email = this.email().trim();
+    if (!email || !this.password()) {
       this.errorMessage.set('Enter your email and password.');
       return;
     }
-    if (!this.email().includes('@')) {
+    if (!email.includes('@')) {
       this.errorMessage.set('Phone sign-in is not available yet. Use your account email.');
       return;
     }
 
     this.submitting.set(true);
     this.errorMessage.set('');
-    const result = await this.auth.login(this.email(), this.password());
+    const result = await this.auth.login(email, this.password());
     this.submitting.set(false);
 
     if (!result.ok) {

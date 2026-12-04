@@ -1,5 +1,38 @@
-<div class="app-shell">
-  <aside class="sidebar">
+<div class="app-shell" [class.menu-open]="menuOpen()">
+  <header class="mobile-topbar">
+    <button
+      class="mobile-menu-button"
+      type="button"
+      [attr.aria-expanded]="menuOpen()"
+      aria-controls="main-sidebar"
+      [attr.aria-label]="menuOpen() ? ('Close menu' | t) : ('Open menu' | t)"
+      (click)="toggleMenu()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        @if (menuOpen()) {
+          <path d="M6 6l12 12M18 6L6 18" />
+        } @else {
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        }
+      </svg>
+    </button>
+    <a class="mobile-brand" routerLink="/events" aria-label="E-Planner" (click)="closeMenu()">
+      <svg class="brand-mark" viewBox="0 0 26 18" aria-hidden="true">
+        <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.6" />
+        <circle cx="17" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.6" />
+      </svg>
+      E-Planner
+    </a>
+  </header>
+
+  <button
+    class="mobile-backdrop"
+    type="button"
+    [attr.aria-label]="'Close menu' | t"
+    (click)="closeMenu()"
+  ></button>
+
+  <aside id="main-sidebar" class="sidebar">
     <a class="brand" routerLink="/events" aria-label="E-Planner">
       <svg class="brand-mark" viewBox="0 0 26 18" aria-hidden="true">
         <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.6" />
@@ -16,6 +49,7 @@
           routerLinkActive="active"
           [routerLinkActiveOptions]="{ exact: item.path === '/' }"
           ariaCurrentWhenActive="page"
+          (click)="closeMenu()"
         >
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path [attr.d]="item.icon" />

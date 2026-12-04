@@ -109,11 +109,46 @@
   background: #fff;
 }
 
+.create-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .create-panel h1 {
-  margin: 0 0 12px;
+  margin: 0;
   color: #282429;
   font-size: 19px;
   font-weight: 700;
+}
+
+.close-event-form-button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border: 1px solid #e7e3e5;
+  border-radius: 50%;
+  background: #fff;
+  color: #77727a;
+  cursor: pointer;
+}
+
+.close-event-form-button:hover {
+  background: #fcf1f3;
+  color: #c91435;
+}
+
+.close-event-form-button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
 }
 
 .cover-section {
@@ -686,8 +721,8 @@
   }
 
   .agenda-program-row {
-    grid-template-columns: minmax(0, 1fr) 120px;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
     margin-left: 4px;
     padding-left: 8px;
   }

@@ -1,4 +1,4 @@
-import { Component, computed, inject, Signal } from '@angular/core';
+import { Component, computed, HostListener, inject, signal, Signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { LocaleService } from '../../core/locale.service';
@@ -53,6 +53,20 @@ export class DashboardLayout {
   protected readonly roleLabel = this.auth.roleLabel;
   protected readonly language = this.locale.language;
   protected readonly currency = this.locale.currency;
+  protected readonly menuOpen = signal(false);
+
+  protected toggleMenu(): void {
+    this.menuOpen.update((open) => !open);
+  }
+
+  protected closeMenu(): void {
+    this.menuOpen.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  protected closeMenuWithEscape(): void {
+    this.closeMenu();
+  }
 
   private readonly navItems: NavItem[] = [
     { label: 'Events', page: 'events', icon: ICONS.dashboard, path: '/events' },

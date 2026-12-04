@@ -11,6 +11,7 @@ import {
   BudgetExpense,
   GiftRecord,
   Guest,
+  InvitationSettings,
   NewBudgetExpense,
   NewGiftRecord,
   NewGuest,
@@ -24,7 +25,12 @@ import {
   StoreTemplate,
   TemplateOrder,
 } from '../app/core/invitation-templates';
-import { SEED_GIFTS, SEED_GUESTS, WEDDING_DETAILS } from '../app/core/wedding-seed-data';
+import {
+  SEED_GIFTS,
+  SEED_GUESTS,
+  SEED_INVITATION,
+  WEDDING_DETAILS,
+} from '../app/core/wedding-seed-data';
 import { DEMO_ACCOUNTS } from '../app/features/login/demo-accounts';
 
 const CATALOGUE: Omit<StoreTemplate, 'owned'>[] = [
@@ -89,13 +95,19 @@ export class FakeApi {
       coverPhotoUrl: '/images/cover.jpg',
       venueAddress: WEDDING_DETAILS.venue,
       mapUrl: '',
-      programAgenda: [],
+      programAgenda: [
+        {
+          date: WEDDING_DETAILS.date,
+          programs: [{ name: 'Welcome & family blessing', time: '09:00' }],
+        },
+      ],
       archived: false,
       managers: [],
     },
   ];
   private nextEventId = 1;
   private gifts = structuredClone(SEED_GIFTS);
+  private invitationSettings: InvitationSettings = structuredClone(SEED_INVITATION);
   private nextGiftId = Math.max(...this.gifts.map((gift) => gift.id)) + 1;
   readonly owned = new Set<InvitationTemplateId>([FREE_TEMPLATE_ID]);
   activeTemplateId: InvitationTemplateId = FREE_TEMPLATE_ID;
@@ -120,6 +132,20 @@ export class FakeApi {
       return guest
         ? reply({
             templateId: this.activeTemplateId,
+            settings: structuredClone(this.invitationSettings),
+            event: (() => {
+              const event = this.events.find((entry) => !entry.archived);
+              return event
+                ? {
+                    time: event.time,
+                    details: event.details,
+                    coverPhotoUrl: event.coverPhotoUrl,
+                    venueAddress: event.venueAddress,
+                    mapUrl: event.mapUrl,
+                    programAgenda: event.programAgenda,
+                  }
+                : null;
+            })(),
             guest: {
               name: guest.name,
               partySize: guest.partySize,
@@ -485,6 +511,14 @@ export class FakeApi {
       }
       this.activeTemplateId = id;
       return reply(this.catalogue());
+    }
+    if (route === 'GET /api/weddings/current/invitation') {
+      return reply(structuredClone(this.invitationSettings));
+    }
+    if (route === 'PUT /api/weddings/current/invitation') {
+      const settings = structuredClone(body) as Partial<InvitationSettings>;
+      this.invitationSettings = { ...this.invitationSettings, ...settings };
+      return reply(structuredClone(this.invitationSettings));
     }
     return fail(404, `FakeApi has no route for ${route}`);
   }

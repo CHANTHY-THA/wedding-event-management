@@ -816,6 +816,8 @@
   }
 
   @media (max-width: 760px) {
+    overflow-x: clip;
+
     .dashboard-topbar {
       min-height: 64px;
       gap: 8px 14px;
