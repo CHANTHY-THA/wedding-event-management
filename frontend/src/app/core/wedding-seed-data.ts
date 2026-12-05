@@ -251,14 +251,24 @@ export const SEED_SCHEDULE: ScheduleItem[] = [
   },
 ];
 
-/**
- * Pre-wedding photos for the invitation album: save up to six files as
- * `public/images/gallery/photo-1.jpg` … `photo-6.jpg`. Files that are not there are skipped.
- */
-export const SEED_PHOTOS: WeddingPhoto[] = Array.from({ length: 6 }, (_, index) => ({
+/** Default invitation photos use the sample images in `public/images/gallery`. */
+const GALLERY_FILES = [
+  'images1.jpg',
+  'images2.jpg',
+  'images3.jpg',
+  'images4.jpg',
+  'images5.jpg',
+  'images6.jpg',
+  'images7.jpg',
+  'images8.jpg',
+  'images9.jpg',
+  'images10.jpg',
+];
+// export const SEED_PHOTOS: WeddingPhoto[] = Array.from({ length: 10 }, (_, index) => ({
+export const SEED_PHOTOS: WeddingPhoto[] = GALLERY_FILES.map((file, index) => ({
   id: index + 1,
   name: `Photo ${index + 1}`,
-  url: `/images/gallery/photo-${index + 1}.jpg`,
+  url: `/images/gallery/${file}`,
 }));
 
 export const WEDDING_MEALS: WeddingMeal[] = [
@@ -702,4 +712,13 @@ export const SEED_INVITATION: InvitationSettings = {
   fallingRoses: true,
   showNamesOnCover: true,
   galleryLayout: 'grid',
+  contactPhone: '',
+  directionsKhmer: '',
+  directionsEnglish: '',
+  travelInfoKhmer: '',
+  travelInfoEnglish: '',
+  askMealPreference: true,
+  liveStreamUrl: '',
+  videoUrl: '',
+  sharePhotosUrl: '',
 };

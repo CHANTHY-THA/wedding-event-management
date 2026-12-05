@@ -433,7 +433,10 @@ describe('App', () => {
     const { root, router, settle, dispatch } = await render('/invite/a7d4e2c9f0614b83');
     expect(root.querySelector('.sidebar')).toBeNull();
     expect(root.textContent).toContain('Emma & James');
-    expect(root.querySelector('.invitation-gallery img')?.getAttribute('alt')).toContain('Photo 1');
+    expect(root.querySelector('.wedding-calendar')).toBeTruthy();
+    expect(root.querySelector('.invitation-gallery img')?.getAttribute('src')).toBe(
+      '/images/gallery/images1.jpg',
+    );
     expect(root.querySelector('.hero-names')?.textContent).toContain('Simeng');
     expect(root.querySelector('.opening-guest')?.textContent).toContain('Emma & James');
     expect(root.querySelectorAll('.countdown-tile').length).toBe(4);
@@ -476,8 +479,36 @@ describe('App', () => {
     await router.navigateByUrl('/invitations');
     await settle();
     expect(root.querySelector('.photo-manager-item img')?.getAttribute('src')).toBe(
-      '/images/gallery/photo-1.jpg',
+      '/images/gallery/images1.jpg',
     );
+  });
+
+  it('should show a back-to-top button after scrolling down', async () => {
+    const { root, settle } = await render('/invite/a7d4e2c9f0614b83');
+    const previousScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY');
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+
+    try {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 500 });
+      window.dispatchEvent(new Event('scroll'));
+      await settle();
+      expect(root.querySelector('.back-to-top')).toBeTruthy();
+
+      (root.querySelector('.back-to-top') as HTMLButtonElement).click();
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+      window.dispatchEvent(new Event('scroll'));
+      await settle();
+      expect(root.querySelector('.back-to-top')).toBeNull();
+    } finally {
+      scrollTo.mockRestore();
+      if (previousScrollY) {
+        Object.defineProperty(window, 'scrollY', previousScrollY);
+      } else {
+        Reflect.deleteProperty(window, 'scrollY');
+      }
+    }
   });
 
   it('should display an invitation link without requiring an admin login', async () => {
@@ -620,12 +651,15 @@ describe('App', () => {
     expect(root.querySelector('.gift-qr img')?.getAttribute('src')).toBe('/usd-qr.png');
   });
 
-  it('should skip album photos whose files have not been added', async () => {
+  it('should skip album photos whose files cannot be loaded', async () => {
     const wedding = TestBed.inject(WeddingDataService);
     const { root, settle } = await render('/invite/a7d4e2c9f0614b83');
-    // The test DOM never loads images, so report two album files as missing by hand.
-    wedding.markPhotoMissing('/images/gallery/photo-5.jpg');
-    wedding.markPhotoMissing('/images/gallery/photo-6.jpg');
+    expect(root.querySelector('.wedding-calendar')).toBeTruthy();
+    expect(root.querySelector('.invitation-gallery img')?.getAttribute('src')).toBe(
+      '/images/gallery/images1.jpg',
+    );
+    // The test DOM never loads images, so report one album file as missing by hand.
+    wedding.markPhotoMissing('/images/gallery/images5.jpg');
     await settle();
     expect(root.querySelectorAll('.invitation-gallery figure').length).toBe(4);
   });
@@ -641,7 +675,7 @@ describe('App', () => {
       .dispatchEvent(new Event('error'));
     await settle();
     expect(root.querySelector('.opening .hero-photo')?.getAttribute('src')).toBe(
-      '/images/gallery/photo-1.jpg',
+      '/images/gallery/images1.jpg',
     );
   });
 

@@ -1,14 +1,14 @@
 <!-- Gold flourish under section headings: a lotus bud between two leafy scrolls. -->
 <ng-template #ornament let-position="position">
   <svg [class]="'ornament ' + (position ?? '')" viewBox="0 0 300 52" aria-hidden="true">
-    <defs>
+    <!-- <defs>
       <linearGradient id="ornament-gold" x1="0" x2="0" y1="0" y2="1">
         <stop offset="0" stop-color="#f3c66b" />
         <stop offset="0.55" stop-color="#d9962f" />
         <stop offset="1" stop-color="#a8681a" />
       </linearGradient>
-    </defs>
-    <g id="ornament-half" fill="url(#ornament-gold)" stroke="url(#ornament-gold)">
+    </defs> -->
+    <!-- <g id="ornament-half" fill="url(#ornament-gold)" stroke="url(#ornament-gold)">
       <path
         fill="none"
         stroke-linecap="round"
@@ -22,7 +22,8 @@
       />
       <circle stroke="none" cx="9" cy="38" r="3" />
       <path stroke="none" d="M138 31c-8-3-15 1-17 8 7 1 13-2 17-8z" />
-    </g>
+    </g> -->
+    <use href="#ornament-half" />
     <use href="#ornament-half" transform="matrix(-1 0 0 1 300 0)" />
     <path
       fill="url(#ornament-gold)"
@@ -72,6 +73,7 @@
 
 <main
   class="invite"
+  [attr.lang]="isKhmer() ? 'km' : 'en'"
   [class.lang-km]="isKhmer()"
   [class.has-custom-title-color]="!!settings().titleColor"
   [class.has-custom-accent-color]="!!settings().accentColor"
@@ -84,6 +86,31 @@
   [style.--invite-accent-color]="settings().accentColor || null"
   [style.--invite-body-color]="settings().bodyColor || null"
 >
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="ornament-gold" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="#f3c66b" />
+        <stop offset="0.55" stop-color="#d9962f" />
+        <stop offset="1" stop-color="#a8681a" />
+      </linearGradient>
+      <g id="ornament-half" fill="url(#ornament-gold)" stroke="url(#ornament-gold)">
+        <path
+          fill="none"
+          stroke-linecap="round"
+          stroke-width="2.6"
+          d="M136 37C113 46 93 45 78 35 66 27 52 27 44 35c-6 6-2 14 5 12 6-2 5-9 0-9"
+        />
+        <path fill="none" stroke-linecap="round" stroke-width="2" d="M78 35C60 45 34 46 10 38" />
+        <path
+          stroke="none"
+          d="M102 41c-5-8-13-10-20-8 5 6 12 9 20 8zM60 33c1-8-3-14-9-16 0 7 3 12 9 16zM30 41c-6-5-13-5-18-2 5 4 12 5 18 2zM118 44c-2-6-7-9-13-9 3 5 8 8 13 9z"
+        />
+        <circle stroke="none" cx="9" cy="38" r="3" />
+        <path stroke="none" d="M138 31c-8-3-15 1-17 8 7 1 13-2 17-8z" />
+      </g>
+    </defs>
+  </svg>
+
   @if (isPreview()) {
     <p class="preview-ribbon">{{ 'Preview' | t }}</p>
   }
@@ -157,7 +184,14 @@
           <div class="invite-hero opening-cover">
             <div class="hero-media">
               @if (coverPhoto()) {
-                <img class="hero-photo" [src]="coverPhoto()" alt="" />
+                <!-- <img class="hero-photo" [src]="coverPhoto()" alt="" /> -->
+                <img
+                  class="hero-photo"
+                  [src]="coverPhoto()"
+                  alt=""
+                  fetchpriority="high"
+                  decoding="async"
+                />
               }
             </div>
             <div class="hero-frame">
@@ -203,11 +237,7 @@
                   </svg>
                   {{ details.venue | t }}
                 </p>
-                <button
-                  class="gold-button opening-button"
-                  type="button"
-                  (click)="openInvitation()"
-                >
+                <button class="gold-button opening-button" type="button" (click)="openInvitation()">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M3 7h18v12H3zM3 8l9 6 9-6" />
                   </svg>
@@ -246,7 +276,14 @@
     <section id="invitation-home" class="invite-hero" aria-label="Wedding invitation cover">
       <div class="hero-media">
         @if (coverPhoto()) {
-          <img class="hero-photo" [src]="coverPhoto()" alt="" />
+          <!-- <img class="hero-photo" [src]="coverPhoto()" alt="" /> -->
+          <img
+            class="hero-photo"
+            [src]="coverPhoto()"
+            alt=""
+            fetchpriority="high"
+            decoding="async"
+          />
         }
       </div>
       <div class="hero-frame">
@@ -306,6 +343,17 @@
           (error)="onBackgroundImageError(backgroundUrl)"
         />
       }
+
+      @if (liveUrl(); as liveLink) {
+        <div class="live-banner" role="status">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>{{ 'We are live now' | t }}</span>
+          <a class="gold-button" [href]="liveLink" target="_blank" rel="noopener">
+            {{ 'Watch live' | t }}
+          </a>
+        </div>
+      }
+
       <!-- 2. Invitation wording and countdown -->
       <section class="invite-section invite-welcome" aria-labelledby="welcome-title">
         <h2 id="welcome-title" class="section-title">
@@ -321,34 +369,41 @@
           }}
         </p>
 
-        @if (template() === 'watercolor') {
-          <div class="wedding-calendar" [attr.aria-label]="'Wedding date calendar' | t">
-            <h3>{{ weddingCalendar().title }}</h3>
-            <div class="wedding-calendar-grid">
-              @for (weekday of weddingCalendar().weekdays; track $index) {
-                <span class="wedding-calendar-weekday">{{ weekday }}</span>
+        <div class="wedding-calendar" [attr.aria-label]="'Wedding date calendar' | t">
+          <h3>{{ weddingCalendar().title }}</h3>
+          <div class="wedding-calendar-grid">
+            @for (weekday of weddingCalendar().weekdays; track $index) {
+              <span class="wedding-calendar-weekday">{{ weekday }}</span>
+            }
+            @for (day of weddingCalendar().days; track $index) {
+              @if (day; as calendarDay) {
+                <span
+                  class="wedding-calendar-day"
+                  [class.is-wedding-day]="calendarDay.selected"
+                  [attr.aria-label]="
+                    calendarDay.selected ? ('Wedding date' | t) + ': ' + calendarDay.label : null
+                  "
+                  >{{ calendarDay.label }}</span
+                >
+              } @else {
+                <span class="wedding-calendar-day is-empty" aria-hidden="true"></span>
               }
-              @for (day of weddingCalendar().days; track $index) {
-                @if (day; as calendarDay) {
-                  <span
-                    class="wedding-calendar-day"
-                    [class.is-wedding-day]="calendarDay.selected"
-                    [attr.aria-label]="
-                      calendarDay.selected ? ('Wedding date' | t) + ': ' + calendarDay.label : null
-                    "
-                    >{{ calendarDay.label }}</span
-                  >
-                } @else {
-                  <span class="wedding-calendar-day is-empty" aria-hidden="true"></span>
-                }
-              }
-            </div>
+            }
           </div>
-        } @else {
-          <div class="countdown-badge">
-            <ng-container [ngTemplateOutlet]="cartouche" />
-            <p>{{ 'Counting down to our special day' | t }}</p>
-          </div>
+        </div>
+        <!-- @else { -->
+        <div class="countdown-badge" [class.is-finished]="isCountdownFinished()">
+          <ng-container [ngTemplateOutlet]="cartouche" />
+          <p>
+            {{
+              (isCountdownFinished()
+                ? 'Thank you for celebrating with us'
+                : 'Counting down to our special day'
+              ) | t
+            }}
+          </p>
+        </div>
+        @if (!isCountdownFinished()) {
           <div class="countdown" role="timer" aria-live="off">
             @for (part of countdown(); track part.label) {
               <div class="countdown-item">
@@ -360,13 +415,32 @@
         }
       </section>
 
+      @if (isCountdownFinished() && (sharePhotosUrl() || videoUrl())) {
+        <section class="invite-section" aria-labelledby="after-title">
+          <h2 id="after-title" class="section-title">{{ 'Relive the day' | t }}</h2>
+          <ng-container [ngTemplateOutlet]="ornament" />
+          <div class="after-actions">
+            @if (sharePhotosUrl(); as photosLink) {
+              <a class="gold-button" [href]="photosLink" target="_blank" rel="noopener">
+                {{ 'Share your photos' | t }}
+              </a>
+            }
+            @if (videoUrl(); as videoLink) {
+              <a class="outline-button" [href]="videoLink" target="_blank" rel="noopener">
+                {{ 'Watch the video' | t }}
+              </a>
+            }
+          </div>
+        </section>
+      }
+
       <!-- 3. Photos -->
       @if (photos().length) {
         <section class="invite-section" aria-labelledby="story-title">
           <h2 id="story-title" class="section-title">{{ 'Our wedding album' | t }}</h2>
           <ng-container [ngTemplateOutlet]="ornament" />
           <div class="invitation-gallery" [attr.data-layout]="settings().galleryLayout">
-            @for (photo of photos(); track photo.id; let photoIndex = $index) {
+            @for (photo of visiblePhotos(); track photo.id; let photoIndex = $index) {
               <figure [class.landscape]="landscapeIds().has(photo.id)">
                 <button
                   type="button"
@@ -376,7 +450,7 @@
                 >
                   <img
                     [src]="photo.url"
-                    [alt]="'Pre-wedding photo: ' + photo.name"
+                    [alt]="('Wedding photo' | t) + ' ' + (photoIndex + 1)"
                     loading="lazy"
                     (load)="detectOrientation(photo.id, $event)"
                   />
@@ -384,6 +458,16 @@
               </figure>
             }
           </div>
+
+          @if (hasHiddenPhotos()) {
+            <button
+              class="outline-button album-more"
+              type="button"
+              (click)="showAllPhotos.set(true)"
+            >
+              {{ 'Show all photos' | t }}
+            </button>
+          }
           <app-photo-lightbox [photos]="lightboxPhotos()" [(index)]="lightboxIndex" />
         </section>
       }
@@ -467,7 +551,54 @@
                   {{ 'Open the venue location' | t }}
                 </a>
               </div>
+
+              <!-- ✏️ NEW: add-to-calendar buttons, hidden once the ceremony time has passed -->
+              @if (!isCountdownFinished() && googleCalendarUrl()) {
+                <div class="calendar-actions">
+                  <a
+                    class="gold-button"
+                    [href]="googleCalendarUrl()"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />
+                    </svg>
+                    {{ 'Add to Google Calendar' | t }}
+                  </a>
+                  <button class="outline-button light" type="button" (click)="downloadIcs()">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+                    </svg>
+                    {{ 'Add to other calendar (.ics)' | t }}
+                  </button>
+                </div>
+              }
             }
+
+            <!-- ✏️ NEW: directions, travel info and call button -->
+            @if (hasGettingThere()) {
+              <div class="getting-there">
+                <h3>{{ 'Getting there' | t }}</h3>
+                @if (directionsText()) {
+                  <p class="getting-there-text">{{ directionsText() }}</p>
+                }
+                @if (travelText()) {
+                  <p class="getting-there-text">{{ travelText() }}</p>
+                }
+                @if (phoneHref(); as phoneLink) {
+                  <a class="gold-button" [href]="phoneLink">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"
+                      />
+                    </svg>
+                    {{ 'Call the couple' | t }}
+                  </a>
+                }
+              </div>
+            }
+
             @if (settings().dressCodeColors.length) {
               <div class="dress-code">
                 <h3>{{ 'Dress code colours' | t }}</h3>
@@ -508,6 +639,12 @@
             <span class="rsvp-check" aria-hidden="true">✓</span>
             <h3>{{ 'Thank you' | t }}, {{ invitedGuest.name }}!</h3>
             <p>{{ "Your response has been recorded. We can't wait to celebrate with you." | t }}</p>
+            <p class="rsvp-status">
+              {{ 'You replied' | t }}:
+              {{
+                (repliedStatus() === 'Confirmed' ? 'Joyfully accepts' : 'Regretfully declines') | t
+              }}
+            </p>
             <button class="link-button" type="button" (click)="submitted.set(false)">
               {{ 'Update your response' | t }}
             </button>
@@ -517,7 +654,7 @@
             <p class="rsvp-greeting">
               {{ 'A seat is saved for' | t }} <strong>{{ invitedGuest.name }}</strong>
             </p>
-            <div class="rsvp-fields">
+            <div class="rsvp-fields" [class.single]="!settings().askMealPreference">
               <div>
                 <label class="rsvp-label" for="attendees"
                   >{{ 'Number attending' | t }}
@@ -537,32 +674,60 @@
                   }
                 </select>
               </div>
-              <div>
-                <label class="rsvp-label" for="meal">{{ 'Meal preference' | t }}</label>
-                <select
-                  id="meal"
-                  class="rsvp-input"
-                  [ngModel]="mealChoice()"
-                  (ngModelChange)="mealChoice.set($event)"
-                  name="meal"
-                >
-                  @for (meal of meals; track meal.name) {
-                    <option>{{ meal.name }}</option>
-                  }
-                </select>
-              </div>
-            </div>
-            <div class="meal-list" aria-label="Menu">
-              @for (meal of meals; track meal.name) {
-                <article class="meal">
-                  <strong>{{ meal.name }}</strong>
-                  <span>{{ meal.description }}</span>
-                </article>
+              @if (settings().askMealPreference) {
+                <div>
+                  <label class="rsvp-label" for="meal">{{ 'Meal preference' | t }}</label>
+                  <select
+                    id="meal"
+                    class="rsvp-input"
+                    [ngModel]="mealChoice()"
+                    (ngModelChange)="mealChoice.set($event)"
+                    name="meal"
+                  >
+                    @for (meal of meals; track meal.name) {
+                      <option>{{ meal.name }}</option>
+                    }
+                  </select>
+                </div>
               }
             </div>
-            @if (error()) {
-              <p class="rsvp-error" role="alert">{{ error() }}</p>
+            @if (settings().askMealPreference) {
+              <div class="meal-list" aria-label="Menu">
+                @for (meal of meals; track meal.name) {
+                  <article class="meal">
+                    <strong>{{ meal.name }}</strong>
+                    <span>{{ meal.description }}</span>
+                  </article>
+                }
+              </div>
             }
+
+            <div class="rsvp-wish">
+              <label class="rsvp-label" for="wish">
+                {{ 'Your wishes for the couple (optional)' | t }}
+                <span>{{ wish().length }}/{{ wishMaxLength }}</span>
+              </label>
+              <textarea
+                id="wish"
+                class="rsvp-input rsvp-textarea"
+                name="wish"
+                rows="3"
+                [attr.maxlength]="wishMaxLength"
+                [placeholder]="'Write a blessing or a message' | t"
+                [ngModel]="wish()"
+                (ngModelChange)="wish.set($event)"
+              ></textarea>
+            </div>
+
+            @if (error()) {
+              <p class="rsvp-error" role="alert">{{ error() | t }}</p>
+            }
+            @if (isRsvpClosed()) {
+              <p class="rsvp-error" role="status">
+                {{ 'RSVP is now closed. Please contact the couple.' | t }}
+              </p>
+            }
+
             <div class="rsvp-actions">
               <button
                 class="gold-button invitation-submit"
@@ -746,7 +911,7 @@
         #music
         [src]="settings().musicUrl"
         loop
-        preload="auto"
+        preload="none"
         (error)="onMusicError()"
       ></audio>
     }
@@ -764,6 +929,19 @@
         } @else {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
         }
+      </button>
+    }
+    @if (showScrollToTop()) {
+      <button
+        class="back-to-top"
+        type="button"
+        [attr.aria-label]="'Home' | t"
+        [title]="'Home' | t"
+        (click)="scrollToTop()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 19V5m-7 7 7-7 7 7" />
+        </svg>
       </button>
     }
   } @else if (invitationLoading()) {

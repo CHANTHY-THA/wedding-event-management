@@ -991,4 +991,18 @@ export const KM: Record<string, string> = {
   'The payment service is not available. Please try again.':
     'សេវាបង់ប្រាក់មិនដំណើរការទេ។ សូមព្យាយាមម្តងទៀត។',
   'Order not found.': 'រកមិនឃើញការបញ្ជាទិញ។',
+  'You replied': 'លោកអ្នកបានឆ្លើយតប',
+  'You replied: Joyfully accepts': 'លោកអ្នកបានឆ្លើយតប៖ រីករាយទទួលយក',
+  'You replied: Regretfully declines': 'លោកអ្នកបានឆ្លើយតប៖ សូមអភ័យទោស មិនអាចចូលរួមបាន',
+  'Add to Google Calendar': 'បន្ថែមទៅ Google Calendar',
+  'Add to other calendar (.ics)': 'បន្ថែមទៅប្រតិទិនផ្សេងទៀត (.ics)',
+  'Getting there': 'ការធ្វើដំណើរទៅទីនោះ',
+  'Call the couple': 'ហៅគូស្នេហ៍នោះ',
+  'We are live now': 'យើងកំពុងផ្សាយផ្ទាល់ឥឡូវនេះ',
+  'Watch live': 'មើលផ្ទាល់',
+  'Relive the day': 'រំឭកឡើងវិញនូវថ្ងៃនោះ',
+  'Share your photos': 'ចែករំលែករូបថតរបស់អ្នក',
+  'Watch the video': 'មើលវីដេអូ',
+  'Your wishes for the couple (optional)': 'ពាក្យជូនពររបស់អ្នកសម្រាប់គូស្វាមីភរិយា (មិនចាំបាច់បំពេញក៏បាន)',
+  'Write a blessing or a message': 'សរសេរពាក្យជូនពរ ឬសារមួយ',
 };

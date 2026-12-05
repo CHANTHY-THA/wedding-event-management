@@ -49,6 +49,7 @@ export interface GuestRsvp {
   status: Exclude<RsvpStatus, 'Pending'>;
   attendees: number;
   mealChoice: string;
+  wish?: string;
 }
 
 export interface PublicInvitation {
@@ -62,7 +63,7 @@ export interface PublicInvitation {
     mapUrl: string;
     programAgenda: ProgramAgendaDay[];
   } | null;
-  guest: Pick<Guest, 'name' | 'partySize' | 'rsvp' | 'attendingCount' | 'mealChoice'>;
+  guest: Pick<Guest, 'name' | 'partySize' | 'rsvp' | 'attendingCount' | 'mealChoice' | 'wish'>;
 }
 
 export interface ScheduleItem {
@@ -323,4 +324,14 @@ export interface InvitationSettings {
   fallingRoses: boolean;
   showNamesOnCover: boolean;
   galleryLayout: 'grid' | 'carousel';
+
+  contactPhone: string;
+  directionsKhmer: string;
+  directionsEnglish: string;
+  travelInfoKhmer: string;
+  travelInfoEnglish: string;
+  askMealPreference: boolean;
+  liveStreamUrl: string;
+  videoUrl: string;
+  sharePhotosUrl: string;
 }
