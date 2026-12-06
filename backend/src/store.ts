@@ -295,10 +295,11 @@ export async function findInvitation(db: Db, token: string) {
     rsvp: "Pending" | "Confirmed" | "Declined";
     attendingCount: number;
     mealChoice: string;
+    wish: string;
   }>(
     `SELECT w.id AS "weddingId", w.active_template_id AS "templateId",
             w.invitation_settings AS settings, g.name, g.party_size AS "partySize",
-            g.rsvp, g.attending_count AS "attendingCount", g.meal_choice AS "mealChoice"
+            g.rsvp, g.attending_count AS "attendingCount", g.meal_choice AS "mealChoice", g.wish
        FROM guests g JOIN weddings w ON w.id = g.wedding_id
       WHERE g.invitation_token = $1 AND g.disabled_at IS NULL`,
     [token],
@@ -326,6 +327,7 @@ export async function findInvitation(db: Db, token: string) {
       rsvp: invitation.rsvp,
       attendingCount: invitation.attendingCount,
       mealChoice: invitation.mealChoice,
+      wish: invitation.wish,
     },
   };
 }
@@ -430,14 +432,19 @@ export async function saveInvitationRsvp(
   const status = body["status"];
   const attendees = body["attendees"];
   const mealChoice = body["mealChoice"];
+  const wish = body["wish"];
   if (status !== "Confirmed" && status !== "Declined") {
     throw new HttpError(400, "Choose whether you can attend.");
   }
-  if (typeof attendees !== "number" || !Number.isInteger(attendees) || attendees < 1) {
+
+  if (typeof attendees !== "number" || !Number.isInteger(attendees) || attendees < 0) {
     throw new HttpError(400, "Choose a valid guest count.");
   }
   if (typeof mealChoice !== "string" || mealChoice.trim().length > 100) {
     throw new HttpError(400, "Choose a valid meal preference.");
+  }
+  if (wish !== undefined && (typeof wish !== "string" || wish.trim().length > 500)) {
+    throw new HttpError(400, "The wish is invalid.");
   }
 
   const [guest] = await db.query<{ party_size: number }>(
@@ -458,10 +465,11 @@ export async function saveInvitationRsvp(
             attending_count = CASE WHEN $2 = 'Confirmed' THEN $3 ELSE 0 END,
             meal_choice = CASE WHEN $2 = 'Confirmed' THEN $4 ELSE '' END,
             checked_in = false,
-            responded_at = now()
+            responded_at = now(),
+            wish = COALESCE($5, wish)
       WHERE invitation_token = $1 AND disabled_at IS NULL AND party_size >= $3
       RETURNING id`,
-    [token, status, attendees, mealChoice.trim()],
+    [token, status, attendees, mealChoice.trim(), wish],
   );
   if (!updated.length) {
     throw new HttpError(409, "This invitation changed. Please reload and try again.");

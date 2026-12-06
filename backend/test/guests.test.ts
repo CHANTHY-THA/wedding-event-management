@@ -91,7 +91,7 @@ describe("guest list API", () => {
 
     await request(api.app)
       .post(`/api/public/invitations/${created.invitationToken}/rsvp`)
-      .send({ status: "Confirmed", attendees: 2, mealChoice: "Vegan" })
+      .send({ status: "Confirmed", attendees: 2, mealChoice: "Vegan", wish: "See you soon" })
       .expect(204);
     const savedResponse = await agent.get("/api/guests").expect(200);
     expect(savedResponse.body).toEqual(
@@ -101,12 +101,13 @@ describe("guest list API", () => {
           rsvp: "Confirmed",
           attendingCount: 2,
           mealChoice: "Vegan",
+          wish: "See you soon",
         }),
       ]),
     );
     await request(api.app)
       .post(`/api/public/invitations/${created.invitationToken}/rsvp`)
-      .send({ status: "Confirmed", attendees: 5, mealChoice: "Vegan" })
+      .send({ status: "Confirmed", attendees: 5, mealChoice: "Vegan", wish: "Congratulations!" })
       .expect(400);
 
     await agent.delete(`/api/guests/${created.id}`).send({}).expect(204);
@@ -137,6 +138,85 @@ describe("guest list API", () => {
     await request(api.app)
       .get(`/api/public/invitations/${created.invitationToken}`)
       .expect(200);
+  });
+
+  it("accepts a decline with zero attendees and keeps the guest's wish", async () => {
+    const agent = await api.signIn();
+    const created = (
+      await agent
+        .post("/api/guests")
+        .send({
+          name: "Decline Tester",
+          partySize: 2,
+          plusOnes: 1,
+          children: 0,
+          side: "Shared",
+        })
+        .expect(201)
+    ).body;
+    const rsvpUrl = `/api/public/invitations/${created.invitationToken}/rsvp`;
+    const findGuest = async () => {
+      const { body } = await agent.get("/api/guests").expect(200);
+      return body.find((guest: { id: number }) => guest.id === created.id);
+    };
+
+    // First confirm with a meal, then change to a decline
+    await request(api.app)
+      .post(rsvpUrl)
+      .send({ status: "Confirmed", attendees: 2, mealChoice: "Vegan" })
+      .expect(204);
+
+    await request(api.app)
+      .post(rsvpUrl)
+      .send({
+        status: "Declined",
+        attendees: 0,
+        mealChoice: "",
+        wish: "Congratulations!",
+      })
+      .expect(204);
+    expect(await findGuest()).toMatchObject({
+      rsvp: "Declined",
+      attendingCount: 0,
+      mealChoice: "",
+      tableId: null,
+      wish: "Congratulations!",
+    });
+
+    // The invitation page gets the saved wish back
+    const publicResponse = await request(api.app)
+      .get(`/api/public/invitations/${created.invitationToken}`)
+      .expect(200);
+    expect(publicResponse.body.guest.wish).toBe("Congratulations!");
+
+    // A reply from an older page (no wish field) must not erase the saved wish
+    await request(api.app)
+      .post(rsvpUrl)
+      .send({ status: "Declined", attendees: 0, mealChoice: "" })
+      .expect(204);
+    expect(await findGuest()).toMatchObject({ wish: "Congratulations!" });
+
+    // Wishes are cut to 500 characters
+    await request(api.app)
+      .post(rsvpUrl)
+      .send({
+        status: "Declined",
+        attendees: 0,
+        mealChoice: "",
+        wish: "a".repeat(600),
+      })
+      .expect(204);
+    expect((await findGuest()).wish).toHaveLength(500);
+
+    // Bad requests are still rejected
+    await request(api.app)
+      .post(rsvpUrl)
+      .send({ status: "Maybe", attendees: 1, mealChoice: "" })
+      .expect(400);
+    await request(api.app)
+      .post(rsvpUrl)
+      .send({ status: "Confirmed", attendees: 0, mealChoice: "Vegan" })
+      .expect(400);
   });
 
   it("rejects party counts that exceed the invited guest count", async () => {

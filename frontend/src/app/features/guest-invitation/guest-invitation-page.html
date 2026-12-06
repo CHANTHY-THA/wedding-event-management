@@ -125,7 +125,7 @@
   }
   @if (guest(); as openingGuest) {
     @if (!isOpened()) {
-      <section class="opening" aria-label="Invitation opening">
+      <section class="opening" role="dialog" aria-modal="true" aria-label="Invitation opening">
         @if (template() === 'watercolor') {
           <div class="watercolor-opening">
             <div class="watercolor-language"><app-language-toggle /></div>
@@ -266,14 +266,19 @@
     </div>
   }
 
-  <div class="invite-toolbar">
+  <div class="invite-toolbar" [attr.inert]="isOpened() ? null : ''">
     <app-language-toggle />
   </div>
 
   @if (guest(); as invitedGuest) {
     <!-- 1. Cover -->
     <!-- Split cover: the photo on one side, a paper panel with the names and date on the other. -->
-    <section id="invitation-home" class="invite-hero" aria-label="Wedding invitation cover">
+    <section
+      id="invitation-home"
+      class="invite-hero"
+      aria-label="Wedding invitation cover"
+      [attr.inert]="isOpened() ? null : ''"
+    >
       <div class="hero-media">
         @if (coverPhoto()) {
           <!-- <img class="hero-photo" [src]="coverPhoto()" alt="" /> -->
@@ -333,7 +338,7 @@
     </section>
 
     <!-- Everything below the cover sits on one continuous watercolour "paper". -->
-    <div class="invite-paper">
+    <div class="invite-paper" [attr.inert]="isOpened() ? null : ''">
       @if (backgroundImageUrl(); as backgroundUrl) {
         <img
           class="invite-background"
@@ -732,11 +737,17 @@
               <button
                 class="gold-button invitation-submit"
                 type="button"
+                [disabled]="submitting() || isRsvpClosed()"
                 (click)="respond('Confirmed')"
               >
                 {{ 'Joyfully accepts' | t }}
               </button>
-              <button class="outline-button" type="button" (click)="respond('Declined')">
+              <button
+                class="outline-button"
+                type="button"
+                [disabled]="submitting() || isRsvpClosed()"
+                (click)="respond('Declined')"
+              >
                 {{ 'Regretfully declines' | t }}
               </button>
             </div>
@@ -954,12 +965,14 @@
       <ng-container [ngTemplateOutlet]="ornament" />
       @if (invitationLoadError() === 'Could not load invitation. Please try again.') {
         <p class="invite-message">{{ 'Please check your connection and try again.' | t }}</p>
+        <button class="gold-button" type="button" (click)="reload()">
+          {{ 'Try again' | t }}
+        </button>
       } @else {
         <p class="invite-message">
           {{ 'This invitation link may be invalid. Please contact the couple for a new link.' | t }}
         </p>
       }
-      <a class="gold-button" routerLink="/">{{ 'Return to the planner' | t }}</a>
     </section>
   }
 </main>

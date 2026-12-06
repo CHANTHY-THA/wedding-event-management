@@ -66,6 +66,7 @@ describe('template store', () => {
         rsvp: 'Pending',
         attendingCount: 0,
         mealChoice: '',
+        wish: "",
       },
     });
   });

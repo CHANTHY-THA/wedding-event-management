@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, firstValueFrom, of, tap } from 'rxjs';
@@ -102,8 +102,7 @@ const safeLink = (url: string | undefined): string => {
     LanguageToggle,
     NgTemplateOutlet,
     PhotoLightbox,
-    QrCode,
-    RouterLink,
+    QrCode
   ],
   templateUrl: './guest-invitation-page.html',
 })
@@ -417,7 +416,7 @@ export class GuestInvitationPage {
 
   protected readonly lightboxIndex = signal<number | null>(null);
   protected readonly lightboxPhotos = computed<LightboxPhoto[]>(() =>
-    this.photos().map((photo) => ({ url: photo.url, alt: `Pre-wedding photo: ${photo.name}` })),
+    this.photos().map((photo, index) => ({ url: photo.url, alt: `Wedding photo ${index + 1}` })),
   );
 
   protected readonly showAllPhotos = signal(false);
@@ -476,6 +475,10 @@ export class GuestInvitationPage {
 
   protected scrollToTop(): void {
     this.document.defaultView?.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  protected reload(): void {
+    this.document.location.reload();
   }
 
   /** Reveals the card and starts the music in the same tap, which browsers allow. */
@@ -622,52 +625,19 @@ export class GuestInvitationPage {
       this.error.set('');
       this.submitted.set(true);
       this.repliedStatus.set(status);
-    } catch {
-      this.error.set('Could not save your response. Please try again.');
+    } catch (error) {
+      const code = error instanceof HttpErrorResponse ? error.status : 0;
+      this.error.set(
+        code === 403
+          ? 'RSVP is now closed. Please contact the couple.'
+          : code === 429
+            ? 'Too many attempts. Please wait a minute and try again.'
+            : 'Could not save your response. Please try again.',
+      );
     } finally {
       this.submitting.set(false);
     }
   }
-
-  // protected async respond(status: GuestRsvp['status']): Promise<void> {
-  //   const guest = this.guest();
-  //   if (!guest) {
-  //     return;
-  //   }
-
-  //   const attending = status === 'Confirmed';
-  //   const response: GuestRsvp = {
-  //     status,
-  //     attendees: Number(this.attendees()),
-  //     mealChoice: this.mealChoice(),
-  //   };
-  //   if (attending && (!Number.isInteger(response.attendees) || response.attendees < 1 || response.attendees > guest.partySize)) {
-  //     this.error.set('Choose an attending guest count within your invitation limit.');
-  //     return;
-  //   }
-
-  //   // if (
-  //   //   !Number.isInteger(response.attendees) ||
-  //   //   response.attendees < 1 ||
-  //   //   response.attendees > guest.partySize
-  //   // ) {
-  //   //   this.error.set('Choose an attending guest count within your invitation limit.');
-  //   //   return;
-  //   // }
-
-  //   try {
-  //     await firstValueFrom(
-  //       this.http.post<void>(
-  //         `/api/public/invitations/${encodeURIComponent(this.token)}/rsvp`,
-  //         response,
-  //       ),
-  //     );
-  //     this.error.set('');
-  //     this.submitted.set(true);
-  //   } catch {
-  //     this.error.set('Could not save your response. Please try again.');
-  //   }
-  // }
 
   protected detectOrientation(photoId: number, event: Event): void {
     const image = event.target;

@@ -25,6 +25,7 @@ app-guest-invitation-page {
     --gold: #c5a065;
     --gold-deep: #a9813f;
     --gold-light: #e9d3a3;
+    --gold-ink: #8f6416;
     --gold-gradient: linear-gradient(135deg, #b8935a, #d9bf86 55%, #b8935a);
     // Darker gold for text on the white cards; the light middle tone washes out thin Khmer strokes.
     --gold-text: linear-gradient(180deg, #d9a441, #a8741c);
@@ -909,6 +910,14 @@ app-guest-invitation-page {
   .gold-button:active,
   .outline-button:active {
     transform: scale(0.97);
+  }
+
+  .gold-button:disabled,
+  .outline-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+    box-shadow: none;
+    transform: none;
   }
 
   // Day timeline under the event card
@@ -2668,6 +2677,17 @@ app-guest-invitation-page {
     margin-top: 22px;
   }
 
+  .countdown-item span,
+  .hero-save,
+  .timeline-item time,
+  .rsvp-greeting strong,
+  .meal strong,
+  .wedding-calendar-weekday,
+  .link-button,
+  .outline-button {
+    color: var(--gold-ink);
+  }
+
   @keyframes opening-glow {
     0%,
     100% {
@@ -2720,6 +2740,23 @@ app-guest-invitation-page {
   @media (min-width: 900px) {
     .invite:not([data-template='watercolor']) .invitation-gallery {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .opening,
+    .invite-hero,
+    .hero-photo,
+    .hero-title,
+    .hero-script,
+    .hero-names,
+    .hero-heart,
+    .invite-section,
+    .invitation-gallery figure,
+    .rsvp-check,
+    .gift-qr-frame,
+    .music-button.playing {
+      animation: none;
     }
   }
 }
