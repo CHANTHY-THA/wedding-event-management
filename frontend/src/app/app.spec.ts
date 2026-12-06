@@ -470,6 +470,7 @@ describe('App', () => {
       rsvp: 'Confirmed',
       attendingCount: 1,
       mealChoice: 'Vegan',
+      wish: 'See you soon'
     });
 
     await router.navigateByUrl('/dashboard');
