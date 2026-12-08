@@ -1482,15 +1482,12 @@ app-guest-invitation-page {
     inset: 0;
     box-sizing: border-box;
     display: grid;
+    height: 100vh;
     height: 100dvh;
     grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
     place-items: center;
-    padding: 16px;
-    // display: grid;
-    // overflow-y: auto;
-    // place-items: center;
-    // padding: 16px;
+    padding: clamp(0px, 2dvh, 16px);
     background:
       radial-gradient(ellipse at 8% 12%, rgb(169 182 204 / 55%), transparent 38%),
       radial-gradient(ellipse at 92% 30%, rgb(176 189 210 / 50%), transparent 34%),
@@ -2730,6 +2727,38 @@ app-guest-invitation-page {
     }
   }
 
+   // Short screens: drop the repeated lines first, so the rest keeps its size
+  @media (max-height: 640px) {
+    .opening .opening-cover .hero-numeric {
+      display: none; // the "04 . 12 . 2026 | 9:00 AM" line repeats the date and time
+    }
+  }
+
+  @media (max-height: 520px) {
+    .opening .opening-cover .hero-time,
+    .opening-invitation-line {
+      display: none;
+    }
+  }
+
+  // Phone held sideways (very short): last resort is to scroll inside the card, with no visible bar
+  @media (max-height: 440px) {
+    .opening {
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .opening::-webkit-scrollbar {
+      display: none;
+    }
+
+    .opening .opening-cover {
+      height: auto;
+      min-height: 100%;
+      max-height: none;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .opening-button {
       animation: none;
@@ -2759,4 +2788,8 @@ app-guest-invitation-page {
       animation: none;
     }
   }
+}
+
+html:has(app-guest-invitation-page .opening) {
+  overflow: hidden;
 }
