@@ -591,7 +591,7 @@ export const KM: Record<string, string> = {
   Replace: 'ប្តូរ',
   'Invitation design saved': 'បានរក្សាទុកការរចនាធៀប',
   'Invitation design and program agenda saved': 'បានរក្សាទុកការរចនាធៀប និងរបៀបវារៈកម្មវិធី',
-  'Open invitation': 'បើកធៀប',
+  'Open invitation': 'បើកមើលលិខិតអញ្ជើញ',
   'Music file not found:': 'រកមិនឃើញឯកសារតន្ត្រី៖',
   'Use the music button after opening': 'ប្រើប៊ូតុងតន្ត្រីបន្ទាប់ពីបើកធៀប',
   'Gift QR image not found:': 'រកមិនឃើញរូបភាព QR ចំណងដៃ៖',
