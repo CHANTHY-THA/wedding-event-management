@@ -1,5 +1,71 @@
-import { NewGuest } from '../../core/wedding.models';
+import { Guest, NewGuest } from '../../core/wedding.models';
 import { isValidParty } from './guests';
+
+/**
+ * Columns of the guest export. The first ones match the import template, so an exported file
+ * can be edited and imported again (import ignores the extra columns).
+ */
+const EXPORT_HEADER = [
+  'Khmer Name',
+  'English Name',
+  'group',
+  'side',
+  'relationship',
+  'email',
+  'phone',
+  'partySize',
+  'plusOnes',
+  'children',
+  'tags',
+  'wish',
+  'note',
+  'language',
+  'rsvp',
+  'attending',
+  'checkedIn',
+  'invitationLink',
+];
+
+/**
+ * Guests as CSV text (no byte-order mark; add one when saving for Excel).
+ * `inviteBaseUrl` is the site origin used to build each guest's invitation link.
+ */
+export function guestsToCsv(guests: Guest[], inviteBaseUrl: string): string {
+  const base = inviteBaseUrl.replace(/\/+$/, '');
+  const rows = guests.map((guest) => [
+    guest.name,
+    guest.nickname ?? '',
+    guest.group === 'New invitation' ? '' : guest.group,
+    guest.side,
+    guest.relationship,
+    guest.email,
+    guest.phone,
+    guest.partySize,
+    guest.plusOnes,
+    guest.children,
+    guest.tags.join('; '),
+    guest.wish ?? '',
+    guest.note ?? '',
+    guest.language ?? '',
+    guest.rsvp,
+    guest.attendingCount,
+    guest.checkedIn ? 'yes' : 'no',
+    guest.invitationToken ? `${base}/invite/${guest.invitationToken}` : '',
+  ]);
+  return [EXPORT_HEADER, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+}
+
+/**
+ * One CSV cell: quotes values with commas, quotes or line breaks, and prefixes values starting
+ * with = + - @ so spreadsheet apps show them as text instead of running them as formulas.
+ */
+function csvCell(value: string | number): string {
+  let text = String(value);
+  if (/^[=+\-@]/.test(text)) {
+    text = `'${text}`;
+  }
+  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
 
 export type GuestCsvResult =
   { ok: true; guests: NewGuest[]; skipped: number } | { ok: false; error: string };
@@ -54,7 +120,8 @@ export function parseGuestCsv(contents: string): GuestCsvResult {
 
   const read = (row: string[], key: string): string => {
     const index = headers.indexOf(key);
-    return index < 0 ? '' : (row[index] ?? '').trim();
+    // Exports prefix values like "+855…" with ' (see csvCell); drop it so they round-trip.
+    return index < 0 ? '' : (row[index] ?? '').trim().replace(/^'(?=[=+\-@])/, '');
   };
   const guests: NewGuest[] = [];
   let skipped = 0;

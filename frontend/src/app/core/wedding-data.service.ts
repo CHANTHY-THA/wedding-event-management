@@ -481,7 +481,11 @@ export class WeddingDataService {
       return false;
     }
     const remainingActive = this.events().filter((entry) => !entry.archived && entry.id !== id);
-    await firstValueFrom(this.http.delete<void>(`/api/events/${encodeURIComponent(id)}`));
+    // The API only accepts changes sent as JSON (requireJsonForWrites), so send an empty JSON
+    // body; without it the browser sends no Content-Type and the server answers 415.
+    await firstValueFrom(
+      this.http.delete<void>(`/api/events/${encodeURIComponent(id)}`, { body: {} }),
+    );
 
     if (id === this.activeEventId()) {
       const nextEvent = remainingActive[0];

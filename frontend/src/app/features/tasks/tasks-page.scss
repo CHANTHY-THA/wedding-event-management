@@ -73,7 +73,7 @@
   margin: 0 -10px;
   padding: 10px;
   border-radius: var(--radius-md);
-  animation: fade-in var(--duration-base) ease both;
+  animation: fade-in var(--duration-base) ease backwards;
   transition: background var(--duration-fast) ease;
 }
 

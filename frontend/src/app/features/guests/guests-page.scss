@@ -1,5 +1,16 @@
+// One scale for the whole page. Khmer needs room for stacked vowels and subscripts,
+// so nothing goes below 12.5px and everything you read or click is 14px.
+$control: 36px; // buttons, search, filters
+$icon-button: 32px; // row actions
+$text: 14px;
+$text-small: 13px;
+$accent: #c91435;
+$accent-hover: #aa102d;
+
 .guests-page {
   display: grid;
+  // minmax(0, 1fr): the column never grows past the screen because of wide content.
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   color: #242328;
 }
@@ -25,7 +36,7 @@
   gap: 5px;
   margin: 5px 0 0;
   color: #73717a;
-  font-size: 13px;
+  font-size: $text;
 }
 
 .guests-count > svg {
@@ -57,9 +68,42 @@
   gap: 8px;
 }
 
+// Header buttons: same height, shape and type as the toolbar below.
+.csv-action-buttons .button {
+  min-height: $control;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: $text;
+  font-weight: 600;
+}
+
+// Export is an occasional action: white with a red label, so "Add New" stays the one
+// solid red button.
+.csv-action-buttons .csv-export-button {
+  gap: 10px;
+  border-color: #e5e1e3;
+  background: #fff;
+  color: $accent;
+
+  &:hover:not(:disabled) {
+    border-color: #f0c4cc;
+    background: #fff7f8;
+  }
+
+  svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+}
+
 .csv-hint {
   color: #77727a;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 .csv-button {
@@ -94,20 +138,35 @@
   background: #fff;
 }
 
+// Wraps instead of overflowing: when space runs out, the buttons after the reset icon
+// (Add New, Disable) move to the next line together, aligned right.
+// Laptop/desktop: one line. Search and filters shrink to fit instead of wrapping:
+// [Search ........] [Groups] [Tags] [Statuses]      [Disable (n)] [+ Add New]
 .guest-toolbar {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   margin-bottom: 14px;
 }
 
-.guest-search {
-  width: min(25vw, 280px);
-  min-width: 185px;
-  height: 38px;
+.guest-toolbar-actions {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.guest-search {
+  width: auto;
+  min-width: 160px;
+  max-width: 420px;
+  height: $control;
+  flex: 1 1 240px;
   margin: 0;
-  padding: 0 11px;
+  padding: 0 14px;
   border-color: #e7e4e6;
   border-radius: 999px;
   background: #faf9fa;
@@ -126,15 +185,16 @@
 }
 
 .guest-search input {
-  font-size: 12.5px;
+  font-size: $text;
 }
 
 .guest-filter {
   display: flex;
-  min-width: 130px;
-  height: 38px;
+  min-width: 110px;
+  height: $control;
+  flex: 0 1 160px;
   align-items: center;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid #e7e4e6;
   border-radius: 999px;
   background: #faf9fa;
@@ -149,17 +209,17 @@
   background: transparent;
   color: #55515b;
   cursor: pointer;
-  font-size: 12px;
+  font-size: $text;
 }
 
 .status-filter {
-  min-width: 120px;
+  min-width: 110px;
 }
 
 .reset-filters-button,
 .add-guest-button {
   display: inline-flex;
-  min-height: 36px;
+  min-height: $control;
   flex: none;
   align-items: center;
   justify-content: center;
@@ -176,9 +236,11 @@
 }
 
 .delete-selected-button {
-  padding: 0 12px;
+  min-height: $control;
+  padding: 0 14px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: $text;
+  font-weight: 600;
 }
 
 .delete-selected-button svg {
@@ -191,8 +253,7 @@
 }
 
 .reset-filters-button {
-  width: 38px;
-  margin-right: auto;
+  width: $control;
   padding: 0;
 }
 
@@ -217,12 +278,12 @@
 }
 
 .add-guest-button {
-  min-height: 36px;
-  padding: 0 13px;
-  border-color: #c91435;
-  background: #c91435;
+  min-height: $control;
+  padding: 0 16px;
+  border-color: $accent;
+  background: $accent;
   color: #fff;
-  font-size: 12px;
+  font-size: $text;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -247,10 +308,13 @@
   overflow-x: auto;
   border: 1px solid #e6e3e5;
   border-radius: 16px;
+  // Columns appear by the table's own width (see @container rules below), so it works the
+  // same with or without the sidebar.
+  container-type: inline-size;
 }
 
 .guest-table {
-  min-width: 880px;
+  min-width: 760px;
   table-layout: fixed;
 }
 .guest-select-column {
@@ -266,33 +330,133 @@
 .guest-name-column {
   width: auto;
 }
+// Columns by the table's width, so Name always keeps at least ~220px. Wishes (written by
+// guests on their invitation link) come right after the essentials:
+//   always     Name · Guests · Wish · Status
+//   ≥ 940px    + Group     ≥ 1120px  + Tags     ≥ 1300px  + Phone     ≥ 1500px  + Note
+//   phones (≤ 640px screen) use cards instead.
 .guest-group-column {
-  width: 170px;
+  width: 140px;
 }
 .guest-tags-column {
-  width: 230px;
+  width: 170px;
+}
+.guest-party-column {
+  width: 90px;
+}
+.guest-phone-column {
+  width: 124px;
 }
 .guest-status-column {
-  width: 130px;
+  width: 120px;
 }
-.guest-wish-column,
+.guest-note-column {
+  width: 180px;
+}
+.guest-wish-column {
+  width: 210px;
+}
+.guest-tags-column,
+.guest-phone-column,
 .guest-note-column {
   display: none;
 }
+
+@container (max-width: 939px) {
+  .guest-group-column {
+    display: none;
+  }
+}
+
+@container (min-width: 1120px) {
+  .guest-tags-column {
+    display: table-cell;
+  }
+}
+
+@container (min-width: 1300px) {
+  .guest-phone-column {
+    display: table-cell;
+  }
+}
+
+@container (min-width: 1500px) {
+  .guest-note-column {
+    display: table-cell;
+  }
+}
+
+// A guest's wish, in quotes, up to two lines (full text on hover).
+.guest-wish {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #45414a;
+  font-size: $text-small;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+}
+
+// "2 / 3": attending (bold) out of invited.
+.guest-party {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #77727a;
+  font-size: $text-small;
+  white-space: nowrap;
+
+  svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+
+  strong {
+    color: #242328;
+    font-size: $text;
+    font-weight: 600;
+  }
+
+  &.is-confirmed strong {
+    color: #35814a;
+  }
+}
+
+.guest-phone {
+  color: #45414a;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    color: $accent;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
 .guest-table th {
-  height: 48px;
-  padding: 10px 11px;
+  height: 50px;
+  padding: 10px 12px;
   background: #fff;
-  color: #29272b;
-  font-size: 13px;
+  color: #5f5a63;
+  font-size: $text-small;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
 }
 .guest-table td {
-  height: 64px;
-  padding: 9px 11px;
+  height: 60px;
+  padding: 8px 12px;
   color: #242328;
-  font-size: 13px;
+  font-size: $text;
 }
 
 .guest-row-enter {
@@ -336,7 +500,7 @@
 }
 .guest-name-line > strong {
   overflow: hidden;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -346,7 +510,7 @@
   overflow: hidden;
   margin: 0;
   color: #77727a;
-  font-size: 12.5px;
+  font-size: $text-small;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -357,14 +521,14 @@
   border: 1px solid #e3dfe2;
   border-radius: 6px;
   color: #77727a;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
 .guest-avatar {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   flex: none;
   place-items: center;
   border-radius: 50%;
@@ -377,11 +541,12 @@
   display: inline-block;
   max-width: 100%;
   overflow: hidden;
-  padding: 5px 10px;
+  padding: 6px 12px;
   border-radius: 999px;
-  background: #e8e9ec;
-  color: #676b73;
-  font-size: 11px;
+  background: #ecedf0;
+  color: #5d6169;
+  font-size: $text-small;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -395,14 +560,15 @@
 }
 .guest-tag {
   min-width: 0;
-  max-width: 110px;
+  max-width: 140px;
   flex: 0 1 auto;
   overflow: hidden;
-  padding: 5px 10px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: #e9f0ff;
-  color: #315edb;
-  font-size: 11px;
+  color: #2f57c9;
+  font-size: $text-small;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -417,11 +583,11 @@
 }
 .guest-status {
   display: inline-flex;
-  min-height: 28px;
+  min-height: 30px;
   align-items: center;
-  padding: 0 11px;
+  padding: 0 12px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: $text-small;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -439,7 +605,7 @@
 }
 .guest-actions-heading,
 .guest-actions-cell {
-  width: 150px;
+  width: 130px;
   text-align: right;
 }
 .guest-actions-cell {
@@ -448,8 +614,8 @@
 .guest-invite-button,
 .guest-invitation-button {
   display: inline-grid;
-  width: 38px;
-  height: 38px;
+  width: $icon-button;
+  height: $icon-button;
   place-items: center;
   margin-left: 4px;
   border: 1px solid #e7e3e5;
@@ -484,8 +650,8 @@
 }
 .guest-invite-button svg,
 .guest-invitation-button svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -493,8 +659,8 @@
   stroke-width: 1.8;
 }
 .guest-more-button svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   fill: currentColor;
   stroke: none;
 }
@@ -537,7 +703,7 @@
   color: #423e45;
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: $text;
   text-align: left;
 }
 .guest-row-menu button:hover {
@@ -559,7 +725,7 @@
   gap: 12px;
   padding: 8px 6px 0;
   color: #77727a;
-  font-size: 12px;
+  font-size: $text-small;
 }
 .guest-page-size {
   display: inline-flex;
@@ -589,40 +755,39 @@
   cursor: pointer;
 }
 
+// Tablet: two tidy rows.
+// [Search .....................] [Disable (n)] [+ Add New]
+// [Groups ]  [Tags ]  [Statuses ]
 @media (max-width: 1050px) {
   .guest-toolbar {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .guest-search {
-    width: min(100%, 320px);
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    grid-column: span 2;
+    order: 0;
   }
 
-  .reset-filters-button {
-    margin-right: 0;
+  .guest-toolbar-actions {
+    margin-left: 0;
+    order: 1;
   }
 
-  .guest-table {
-    min-width: 640px;
+  .guest-filter {
+    min-width: 0;
+    order: 2;
   }
 
   .guest-group-column {
-    width: 150px;
+    width: 140px;
   }
 
   .guest-tags-column {
     width: 170px;
-  }
-}
-
-// Narrow tablets: drop the tags column (still visible in each guest's details).
-@media (max-width: 860px) and (min-width: 641px) {
-  .guest-table {
-    min-width: 520px;
-  }
-
-  .guest-tags-column {
-    display: none;
   }
 }
 
@@ -650,22 +815,36 @@
     padding: 12px;
   }
 
+  // Phone:
+  // [Search ..................]
+  // [Groups      ] [Tags      ]
+  // [Statuses    ] [+ Add New ]   (with guests ticked, the buttons get their own line)
   .guest-toolbar {
-    align-items: stretch;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .guest-search {
-    width: 100%;
-    min-width: 0;
+    grid-column: 1 / -1;
   }
 
   .guest-filter {
-    min-width: calc(50% - 5px);
-    flex: 1;
+    order: 1;
   }
 
-  .add-guest-button {
-    margin-left: auto;
+  .guest-toolbar-actions {
+    order: 2;
+
+    .add-guest-button {
+      flex: 1;
+    }
+  }
+
+  .guest-toolbar-actions:has(.delete-selected-button) {
+    grid-column: 1 / -1;
+
+    .delete-selected-button {
+      flex: 1;
+    }
   }
 
   // ---- Phone: one card per guest instead of a sideways-scrolling table ----
@@ -693,7 +872,8 @@
     grid-template-areas:
       'select name name status'
       '. group tags tags'
-      '. actions actions actions';
+      '. wish wish wish'
+      '. party actions actions';
     grid-template-columns: 28px auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px 8px;
@@ -730,9 +910,22 @@
   }
 
   .guest-table .guest-group-column {
+    display: block;
     width: auto;
     min-width: 0;
     grid-area: group;
+  }
+
+  // The guest's wish under the labels; no row at all when there is none.
+  .guest-table .guest-wish-column {
+    display: block;
+    width: auto;
+    min-width: 0;
+    grid-area: wish;
+
+    &:has(.muted-value) {
+      display: none;
+    }
   }
 
   .guest-table .guest-tags-column {
@@ -748,9 +941,17 @@
     display: none;
   }
 
-  .guest-table .guest-wish-column,
-  .guest-table .guest-note-column {
+  .guest-table .guest-note-column,
+  .guest-table .guest-phone-column {
     display: none;
+  }
+
+  // Headcount sits on the action row, left of the buttons.
+  .guest-table .guest-party-column {
+    width: auto;
+    grid-area: party;
+    padding-top: 10px;
+    border-top: 1px dashed #ece8eb;
   }
 
   .guest-table .guest-actions-cell {
@@ -765,8 +966,8 @@
 
   .guest-invite-button,
   .guest-invitation-button {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
     margin-left: 0;
   }
 
@@ -802,21 +1003,5 @@
     width: 34px;
     height: 34px;
     flex: none;
-  }
-}
-
-@media (min-width: 1700px) {
-  .guest-table {
-    min-width: 1280px;
-  }
-
-  .guest-wish-column {
-    display: table-cell;
-    width: 250px;
-  }
-
-  .guest-note-column {
-    display: table-cell;
-    width: 130px;
   }
 }

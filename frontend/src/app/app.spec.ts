@@ -325,6 +325,7 @@ describe('App', () => {
   it('should add a new guest party', async () => {
     const { root, settle, dispatch } = await render('/dashboard');
 
+    const invitedBefore = Number(statValue(root, 1));
     (root.querySelector('.page-actions .button-primary') as HTMLButtonElement).click();
     await settle();
 
@@ -338,8 +339,103 @@ describe('App', () => {
     await settle();
 
     expect(root.querySelector('#guest-name')).toBeNull();
-    expect(statValue(root, 1)).toBe('18');
+    // One more invited guest than before (the seed data's own count may change over time).
+    expect(Number(statValue(root, 1))).toBe(invitedBefore + 1);
     expect(TestBed.inject(WeddingDataService).guests()[0].name).toBe('Alex Morgan');
+  });
+
+  it('should explain instead of saving a guest without a name', async () => {
+    const { root, settle } = await render('/guests');
+    const before = TestBed.inject(WeddingDataService).guests().length;
+    (root.querySelector('.add-guest-button') as HTMLButtonElement).click();
+    await settle();
+
+    (root.querySelector('.modal-actions .button-primary') as HTMLButtonElement).click();
+    await settle();
+
+    expect(root.querySelector('#guest-name-error')?.textContent).toContain('Please enter a name.');
+    expect(root.querySelector('#guest-name')).not.toBeNull();
+    expect(TestBed.inject(WeddingDataService).guests()).toHaveLength(before);
+  });
+
+  it('should edit, disable and restore a guest from the guest list', async () => {
+    const { root, settle, dispatch } = await render('/guests');
+    const wedding = TestBed.inject(WeddingDataService);
+    await settle();
+    // The guest in the first row on screen (the table sorts and pages the list).
+    const firstMenu = root.querySelector('.guest-more-button');
+    expect(firstMenu).not.toBeNull();
+    const targetName = firstMenu!.getAttribute('aria-label')!.replace('More actions for ', '');
+    const target = wedding.guests().find((guest) => guest.name === targetName)!;
+    expect(target).toBeDefined();
+    const openMenu = async (name: string) => {
+      const button = [...root.querySelectorAll<HTMLButtonElement>('.guest-more-button')].find(
+        (element) => element.getAttribute('aria-label') === `More actions for ${name}`,
+      );
+      expect(button, `row menu for ${name}`).toBeDefined();
+      button!.click();
+      await settle();
+    };
+
+    // Edit: change the name, nickname and invitation language; hidden fields are kept.
+    await openMenu(target.name);
+    (root.querySelectorAll('.guest-row-menu button')[0] as HTMLButtonElement).click();
+    await settle();
+    const nameInput = root.querySelector('#guest-name') as HTMLInputElement;
+    expect(nameInput.value).toBe(target.name);
+    nameInput.value = 'Renamed Guest';
+    dispatch(nameInput, 'input');
+    const nickname = root.querySelector('#guest-nickname') as HTMLInputElement;
+    nickname.value = 'RG';
+    dispatch(nickname, 'input');
+    const phone = root.querySelector('#guest-phone') as HTMLInputElement;
+    phone.value = ' 012 345 678 ';
+    dispatch(phone, 'input');
+    // Invited guests: type a value above the limit (clamped to 20), then step down once.
+    const partySize = root.querySelector('#guest-party-size') as HTMLInputElement;
+    partySize.value = '50';
+    dispatch(partySize, 'change');
+    await settle();
+    expect(partySize.value).toBe('20');
+    (root.querySelector('[aria-label="Decrease Invited guests"]') as HTMLButtonElement).click();
+    (root.querySelector('input[name="guest-language"][value="km"]') as HTMLInputElement).click();
+    await settle();
+    (root.querySelector('.modal-actions .button-primary') as HTMLButtonElement).click();
+    await settle();
+
+    expect(root.querySelector('#guest-name')).toBeNull();
+    expect(wedding.guests().find((guest) => guest.id === target.id)).toMatchObject({
+      name: 'Renamed Guest',
+      nickname: 'RG',
+      language: 'km',
+      phone: '012 345 678',
+      partySize: 19,
+      side: target.side,
+      email: target.email,
+    });
+    expect(root.textContent).toContain('Renamed Guest');
+
+    // Disable ("delete"): asks first, then moves the guest to the disabled list.
+    await openMenu('Renamed Guest');
+    (root.querySelector('.guest-row-menu-delete') as HTMLButtonElement).click();
+    await settle();
+    expect(root.querySelector('.guest-delete-dialog')).not.toBeNull();
+    (root.querySelector('.guest-delete-dialog .button-danger') as HTMLButtonElement).click();
+    await settle();
+    expect(wedding.guests().some((guest) => guest.id === target.id)).toBe(false);
+    expect(wedding.disabledGuests().some((guest) => guest.id === target.id)).toBe(true);
+
+    // Restore from the "Disabled" filter.
+    const statusFilter = root.querySelector(
+      'select[aria-label="RSVP status"]',
+    ) as HTMLSelectElement;
+    statusFilter.value = 'disabled';
+    dispatch(statusFilter, 'change');
+    await settle();
+    (root.querySelector('[aria-label="Restore Renamed Guest"]') as HTMLButtonElement).click();
+    await settle();
+    expect(wedding.guests().some((guest) => guest.id === target.id)).toBe(true);
+    expect(wedding.disabledGuests().some((guest) => guest.id === target.id)).toBe(false);
   });
 
   it('should add an event to the run of show', async () => {
@@ -470,7 +566,7 @@ describe('App', () => {
       rsvp: 'Confirmed',
       attendingCount: 1,
       mealChoice: 'Vegan',
-      wish: 'See you soon'
+      wish: 'See you soon',
     });
 
     await router.navigateByUrl('/dashboard');
@@ -858,7 +954,9 @@ describe('App', () => {
     };
     fill('.design-agenda-program input[type="text"]', 'Ceremony');
     fill('.design-agenda-program input[type="time"]', '15:30');
-    (root.querySelector('.design-preview-actions button[type="submit"]') as HTMLButtonElement).click();
+    (
+      root.querySelector('.design-preview-actions button[type="submit"]') as HTMLButtonElement
+    ).click();
     await settle();
     await settle();
     expect(TestBed.inject(WeddingDataService).activeEvent()?.programAgenda[0].programs).toEqual([

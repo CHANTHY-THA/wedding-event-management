@@ -8,7 +8,7 @@ $accent: #c91435;
   place-items: center;
   padding: 20px;
   background: rgb(18 30 26 / 35%);
-  animation: fade-in var(--duration-base) ease both;
+  animation: fade-in var(--duration-base) ease backwards;
 }
 
 .label-manager {
@@ -20,7 +20,7 @@ $accent: #c91435;
   border-radius: 24px;
   background: var(--color-surface);
   box-shadow: var(--shadow-lg);
-  animation: pop-in 260ms var(--ease-out) both;
+  animation: pop-in 260ms var(--ease-out) backwards;
 }
 
 .label-manager-header {

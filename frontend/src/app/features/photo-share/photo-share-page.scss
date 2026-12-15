@@ -37,7 +37,7 @@
 .share-hero {
   margin: 32px 0 20px;
   text-align: center;
-  animation: rise-in 600ms var(--ease-out) both;
+  animation: rise-in 600ms var(--ease-out) backwards;
 }
 
 .share-kicker {
@@ -68,7 +68,7 @@
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: 0 12px 32px rgb(29 38 35 / 6%);
-  animation: rise-in 600ms var(--ease-out) 120ms both;
+  animation: rise-in 600ms var(--ease-out) 120ms backwards;
 }
 
 .share-card h2,
@@ -162,7 +162,7 @@
   padding: 10px 12px;
   border-radius: var(--radius-md);
   font-size: 14px;
-  animation: rise-in var(--duration-base) var(--ease-out) both;
+  animation: rise-in var(--duration-base) var(--ease-out) backwards;
 }
 
 .share-success {
@@ -211,7 +211,7 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
-  animation: pop-in 400ms var(--ease-out) both;
+  animation: pop-in 400ms var(--ease-out) backwards;
 }
 
 .share-grid img {

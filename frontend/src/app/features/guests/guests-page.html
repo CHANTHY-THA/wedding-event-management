@@ -37,10 +37,27 @@
             (change)="importCsv($event)"
           />
         </label>
+        <button
+          class="button button-secondary csv-export-button"
+          type="button"
+          [disabled]="!exportGuests().length"
+          [title]="
+            ((selectedCount()
+              ? 'Download the selected guests'
+              : 'Download the guests shown by the filters'
+            ) | t) +
+            ' (' +
+            exportGuests().length +
+            ')'
+          "
+          (click)="exportCsv()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
+          </svg>
+          {{ 'Export CSV' | t }}
+        </button>
       </div>
-      <small class="csv-hint">{{
-        'Save Excel files as CSV UTF-8 to preserve Khmer names.' | t
-      }}</small>
     </div>
   </header>
 
@@ -138,63 +155,39 @@
         </select>
       </label>
 
-      <button
-        class="reset-filters-button"
-        type="button"
-        [attr.aria-label]="'Reset filters' | t"
-        [title]="'Reset filters' | t"
-        (click)="resetFilters()"
-      >
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="1.8"
-          aria-hidden="true"
-        >
-          <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5" />
-        </svg>
-      </button>
+      <div class="guest-toolbar-actions">
+        <!-- Bulk action: only shown once guests are ticked, so the toolbar stays on one line. -->
+        @if (statusFilter() !== 'disabled' && selectedCount()) {
+          <button
+            class="button button-danger delete-selected-button"
+            type="button"
+            [attr.aria-label]="('Disable selected' | t) + ' (' + selectedCount() + ')'"
+            (click)="requestDisable()"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
+            </svg>
+            {{ 'Disable' | t }} ({{ selectedCount() }})
+          </button>
+        }
 
-      <button class="add-guest-button" type="button" (click)="openAddForm()">
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="1.8"
-          aria-hidden="true"
-        >
-          <path d="M12 5v14m-7-7h14" />
-        </svg>
-        {{ 'Add New' | t }}
-      </button>
-
-      @if (statusFilter() !== 'disabled') {
-        <button
-          class="button button-danger delete-selected-button"
-          type="button"
-          [disabled]="!selectedCount()"
-          [attr.aria-label]="
-            selectedCount()
-              ? ('Disable selected' | t) + ' (' + selectedCount() + ')'
-              : ('Disable' | t)
-          "
-          (click)="requestDisable()"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
+        <button class="add-guest-button" type="button" (click)="openAddForm()">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14m-7-7h14" />
           </svg>
-          {{ 'Disable' | t }}
+          {{ 'Add New' | t }}
         </button>
-      }
+      </div>
     </div>
 
     <div class="guest-table-scroll">
@@ -214,9 +207,19 @@
             <th scope="col" class="guest-name-column">{{ 'Name' | t }}</th>
             <th scope="col" class="guest-group-column">{{ 'Group' | t }}</th>
             <th scope="col" class="guest-tags-column">{{ 'Tags' | t }}</th>
-            <th scope="col" class="guest-status-column">{{ 'Status' | t }}</th>
-            <th scope="col" class="guest-wish-column">{{ 'Wish' | t }}</th>
+            <th scope="col" class="guest-party-column" [title]="'Attending / invited' | t">
+              {{ 'Guests' | t }}
+            </th>
+            <th scope="col" class="guest-phone-column">{{ 'Phone' | t }}</th>
             <th scope="col" class="guest-note-column">{{ 'Note' | t }}</th>
+            <th
+              scope="col"
+              class="guest-wish-column"
+              [title]="'Written by the guest on the invitation' | t"
+            >
+              {{ 'Wish' | t }}
+            </th>
+            <th scope="col" class="guest-status-column">{{ 'Status' | t }}</th>
             <th scope="col" class="guest-actions-heading">
               <span class="visually-hidden">{{ 'Actions' | t }}</span>
             </th>
@@ -281,14 +284,31 @@
                   }
                 </div>
               </td>
-              <td class="guest-status-column">
-                <span [class]="'guest-status status-' + guest.rsvp.toLowerCase()">
-                  {{ guest.rsvp | t }}
+              <!-- Headcount: attending / invited ("–" until the guest replies). -->
+              <td class="guest-party-column">
+                <span
+                  class="guest-party"
+                  [title]="'Attending / invited' | t"
+                  [class.is-confirmed]="guest.rsvp === 'Confirmed'"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm10 10v-2a4 4 0 0 0-3-3.87"
+                    />
+                  </svg>
+                  <strong>{{
+                    guest.rsvp === 'Confirmed'
+                      ? guest.attendingCount
+                      : guest.rsvp === 'Declined'
+                        ? 0
+                        : '–'
+                  }}</strong>
+                  <span class="guest-party-total">/ {{ guest.partySize }}</span>
                 </span>
               </td>
-              <td class="guest-wish-column">
-                @if (guest.wish) {
-                  <span class="guest-table-text" [title]="guest.wish">{{ guest.wish }}</span>
+              <td class="guest-phone-column">
+                @if (guest.phone) {
+                  <a class="guest-phone" [href]="'tel:' + guest.phone">{{ guest.phone }}</a>
                 } @else {
                   <span class="muted-value">—</span>
                 }
@@ -299,6 +319,19 @@
                 } @else {
                   <span class="muted-value">—</span>
                 }
+              </td>
+              <!-- The wish the guest wrote when replying on their invitation link. -->
+              <td class="guest-wish-column">
+                @if (guest.wish) {
+                  <q class="guest-wish" [title]="guest.wish">{{ guest.wish }}</q>
+                } @else {
+                  <span class="muted-value">—</span>
+                }
+              </td>
+              <td class="guest-status-column">
+                <span [class]="'guest-status status-' + guest.rsvp.toLowerCase()">
+                  {{ guest.rsvp | t }}
+                </span>
               </td>
               <td class="guest-actions-cell">
                 @if (statusFilter() === 'disabled') {
@@ -380,7 +413,7 @@
           } @empty {
             <tr>
               <!-- CHANGED: say "Loading" while the list loads, instead of "No guests found" -->
-              <td class="empty-state" colspan="8">
+              <td class="empty-state" colspan="10">
                 @if (loading()) {
                   <span class="loading-spinner" aria-hidden="true"></span>
                   {{ 'Loading guests…' | t }}

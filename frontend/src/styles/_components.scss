@@ -350,7 +350,7 @@ button.text-link {
   padding: 20px;
   background: rgb(18 30 26 / 45%);
   backdrop-filter: blur(3px);
-  animation: fade-in var(--duration-base) ease both;
+  animation: fade-in var(--duration-base) ease backwards;
 }
 
 .modal-panel {
@@ -362,7 +362,7 @@ button.text-link {
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-lg);
-  animation: pop-in 320ms var(--ease-out) both;
+  animation: pop-in 320ms var(--ease-out) backwards;
 }
 
 .modal-panel h2 {
@@ -445,7 +445,7 @@ button.text-link {
 }
 
 .form-error {
-  animation: rise-in var(--duration-base) var(--ease-out) both;
+  animation: rise-in var(--duration-base) var(--ease-out) backwards;
   margin: 10px 0 0;
   color: var(--color-danger);
   font-size: 13px;
@@ -651,7 +651,7 @@ button.text-link {
   padding: 56px 72px 16px;
   background: rgb(18 18 20 / 96%);
   color: #fff;
-  animation: fade-in var(--duration-base) ease both;
+  animation: fade-in var(--duration-base) ease backwards;
 }
 
 .lightbox-count {
@@ -739,7 +739,7 @@ button.text-link {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  animation: pop-in 320ms var(--ease-out) both;
+  animation: pop-in 320ms var(--ease-out) backwards;
 }
 
 .lightbox-thumbs {

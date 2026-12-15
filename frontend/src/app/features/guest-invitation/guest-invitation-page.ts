@@ -18,6 +18,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, firstValueFrom, of, tap } from 'rxjs';
 import { FREE_TEMPLATE_ID, isTemplateId } from '../../core/invitation-templates';
+import { loadInvitationFonts } from '../../core/fonts';
 import { LocaleService } from '../../core/locale.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
 import { SEED_INVITATION } from '../../core/wedding-seed-data';
@@ -458,6 +459,7 @@ export class GuestInvitationPage {
         }
       }
     });
+    loadInvitationFonts(this.document);
     this.applyGuestLanguage();
     if (this.isBrowser) {
       const timer = setInterval(() => this.now.set(Date.now()), 1000);

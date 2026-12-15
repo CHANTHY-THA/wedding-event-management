@@ -128,7 +128,7 @@ app-guest-invitation-page {
       radial-gradient(ellipse 70% 40% at 0% 100%, rgb(233 211 163 / 25%), transparent 70%), #fbf7ef;
     box-shadow: 0 30px 70px rgb(40 46 60 / 28%);
     color: var(--hero-ink);
-    animation: rise-in 900ms var(--ease-out) both;
+    animation: rise-in 900ms var(--ease-out) backwards;
   }
 
   .hero-media {
@@ -207,7 +207,7 @@ app-guest-invitation-page {
     font-weight: 600;
     line-height: 1.5;
     letter-spacing: 0.02em;
-    animation: rise-in 900ms var(--ease-out) 250ms both;
+    animation: rise-in 900ms var(--ease-out) 250ms backwards;
   }
 
   .lang-km .hero-title {
@@ -220,7 +220,7 @@ app-guest-invitation-page {
     color: var(--gold-deep);
     font-family: var(--script);
     font-size: clamp(28px, 3.4vw, 40px);
-    animation: rise-in 900ms var(--ease-out) 400ms both;
+    animation: rise-in 900ms var(--ease-out) 400ms backwards;
   }
 
   // Names stacked with the heart between them.
@@ -235,7 +235,7 @@ app-guest-invitation-page {
     font-size: clamp(34px, 4.4vw, 56px);
     font-weight: 600;
     line-height: 1.25;
-    animation: rise-in 900ms var(--ease-out) 550ms both;
+    animation: rise-in 900ms var(--ease-out) 550ms backwards;
   }
 
   .lang-km .hero-names {
@@ -356,7 +356,7 @@ app-guest-invitation-page {
     box-shadow: 0 18px 50px rgb(60 74 100 / 10%);
     backdrop-filter: blur(6px);
     text-align: center;
-    animation: rise-in 800ms var(--ease-out) both;
+    animation: rise-in 800ms var(--ease-out) backwards;
   }
 
   .section-title {
@@ -585,7 +585,7 @@ app-guest-invitation-page {
     border-radius: 20px;
     background: #e8ecf2;
     box-shadow: 0 12px 30px rgb(60 74 100 / 14%);
-    animation: pop-in 600ms var(--ease-out) both;
+    animation: pop-in 600ms var(--ease-out) backwards;
   }
 
   .invitation-gallery figure.landscape {
@@ -1094,7 +1094,7 @@ app-guest-invitation-page {
     background: var(--gold-gradient);
     color: #fff;
     font-size: 26px;
-    animation: pop-in 500ms var(--ease-out) both;
+    animation: pop-in 500ms var(--ease-out) backwards;
   }
 
   .rsvp-success h3 {
@@ -1195,7 +1195,7 @@ app-guest-invitation-page {
     border-radius: 26px;
     background: #fff;
     box-shadow: 0 18px 40px rgb(0 0 0 / 25%);
-    animation: pop-in 500ms var(--ease-out) both;
+    animation: pop-in 500ms var(--ease-out) backwards;
   }
 
   .gift-qr-frame img {
@@ -1493,7 +1493,7 @@ app-guest-invitation-page {
       radial-gradient(ellipse at 92% 30%, rgb(176 189 210 / 50%), transparent 34%),
       radial-gradient(ellipse at 12% 78%, rgb(186 198 216 / 55%), transparent 40%),
       radial-gradient(ellipse at 88% 88%, rgb(170 184 206 / 50%), transparent 36%), #eef1f6;
-    animation: fade-in 500ms ease both;
+    animation: fade-in 500ms ease backwards;
   }
 
   // Gallery photos open the full-screen viewer.

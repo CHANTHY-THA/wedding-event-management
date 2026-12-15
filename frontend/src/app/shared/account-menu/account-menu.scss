@@ -40,7 +40,7 @@
   box-shadow: 0 6px 20px rgb(39 25 29 / 18%);
   color: #242328;
   transform-origin: top right;
-  animation: pop-in var(--duration-base) var(--ease-out) both;
+  animation: pop-in var(--duration-base) var(--ease-out) backwards;
 }
 
 .account-menu-identity,

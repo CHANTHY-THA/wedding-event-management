@@ -1,5 +1,14 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, PendingTasks, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  PendingTasks,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { WeddingDataService } from '../../core/wedding-data.service';
 import { GuestLabelKind } from '../../core/wedding.models';
 import { TranslatePipe } from '../pipes/translate.pipe';
@@ -38,6 +47,7 @@ export class GuestLabelManager {
   protected readonly closing = signal(false);
   private readonly document = inject(DOCUMENT);
   private readonly pendingTasks = inject(PendingTasks);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly labels = computed<LabelRow[]>(() => {
     const counts = new Map<string, number>();
@@ -103,13 +113,21 @@ export class GuestLabelManager {
     const reducedMotion =
       this.document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
     const done = this.pendingTasks.add();
-    setTimeout(
-      () => {
-        done();
+    let finished = false;
+    // Don't emit on a destroyed component if the parent removes this first.
+    const finish = (emit: boolean) => {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      clearTimeout(timer);
+      done();
+      if (emit) {
         this.closed.emit();
-      },
-      reducedMotion ? 0 : 160,
-    );
+      }
+    };
+    const timer = setTimeout(() => finish(true), reducedMotion ? 0 : 160);
+    this.destroyRef.onDestroy(() => finish(false));
   }
 
   private async apply(from: string, to: string): Promise<boolean> {

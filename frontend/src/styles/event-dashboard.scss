@@ -146,7 +146,10 @@
     color: #676873;
     font-size: 13px;
     text-align: center;
-    transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+    transition:
+      background 150ms ease,
+      color 150ms ease,
+      box-shadow 150ms ease;
 
     &:hover {
       background: #fff;
@@ -219,7 +222,9 @@
     color: #fff;
     font-size: 13px;
     font-weight: 600;
-    transition: background 150ms ease, transform 150ms ease;
+    transition:
+      background 150ms ease,
+      transform 150ms ease;
 
     &:hover {
       background: #a90f2c;
@@ -246,7 +251,7 @@
 
   @for $i from 1 through 5 {
     .summary-grid > :nth-child(#{$i}) {
-      animation: rise-in var(--duration-slow) var(--ease-out) both;
+      animation: rise-in var(--duration-slow) var(--ease-out) backwards;
       animation-delay: #{80ms + $i * 55ms};
     }
   }
@@ -433,13 +438,13 @@
 
   @for $i from 1 through 3 {
     .charts-grid > :nth-child(#{$i}) {
-      animation: rise-in var(--duration-slow) var(--ease-out) both;
+      animation: rise-in var(--duration-slow) var(--ease-out) backwards;
       animation-delay: #{280ms + $i * 70ms};
     }
   }
 
   .details-grid > * {
-    animation: rise-in var(--duration-slow) var(--ease-out) 520ms both;
+    animation: rise-in var(--duration-slow) var(--ease-out) 520ms backwards;
   }
 
   .chart-card {
@@ -540,7 +545,7 @@
     width: min(45vw, 170px);
     height: min(45vw, 170px);
     border-radius: 50%;
-    animation: pop-in 520ms var(--ease-out) 420ms both;
+    animation: pop-in 520ms var(--ease-out) 420ms backwards;
   }
 
   .chart-legend,
@@ -646,7 +651,7 @@
     min-height: 2px;
     border-radius: 8px 8px 0 0;
     transform-origin: bottom;
-    animation: dashboard-bar-grow 620ms var(--ease-out) both;
+    animation: dashboard-bar-grow 620ms var(--ease-out) backwards;
     transition: height 180ms ease;
   }
 

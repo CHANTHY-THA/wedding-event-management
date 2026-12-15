@@ -8,7 +8,7 @@
   padding: 20px;
   background: rgb(25 22 23 / 48%);
   backdrop-filter: blur(2px);
-  animation: fade-in var(--duration-base) ease both;
+  animation: fade-in var(--duration-base) ease backwards;
 }
 
 .invite-link-dialog {
@@ -20,7 +20,7 @@
   background: linear-gradient(145deg, #fffaf1, #fff 72%);
   box-shadow: 0 22px 70px rgb(25 22 23 / 25%);
   text-align: center;
-  animation: pop-in 320ms var(--ease-out) both;
+  animation: pop-in 320ms var(--ease-out) backwards;
 }
 
 .invite-link-close {

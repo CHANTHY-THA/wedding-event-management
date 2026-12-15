@@ -19,7 +19,7 @@
     background: #fff;
     box-shadow: 0 6px 18px rgb(39 25 29 / 17%);
     transform-origin: top right;
-    animation: pop-in var(--duration-base) var(--ease-out) both;
+    animation: pop-in var(--duration-base) var(--ease-out) backwards;
   }
 
   .event-menu-option {
@@ -67,7 +67,7 @@
     place-items: center;
     padding: 20px;
     background: rgb(35 25 29 / 42%);
-    animation: fade-in var(--duration-base) ease both;
+    animation: fade-in var(--duration-base) ease backwards;
   }
 
   .event-dialog {
@@ -80,7 +80,7 @@
     border-radius: 20px;
     background: #fff;
     box-shadow: 0 14px 40px rgb(39 25 29 / 22%);
-    animation: pop-in var(--duration-base) var(--ease-out) both;
+    animation: pop-in var(--duration-base) var(--ease-out) backwards;
 
     h2 {
       margin: 0 36px 8px 0;
