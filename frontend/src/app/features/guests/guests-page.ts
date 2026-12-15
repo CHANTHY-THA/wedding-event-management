@@ -7,7 +7,7 @@ import { Guest } from '../../core/wedding.models';
 import { GuestFormDialog } from '../../shared/guest-form-dialog/guest-form-dialog';
 import { GuestInviteDialog } from './guest-invite-dialog';
 import { GuestTicketDialog } from './guest-ticket-dialog';
-import { parseGuestCsv } from '../../shared/utils/guest-csv';
+import { guestsToCsv, parseGuestCsv } from '../../shared/utils/guest-csv';
 import { filterGuests, RsvpFilter } from '../../shared/utils/guests';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
@@ -87,6 +87,13 @@ export class GuestsPage implements OnInit {
     return this.filteredGuests().slice(start, start + this.pageSize());
   });
   protected readonly selectedCount = computed(() => this.selectedGuestIds().size);
+  /** What "Export CSV" downloads: the ticked guests, or else everything matching the filters. */
+  protected readonly exportGuests = computed(() => {
+    const selected = this.selectedGuestIds();
+    return selected.size
+      ? this.guestList().filter((guest) => selected.has(guest.id))
+      : this.filteredGuests();
+  });
   protected readonly allVisibleSelected = computed(
     () =>
       this.visibleGuests().length > 0 &&
@@ -343,6 +350,27 @@ export class GuestsPage implements OnInit {
     } catch {
       this.toast.show('Could not update check-in. Please try again.', 'danger');
     }
+  }
+
+  /** Downloads the ticked guests (or all guests matching the filters) as a CSV for Excel. */
+  protected exportCsv(): void {
+    const guests = this.exportGuests();
+    if (!guests.length) {
+      this.toast.show('No guests to export.', 'danger');
+      return;
+    }
+    const origin = this.document.defaultView?.location.origin ?? '';
+    // A byte-order mark makes Excel read the file as UTF-8, so Khmer names stay readable.
+    const blob = new Blob(['﻿', guestsToCsv(guests, origin)], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = this.document.createElement('a');
+    link.href = url;
+    link.download = `guests-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    this.toast.show(`${guests.length} guests exported`, 'info');
   }
 
   protected async importCsv(event: Event): Promise<void> {

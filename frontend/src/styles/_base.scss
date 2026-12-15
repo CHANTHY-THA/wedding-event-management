@@ -2,7 +2,10 @@
 
 :root {
   // Typography
-  --font-sans: 'Inter', 'Noto Sans Khmer', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  // Inter for Latin text; Kantumruy Pro (made for app screens) for Khmer. Noto Sans Khmer is
+  // only a fallback for devices that already have it.
+  --font-sans:
+    'Inter', 'Kantumruy Pro', 'Noto Sans Khmer', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-serif: 'Cormorant Garamond', 'Noto Serif Khmer', Georgia, serif;
 
   // Surfaces
@@ -58,6 +61,50 @@
 html {
   min-width: 300px;
   scroll-behavior: smooth;
+  // Keep room for the scrollbar even when it hides, so the page never shifts sideways
+  // (e.g. when a dialog opens and the page behind stops scrolling).
+  scrollbar-gutter: stable;
+}
+
+// While any dialog or overlay is open, the page behind doesn't scroll and shows no scrollbar.
+html:has(
+  .modal-backdrop,
+  .invite-link-backdrop,
+  .ticket-backdrop,
+  .event-dialog-backdrop,
+  .label-manager-backdrop,
+  .lightbox
+) {
+  overflow: hidden;
+}
+
+// Scrollbars: thin and soft everywhere (page, tables, dialogs), darker on hover.
+* {
+  scrollbar-color: #cdc7ca transparent;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #cdc7ca padding-box;
+
+  &:hover {
+    background-color: #a9a2a6;
+  }
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 body {

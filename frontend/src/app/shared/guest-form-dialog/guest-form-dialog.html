@@ -25,7 +25,9 @@
       </button>
     </header>
 
-    <form class="guest-form" [attr.aria-busy]="isSaving()" (ngSubmit)="submit()">
+    <!-- novalidate: our own translated "Please enter a name." replaces the browser's
+         English-only tooltip for the required Name field. -->
+    <form class="guest-form" novalidate [attr.aria-busy]="isSaving()" (submit)="submit($event)">
       <!-- A div scrolls (a fieldset can't shrink inside a flex column); the fieldset lays out the fields. -->
       <div class="guest-form-body" (focusin)="revealField($event)">
         <fieldset class="guest-form-fields" [class.is-saving]="isSaving()" [disabled]="isSaving()">
@@ -241,6 +243,68 @@
                 </select>
               }
             </div>
+          </div>
+
+          <!-- Phone -->
+          <div class="field">
+            <label class="field-label" for="guest-phone">
+              {{ 'Phone' | t }} <span class="optional-mark">({{ 'optional' | t }})</span>
+            </label>
+            <input
+              id="guest-phone"
+              class="field-input"
+              type="tel"
+              inputmode="tel"
+              autocomplete="off"
+              enterkeyhint="next"
+              maxlength="40"
+              [placeholder]="'e.g. 012 345 678' | t"
+              [value]="draft().phone"
+              (input)="updateText('phone', $event)"
+              (keydown.enter)="focusNext($event, 'guest-party-size')"
+            />
+          </div>
+
+          <!-- Invited guests: how many people this invitation covers (limits the RSVP). -->
+          <div class="field">
+            <label class="field-label" for="guest-party-size">{{ 'Invited guests' | t }}</label>
+            <div class="stepper">
+              <button
+                class="stepper-button"
+                type="button"
+                [attr.aria-label]="('Decrease' | t) + ' ' + ('Invited guests' | t)"
+                [disabled]="draft().partySize <= MIN_PARTY"
+                (click)="stepPartySize(-1)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg>
+              </button>
+              <input
+                id="guest-party-size"
+                class="stepper-input"
+                type="number"
+                inputmode="numeric"
+                [min]="MIN_PARTY"
+                [max]="MAX_PARTY"
+                [value]="draft().partySize"
+                (change)="setPartySize($event)"
+              />
+              <button
+                class="stepper-button"
+                type="button"
+                [attr.aria-label]="('Increase' | t) + ' ' + ('Invited guests' | t)"
+                [disabled]="draft().partySize >= MAX_PARTY"
+                (click)="stepPartySize(1)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
+              </button>
+            </div>
+            <p class="field-hint">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5M12 8h.01" />
+              </svg>
+              {{ 'Including the guest. Limits how many can reply as attending.' | t }}
+            </p>
           </div>
 
           <!-- Notes -->

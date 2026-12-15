@@ -1,4 +1,5 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { loadInvitationFonts } from '../../core/fonts';
 import { Component, computed, effect, inject, PLATFORM_ID, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MAX_GALLERY_PHOTOS, WeddingDataService } from '../../core/wedding-data.service';
@@ -58,6 +59,8 @@ export class InvitationsPage {
   protected readonly copyMessage = signal('');
 
   constructor() {
+    // The invitation preview card and the design dialog use the invitation fonts.
+    loadInvitationFonts(inject(DOCUMENT));
     effect((onCleanup) => {
       const url = this.invitation().musicUrl;
       if (!url) {

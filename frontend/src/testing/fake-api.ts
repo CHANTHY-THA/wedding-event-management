@@ -118,6 +118,16 @@ export class FakeApi {
     const body = (request.body ?? {}) as Record<string, unknown>;
     let match: RegExpMatchArray | null;
 
+    // Same rule as the real API (requireJsonForWrites): every change must be sent as JSON.
+    // A request without a body (e.g. a bare http.delete) has no JSON Content-Type → 415.
+    const contentType = request.headers.get('Content-Type') ?? request.detectContentTypeHeader();
+    if (
+      !['GET', 'HEAD', 'OPTIONS'].includes(request.method) &&
+      !contentType?.startsWith('application/json')
+    ) {
+      return fail(415, 'Send the request as JSON.');
+    }
+
     if (route === 'POST /api/auth/login') {
       return this.login(String(body['email'] ?? ''), String(body['password'] ?? ''));
     }

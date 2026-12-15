@@ -9,13 +9,14 @@ $field-border: #e7e4e6;
 $field-border-hover: #d6d1d4;
 $placeholder: #8b878e;
 
-$control: 48px; // fields and main buttons
-$control-sm: 34px; // Manage buttons, tag chips, small icon buttons
-$radius-card: 28px;
+// Same scale as the guests page behind it (14px text, compact controls).
+$control: 42px; // fields and main buttons
+$control-sm: 30px; // Manage buttons, tag chips, small icon buttons
+$radius-card: 24px;
 
-$text-title: 22px;
-$text-body: 15px; // labels, inputs, buttons
-$text-small: 13.5px; // hints, Manage buttons, chips, errors
+$text-title: 20px;
+$text-body: 14px; // labels, inputs, buttons
+$text-small: 13px; // hints, Manage buttons, chips, errors
 
 $ease: var(--ease-out);
 $fast: 150ms;
@@ -27,7 +28,7 @@ $fast: 150ms;
 
 .guest-form-panel {
   display: flex;
-  width: min(100%, 820px);
+  width: min(100%, 760px);
   max-height: calc(100dvh - 40px);
   flex-direction: column;
   overflow: hidden;
@@ -265,7 +266,7 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
 
 .field-textarea {
   height: auto;
-  min-height: 104px;
+  min-height: 92px;
   padding: 13px 20px;
   border-radius: 22px;
   line-height: 1.55;
@@ -346,6 +347,102 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
   }
 }
 
+// Invited guests: [ − ]  3  [ + ] in one pill, same height as the other fields.
+.stepper {
+  display: flex;
+  height: $control;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid $field-border;
+  border-radius: 999px;
+  background: $field-bg;
+  transition:
+    border-color $fast ease,
+    box-shadow $fast ease,
+    background $fast ease;
+
+  &:hover:not(:focus-within) {
+    border-color: $field-border-hover;
+  }
+
+  &:focus-within {
+    border-color: $accent;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 3px $accent-soft;
+  }
+}
+
+.stepper-button {
+  display: grid;
+  width: $control-sm;
+  height: $control-sm;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgb(35 25 30 / 10%);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition:
+    background $fast ease,
+    transform $fast $ease,
+    opacity $fast ease;
+
+  &:hover:not(:disabled) {
+    background: #fff5f7;
+    color: $accent;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 3px $accent-soft;
+    outline: 0;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2;
+  }
+}
+
+.stepper-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: $text-body;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+  -moz-appearance: textfield;
+
+  &::-webkit-inner-spin-button,
+  &::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+  }
+
+  &:focus {
+    outline: 0;
+  }
+}
+
 // Text field with a small round action inside its right edge (new group entry).
 .field-with-action {
   position: relative;
@@ -357,7 +454,7 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
   .field-action {
     position: absolute;
     top: 50%;
-    right: 7px;
+    right: 6px;
     transform: translateY(-50%);
   }
 }
@@ -617,6 +714,8 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
   font: inherit;
   font-size: $text-body;
   font-weight: 600;
+  // A label on two lines looks broken; keep it on one.
+  white-space: nowrap;
   transition:
     background $fast ease,
     border-color $fast ease,
@@ -772,17 +871,17 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
 
   .manage-button,
   .icon-button {
-    min-height: 40px;
+    min-height: 36px;
   }
 
   // Keep the two-column rows level with the taller Manage button.
   .field-label-row,
   .field > .field-label {
-    min-height: 40px;
+    min-height: 36px;
   }
 
   .icon-button {
-    width: 40px;
+    width: 36px;
   }
 }
 
@@ -917,6 +1016,20 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
     width: 100%;
     grid-auto-columns: minmax(0, 1fr);
     gap: 10px;
+  }
+
+  // Half the screen each: tighter padding leaves room for the label.
+  .action-button {
+    gap: 6px;
+    padding: 0 12px;
+  }
+}
+
+// Narrow phones (≤ 420px): drop the ✓ / × icons so "Save changes" / "រក្សាទុកការកែប្រែ"
+// fit on one line. The red and white buttons are still easy to tell apart.
+@media (max-width: 420px) {
+  .action-button svg {
+    display: none;
   }
 }
 
