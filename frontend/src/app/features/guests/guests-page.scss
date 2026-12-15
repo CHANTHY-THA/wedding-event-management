@@ -43,31 +43,6 @@
   font-weight: 600;
 }
 
-.inline-add-guest {
-  display: inline-flex;
-  min-height: 29px;
-  align-items: center;
-  gap: 5px;
-  margin-left: 7px;
-  padding: 0 10px;
-  border: 1px solid #e3dfe2;
-  border-radius: 999px;
-  background: #fff;
-  color: #66616b;
-  cursor: pointer;
-  font-size: 11px;
-  transition:
-    border-color 150ms ease,
-    color 150ms ease,
-    background 150ms ease;
-}
-
-.inline-add-guest:hover {
-  border-color: #e8b8c2;
-  background: #fff7f8;
-  color: #c91435;
-}
-
 .csv-actions {
   display: grid;
   flex: none;
@@ -266,6 +241,9 @@
 }
 
 .guest-table-scroll {
+  // Contains absolutely positioned children (e.g. the visually-hidden "Actions" header)
+  // so they scroll with the table instead of widening the whole page on phones.
+  position: relative;
   overflow-x: auto;
   border: 1px solid #e6e3e5;
   border-radius: 16px;
@@ -284,20 +262,18 @@
   height: 17px;
   accent-color: #c91435;
 }
+// Name takes the remaining width; the others are sized to their content.
 .guest-name-column {
-  width: 180px;
-}
-.guest-nickname-column {
-  width: 180px;
+  width: auto;
 }
 .guest-group-column {
-  width: 130px;
+  width: 170px;
 }
 .guest-tags-column {
-  width: 90px;
+  width: 230px;
 }
 .guest-status-column {
-  width: 105px;
+  width: 130px;
 }
 .guest-wish-column,
 .guest-note-column {
@@ -346,12 +322,44 @@
   align-items: center;
   gap: 10px;
 }
-.guest-identity > strong {
+.guest-identity-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.guest-name-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+.guest-name-line > strong {
   overflow: hidden;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+// Nickname / English name: secondary, under the name.
+.guest-nickname {
+  overflow: hidden;
+  margin: 0;
+  color: #77727a;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+// Which language the guest's invitation opens in.
+.guest-language-badge {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid #e3dfe2;
+  border-radius: 6px;
+  color: #77727a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 .guest-avatar {
   display: grid;
@@ -377,25 +385,35 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+// At most two tags in a row, then "+N" (full list in its tooltip).
 .guest-tag-list {
   display: flex;
+  min-width: 0;
   max-width: 100%;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
 }
 .guest-tag {
-  max-width: 100%;
+  min-width: 0;
+  max-width: 110px;
+  flex: 0 1 auto;
   overflow: hidden;
-  padding: 4px 8px;
+  padding: 5px 10px;
   border-radius: 999px;
   background: #e9f0ff;
   color: #315edb;
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.guest-tag-more {
+  flex: none;
+  background: #f0eef1;
+  color: #68636d;
+  font-weight: 600;
+}
 .muted-value {
-  color: #77727a;
+  color: #b3aeb5;
 }
 .guest-status {
   display: inline-flex;
@@ -453,14 +471,15 @@
   color: #c91435;
   transform: translateY(-1px);
 }
+// Invite: soft red outline at rest, solid red on hover, so a long list isn't a wall of red.
 .guest-invite-button {
-  border-color: #c91435;
-  background: #c91435;
-  color: white;
+  border-color: #f0c4cc;
+  background: #fff7f8;
+  color: #c91435;
 }
 .guest-invite-button:hover {
-  border-color: #aa102d;
-  background: #aa102d;
+  border-color: #c91435;
+  background: #c91435;
   color: white;
 }
 .guest-invite-button svg,
@@ -584,10 +603,24 @@
   }
 
   .guest-table {
+    min-width: 640px;
+  }
+
+  .guest-group-column {
+    width: 150px;
+  }
+
+  .guest-tags-column {
+    width: 170px;
+  }
+}
+
+// Narrow tablets: drop the tags column (still visible in each guest's details).
+@media (max-width: 860px) and (min-width: 641px) {
+  .guest-table {
     min-width: 520px;
   }
 
-  .guest-group-column,
   .guest-tags-column {
     display: none;
   }
@@ -635,25 +668,111 @@
     margin-left: auto;
   }
 
-  .guest-table {
-    min-width: 500px;
+  // ---- Phone: one card per guest instead of a sideways-scrolling table ----
+  .guest-table-scroll {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
   }
 
-  .guest-nickname-column {
+  .guest-table,
+  .guest-table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .guest-table thead {
     display: none;
   }
 
-  .guest-name-column {
+  .guest-table tbody tr {
+    // [checkbox] [name ......... status]
+    //            [group] [tags ........]
+    //            [          actions    ]
+    display: grid;
+    grid-template-areas:
+      'select name name status'
+      '. group tags tags'
+      '. actions actions actions';
+    grid-template-columns: 28px auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 8px;
+    margin-bottom: 10px;
+    padding: 14px 12px;
+    border: 1px solid #e6e3e5;
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  .guest-table td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .guest-table .guest-select-column {
     width: auto;
+    grid-area: select;
+    align-self: start;
+    padding-top: 10px;
   }
 
-  .guest-status-column {
-    width: 100px;
+  .guest-table .guest-name-column {
+    min-width: 0;
+    grid-area: name;
   }
 
-  .guest-actions-heading,
-  .guest-actions-cell {
-    width: 140px;
+  .guest-table .guest-status-column {
+    width: auto;
+    grid-area: status;
+    align-self: start;
+    padding-top: 6px;
+  }
+
+  .guest-table .guest-group-column {
+    width: auto;
+    min-width: 0;
+    grid-area: group;
+  }
+
+  .guest-table .guest-tags-column {
+    display: block;
+    width: auto;
+    min-width: 0;
+    grid-area: tags;
+  }
+
+  // Empty group/tags: nothing to show on a card.
+  .guest-table .guest-group-column .muted-value,
+  .guest-table .guest-tags-column .muted-value {
+    display: none;
+  }
+
+  .guest-table .guest-wish-column,
+  .guest-table .guest-note-column {
+    display: none;
+  }
+
+  .guest-table .guest-actions-cell {
+    display: flex;
+    width: auto;
+    grid-area: actions;
+    justify-content: flex-end;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px dashed #ece8eb;
+  }
+
+  .guest-invite-button,
+  .guest-invitation-button {
+    width: 40px;
+    height: 40px;
+    margin-left: 0;
+  }
+
+  .guest-table tbody tr:has(.empty-state) {
+    display: block;
+    text-align: center;
   }
 
   .guest-table-footer {

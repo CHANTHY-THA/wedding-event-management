@@ -11,6 +11,7 @@
 }
 
 .table-wrap {
+  position: relative; // keep absolutely positioned children inside the scroll area
   overflow-x: auto;
 }
 

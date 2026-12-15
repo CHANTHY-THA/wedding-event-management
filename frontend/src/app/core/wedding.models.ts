@@ -1,5 +1,11 @@
 export type RsvpStatus = 'Confirmed' | 'Pending' | 'Declined';
 
+/** The language a guest's invitation opens in; '' follows the app default. */
+export type GuestLanguage = '' | 'en' | 'km';
+
+/** Guest labels that can be renamed or removed across the whole list. */
+export type GuestLabelKind = 'group' | 'tag';
+
 export interface Guest {
   id: number;
   invitationToken: string;
@@ -21,6 +27,7 @@ export interface Guest {
   mealChoice: string;
   wish?: string;
   note?: string;
+  language?: GuestLanguage;
   /** ISO timestamp of the latest RSVP response, if any. */
   respondedAt?: string;
   /** ISO timestamp when this guest was disabled, or null while active. */
@@ -43,6 +50,7 @@ export interface NewGuest {
   tags: string[];
   wish?: string;
   note?: string;
+  language?: GuestLanguage;
 }
 
 export interface GuestRsvp {
@@ -63,7 +71,10 @@ export interface PublicInvitation {
     mapUrl: string;
     programAgenda: ProgramAgendaDay[];
   } | null;
-  guest: Pick<Guest, 'name' | 'partySize' | 'rsvp' | 'attendingCount' | 'mealChoice' | 'wish'>;
+  guest: Pick<
+    Guest,
+    'name' | 'partySize' | 'rsvp' | 'attendingCount' | 'mealChoice' | 'wish' | 'language'
+  >;
 }
 
 export interface ScheduleItem {

@@ -19,9 +19,6 @@
           />
         </svg>
         <strong>{{ invitedCount() }}</strong> {{ 'invited guests' | t }}
-        <button class="inline-add-guest" type="button" (click)="openAddForm()">
-          <span aria-hidden="true">+</span> {{ 'Add guests' | t }}
-        </button>
       </p>
     </div>
     <div class="csv-actions">
@@ -41,7 +38,9 @@
           />
         </label>
       </div>
-      <small class="csv-hint">{{ 'Save Excel files as CSV UTF-8 to preserve Khmer names.' | t }}</small>
+      <small class="csv-hint">{{
+        'Save Excel files as CSV UTF-8 to preserve Khmer names.' | t
+      }}</small>
     </div>
   </header>
 
@@ -157,7 +156,7 @@
           stroke-width="1.8"
           aria-hidden="true"
         >
-          <path d="M8 8h12v12H8zM4 16V4h12" />
+          <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5" />
         </svg>
       </button>
 
@@ -213,8 +212,7 @@
               }
             </th>
             <th scope="col" class="guest-name-column">{{ 'Name' | t }}</th>
-            <th scope="col" class="guest-nickname-column">{{ 'Nickname Or English Name' | t }}</th>
-            <th scope="col" class="guest-group-column">{{ 'Groups' | t }}</th>
+            <th scope="col" class="guest-group-column">{{ 'Group' | t }}</th>
             <th scope="col" class="guest-tags-column">{{ 'Tags' | t }}</th>
             <th scope="col" class="guest-status-column">{{ 'Status' | t }}</th>
             <th scope="col" class="guest-wish-column">{{ 'Wish' | t }}</th>
@@ -240,25 +238,46 @@
               <td class="guest-name-column">
                 <div class="guest-identity">
                   <span class="guest-avatar" aria-hidden="true">{{ guest.initials }}</span>
-                  <strong>{{ guest.name }}</strong>
+                  <span class="guest-identity-text">
+                    <span class="guest-name-line">
+                      <strong>{{ guest.name }}</strong>
+                      @if (guest.language) {
+                        <span
+                          class="guest-language-badge"
+                          [title]="'Invitation opens in' | t"
+                          [attr.aria-label]="
+                            ('Invitation opens in' | t) +
+                            ' ' +
+                            ((guest.language === 'km' ? 'Khmer' : 'English') | t)
+                          "
+                          >{{ guest.language === 'km' ? 'KM' : 'EN' }}</span
+                        >
+                      }
+                    </span>
+                    @if (guest.nickname) {
+                      <small class="guest-nickname">{{ guest.nickname }}</small>
+                    }
+                  </span>
                 </div>
               </td>
-              <td class="guest-nickname-column">
-                {{ guest.nickname || ('N/A' | t) }}
-              </td>
               <td class="guest-group-column">
-                @if (guest.group) {
-                  <span class="guest-group-pill">{{ guest.group }}</span>
+                @if (guest.group && guest.group !== 'New invitation') {
+                  <span class="guest-group-pill" [title]="guest.group">{{ guest.group }}</span>
                 } @else {
                   <span class="muted-value">—</span>
                 }
               </td>
               <td class="guest-tags-column">
                 <div class="guest-tag-list">
-                  @for (tag of guest.tags; track tag) {
-                    <span class="guest-tag">{{ tag }}</span>
+                  @for (tag of guest.tags.slice(0, 2); track tag) {
+                    <span class="guest-tag" [title]="tag">{{ tag }}</span>
                   } @empty {
                     <span class="muted-value">—</span>
+                  }
+                  @if (guest.tags.length > 2) {
+                    <span class="guest-tag guest-tag-more" [title]="guest.tags.slice(2).join(', ')"
+                      >+{{ guest.tags.length - 2 }}</span
+                    >
                   }
                 </div>
               </td>
@@ -268,10 +287,18 @@
                 </span>
               </td>
               <td class="guest-wish-column">
-                <span class="guest-table-text">{{ guest.wish || ('N/A' | t) }}</span>
+                @if (guest.wish) {
+                  <span class="guest-table-text" [title]="guest.wish">{{ guest.wish }}</span>
+                } @else {
+                  <span class="muted-value">—</span>
+                }
               </td>
               <td class="guest-note-column">
-                <span class="guest-table-text">{{ guest.note || ('N/A' | t) }}</span>
+                @if (guest.note) {
+                  <span class="guest-table-text" [title]="guest.note">{{ guest.note }}</span>
+                } @else {
+                  <span class="muted-value">—</span>
+                }
               </td>
               <td class="guest-actions-cell">
                 @if (statusFilter() === 'disabled') {
@@ -353,7 +380,7 @@
           } @empty {
             <tr>
               <!-- CHANGED: say "Loading" while the list loads, instead of "No guests found" -->
-              <td class="empty-state" colspan="9">
+              <td class="empty-state" colspan="8">
                 @if (loading()) {
                   <span class="loading-spinner" aria-hidden="true"></span>
                   {{ 'Loading guests…' | t }}

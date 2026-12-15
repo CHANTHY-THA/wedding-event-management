@@ -296,10 +296,12 @@ export async function findInvitation(db: Db, token: string) {
     attendingCount: number;
     mealChoice: string;
     wish: string;
+    language: "" | "en" | "km";
   }>(
     `SELECT w.id AS "weddingId", w.active_template_id AS "templateId",
             w.invitation_settings AS settings, g.name, g.party_size AS "partySize",
-            g.rsvp, g.attending_count AS "attendingCount", g.meal_choice AS "mealChoice", g.wish
+            g.rsvp, g.attending_count AS "attendingCount", g.meal_choice AS "mealChoice", g.wish,
+            g.language
        FROM guests g JOIN weddings w ON w.id = g.wedding_id
       WHERE g.invitation_token = $1 AND g.disabled_at IS NULL`,
     [token],
@@ -328,6 +330,7 @@ export async function findInvitation(db: Db, token: string) {
       attendingCount: invitation.attendingCount,
       mealChoice: invitation.mealChoice,
       wish: invitation.wish,
+      language: invitation.language,
     },
   };
 }

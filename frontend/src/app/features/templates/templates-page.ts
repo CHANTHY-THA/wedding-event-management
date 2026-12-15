@@ -50,7 +50,7 @@ export class TemplatesPage {
 
   constructor() {
     void this.store.load();
-    void this.data.loadGuests();
+    void this.data.ensureGuestsLoaded();
   }
 
   protected reload(): void {

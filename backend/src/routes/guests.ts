@@ -7,6 +7,8 @@ import {
   guestView,
   listGuests,
   parseGuestInput,
+  parseGuestLabelChange,
+  renameGuestLabel,
   restoreGuest,
   toggleCheckIn,
   updateGuest,
@@ -62,6 +64,16 @@ export function guestRoutes(db: Db): Router {
     res.json({
       disabled: await disableGuests(db, currentUser(res)!.weddingId, ids),
     });
+  });
+
+  /** Renames a group or tag on every guest, or removes it when `to` is empty. */
+  router.post("/guests/labels", manager, async (req, res) => {
+    const rows = await renameGuestLabel(
+      db,
+      currentUser(res)!.weddingId,
+      parseGuestLabelChange(req.body),
+    );
+    res.json(rows.map(guestView));
   });
 
   router.put("/guests/:id", manager, async (req, res) => {

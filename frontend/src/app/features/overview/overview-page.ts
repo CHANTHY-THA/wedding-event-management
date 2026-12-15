@@ -83,6 +83,13 @@ export class OverviewPage {
       .map((guest) => ({ guest, ago: timeAgo(guest.respondedAt!, this.now) })),
   );
 
+  constructor() {
+    // Sign-in already starts these; calling them here also covers a direct page load or a
+    // refresh, and costs nothing once the data is in (each loads at most once).
+    void this.data.ensureGuestsLoaded();
+    void this.data.ensureBudgetLoaded();
+  }
+
   protected percentOfInvited(count: number): number {
     const invited = this.invitedCount();
     return invited ? Math.round((count / invited) * 100) : 0;
