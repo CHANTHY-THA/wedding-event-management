@@ -259,27 +259,30 @@ async function loadProgramAgendas(
   if (!eventIds.length) {
     return agendas;
   }
-  const days = await db.query<AgendaDayRow>(
-    `SELECT event_id AS "eventId", day_index AS "dayIndex", event_date::text AS date
-       FROM wedding_event_agenda_days
-      WHERE wedding_id = $1 AND event_id = ANY($2::text[])
-      ORDER BY event_id, day_index`,
-    [weddingId, eventIds],
-  );
+  // Independent reads: run them together (one round trip instead of two on a remote database).
+  const [days, programs] = await Promise.all([
+    db.query<AgendaDayRow>(
+      `SELECT event_id AS "eventId", day_index AS "dayIndex", event_date::text AS date
+         FROM wedding_event_agenda_days
+        WHERE wedding_id = $1 AND event_id = ANY($2::text[])
+        ORDER BY event_id, day_index`,
+      [weddingId, eventIds],
+    ),
+    db.query<AgendaProgramRow>(
+      `SELECT event_id AS "eventId", day_index AS "dayIndex",
+              program_index AS "programIndex", name, time
+         FROM wedding_event_agenda_items
+        WHERE wedding_id = $1 AND event_id = ANY($2::text[])
+        ORDER BY event_id, day_index, program_index`,
+      [weddingId, eventIds],
+    ),
+  ]);
   for (const day of days) {
     const agenda = agendas.get(day.eventId) ?? [];
     agenda.push({ date: day.date, programs: [] });
     agendas.set(day.eventId, agenda);
   }
 
-  const programs = await db.query<AgendaProgramRow>(
-    `SELECT event_id AS "eventId", day_index AS "dayIndex",
-            program_index AS "programIndex", name, time
-       FROM wedding_event_agenda_items
-      WHERE wedding_id = $1 AND event_id = ANY($2::text[])
-      ORDER BY event_id, day_index, program_index`,
-    [weddingId, eventIds],
-  );
   for (const program of programs) {
     const day = agendas.get(program.eventId)?.[program.dayIndex];
     if (!day) {

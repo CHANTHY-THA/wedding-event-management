@@ -227,6 +227,72 @@ describe("guest list API", () => {
       .expect(400);
   });
 
+  it("saves the invitation language and shows it on the public invitation", async () => {
+    const agent = await api.signIn();
+    const created = (
+      await agent.post("/api/guests").send({ name: "Sok Dara", language: "km" }).expect(201)
+    ).body;
+    expect(created.language).toBe("km");
+
+    const publicResponse = await request(api.app)
+      .get(`/api/public/invitations/${created.invitationToken}`)
+      .expect(200);
+    expect(publicResponse.body.guest.language).toBe("km");
+
+    const defaulted = (
+      await agent.post("/api/guests").send({ name: "No Language" }).expect(201)
+    ).body;
+    expect(defaulted.language).toBe("");
+
+    await agent.post("/api/guests").send({ name: "Bad", language: "fr" }).expect(400);
+  });
+
+  it("renames and deletes groups and tags across guests", async () => {
+    const agent = await api.signIn();
+    const make = (name: string, group: string, tags: string[]) =>
+      agent.post("/api/guests").send({ name, group, tags }).expect(201);
+    const one = (await make("One", "Work", ["VIP", "Team"])).body;
+    const two = (await make("Two", "Work", ["Team", "Old friends"])).body;
+    const other = (await make("Other", "Family", ["VIP"])).body;
+    const find = async (id: number) => {
+      const { body } = await agent.get("/api/guests").expect(200);
+      return body.find((guest: { id: number }) => guest.id === id);
+    };
+
+    // Rename a group: only guests in that group change
+    const renamed = await agent
+      .post("/api/guests/labels")
+      .send({ kind: "group", from: "Work", to: "CKSN team" })
+      .expect(200);
+    expect(renamed.body).toHaveLength(2);
+    expect((await find(one.id)).group).toBe("CKSN team");
+    expect((await find(other.id)).group).toBe("Family");
+
+    // Rename a tag onto one a guest already has: the two merge, nothing is duplicated
+    await agent
+      .post("/api/guests/labels")
+      .send({ kind: "tag", from: "Old friends", to: "Team" })
+      .expect(200);
+    expect((await find(two.id)).tags).toEqual(["Team"]);
+
+    // Delete a tag
+    await agent.post("/api/guests/labels").send({ kind: "tag", from: "VIP", to: "" }).expect(200);
+    expect((await find(one.id)).tags).toEqual(["Team"]);
+    expect((await find(other.id)).tags).toEqual([]);
+
+    // Delete a group
+    await agent.post("/api/guests/labels").send({ kind: "group", from: "Family" }).expect(200);
+    expect((await find(other.id)).group).toBe("");
+
+    // Bad requests
+    await agent.post("/api/guests/labels").send({ kind: "side", from: "x" }).expect(400);
+    await agent.post("/api/guests/labels").send({ kind: "tag", from: "" }).expect(400);
+    await request(api.app)
+      .post("/api/guests/labels")
+      .send({ kind: "tag", from: "Team", to: "X" })
+      .expect(401);
+  });
+
   it("imports multiple guests and disables them in one request", async () => {
     const agent = await api.signIn();
     const details = ["Jamie Lee", "Alex Morgan"].map((name) => ({

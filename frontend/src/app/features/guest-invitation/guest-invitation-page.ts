@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -67,15 +68,14 @@ const CALENDAR_MONTHS_KM = [
 
 /** "2026-12-25T02:00:00.000Z" -> "20261225T020000Z", the format calendars expect. */
 const toCalendarStamp = (ms: number): string =>
-  new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  new Date(ms)
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}/, '');
 
 /** Escapes text for an .ics file. */
 const icsEscape = (text: string): string =>
-  text
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n');
+  text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 
 /** How long the calendar entry lasts. Change this to match your programme. */
 const CALENDAR_DURATION_HOURS = 4;
@@ -102,7 +102,7 @@ const safeLink = (url: string | undefined): string => {
     LanguageToggle,
     NgTemplateOutlet,
     PhotoLightbox,
-    QrCode
+    QrCode,
   ],
   templateUrl: './guest-invitation-page.html',
 })
@@ -241,10 +241,10 @@ export class GuestInvitationPage {
     const title = this.isKhmer()
       ? `ខែ${CALENDAR_MONTHS_KM[month - 1]} ${toKhmerDigits(year)}`
       : new Intl.DateTimeFormat('en-US', {
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }).format(new Date(Date.UTC(year, month - 1, 1)));
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        }).format(new Date(Date.UTC(year, month - 1, 1)));
 
     return {
       title,
@@ -254,9 +254,9 @@ export class GuestInvitationPage {
         return day < 1 || day > daysInMonth
           ? null
           : {
-            label: this.isKhmer() ? toKhmerDigits(day) : String(day),
-            selected: day === weddingDay,
-          };
+              label: this.isKhmer() ? toKhmerDigits(day) : String(day),
+              selected: day === weddingDay,
+            };
       }),
     };
   });
@@ -266,15 +266,12 @@ export class GuestInvitationPage {
     new Date(`${this.details.date}T${this.settings().ceremonyTime}:00+07:00`).getTime(),
   );
 
-
   /** Days, hours, minutes and seconds until the ceremony starts (zeros once it has begun). */
   protected readonly countdown = computed(() => {
     // ✏️ EDIT 2: uses countdownTarget() instead of building a local-time Date.
     //            The NaN guard avoids showing "NaN" if the date or time is missing or invalid.
     const target = this.countdownTarget();
-    let seconds = Number.isNaN(target)
-      ? 0
-      : Math.max(0, Math.floor((target - this.now()) / 1000));
+    let seconds = Number.isNaN(target) ? 0 : Math.max(0, Math.floor((target - this.now()) / 1000));
     const days = Math.floor(seconds / 86_400);
     seconds -= days * 86_400;
     const parts = [
@@ -294,7 +291,7 @@ export class GuestInvitationPage {
   });
 
   /** ✏️ EDIT 4: true once the ceremony start time has passed. Replaces the earlier
-  *  "every value is zero" version, which only matched the exact final second. */
+   *  "every value is zero" version, which only matched the exact final second. */
   protected readonly isCountdownFinished = computed(() => {
     const target = this.countdownTarget();
     return !Number.isNaN(target) && this.now() >= target;
@@ -461,11 +458,34 @@ export class GuestInvitationPage {
         }
       }
     });
+    this.applyGuestLanguage();
     if (this.isBrowser) {
       const timer = setInterval(() => this.now.set(Date.now()), 1000);
       inject(DestroyRef).onDestroy(() => clearInterval(timer));
     }
     this.onWindowScroll();
+  }
+
+  /**
+   * Opens the invitation in the language the couple chose for this guest. The visitor can
+   * still switch; if they don't, their own language comes back when they leave the page
+   * (so a planner previewing a guest's link keeps their app language).
+   */
+  private applyGuestLanguage(): void {
+    const previous = this.locale.language();
+    let applied: 'en' | 'km' | null = null;
+    effect(() => {
+      const language = this.guest()?.language;
+      if (applied === null && (language === 'en' || language === 'km')) {
+        applied = language;
+        untracked(() => this.locale.language.set(language));
+      }
+    });
+    inject(DestroyRef).onDestroy(() => {
+      if (applied !== null && this.locale.language() === applied) {
+        this.locale.language.set(previous);
+      }
+    });
   }
 
   @HostListener('window:scroll')

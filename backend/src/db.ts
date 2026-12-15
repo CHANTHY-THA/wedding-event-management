@@ -22,7 +22,12 @@ export async function connect(config: Pick<Config, 'databaseUrl'>): Promise<Db> 
 }
 
 async function connectPostgres(connectionString: string): Promise<Db> {
-  const pool = new pg.Pool({ connectionString });
+  const pool = new pg.Pool({
+    connectionString,
+    // Opening a connection to a distant database (TLS handshake) costs several round trips,
+    // so keep idle connections for 2 minutes instead of pg's default 10 seconds.
+    idleTimeoutMillis: 120_000,
+  });
   // Hosted databases such as Neon close idle connections. Without a listener, the pool's
   // error event would crash the whole API, so log it and let the pool open a fresh connection.
   pool.on('error', (error) => {

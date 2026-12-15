@@ -17,7 +17,11 @@ export interface GuestInput {
   relationship: string;
   wish: string;
   note: string;
+  language: GuestLanguage;
 }
+
+/** The language a guest's invitation opens in; '' follows the app default. */
+export type GuestLanguage = "" | "en" | "km";
 
 export interface GuestRow {
   id: number;
@@ -38,6 +42,7 @@ export interface GuestRow {
   meal_choice: string;
   wish: string;
   note: string;
+  language: GuestLanguage;
   table_id: number | null;
   invitation_token: string;
   responded_at: Date | string | null;
@@ -46,7 +51,7 @@ export interface GuestRow {
 
 const COLUMNS = `id, name, nickname, guest_group, tags, phone, email, party_size, plus_ones,
   children, side, relationship, rsvp, attending_count, checked_in, meal_choice, wish, note,
-  table_id, invitation_token, responded_at, disabled_at`;
+  language, table_id, invitation_token, responded_at, disabled_at`;
 const MAX_PARTY_SIZE = 20;
 
 function initialsOf(name: string): string {
@@ -81,6 +86,7 @@ export function guestView(row: GuestRow) {
     mealChoice: row.meal_choice,
     wish: row.wish,
     note: row.note,
+    language: row.language,
     tableId: row.table_id,
     invitationToken: row.invitation_token,
     respondedAt: row.responded_at
@@ -167,6 +173,11 @@ export function parseGuestInput(body: unknown): GuestInput {
     throw new HttpError(400, "Email is not valid.");
   }
 
+  const language = input["language"] ?? "";
+  if (language !== "" && language !== "en" && language !== "km") {
+    throw new HttpError(400, "Language must be English, Khmer, or the app default.");
+  }
+
   return {
     name: text(input["name"], "Name", 120, true),
     nickname: text(input["nickname"], "Nickname", 120),
@@ -181,6 +192,7 @@ export function parseGuestInput(body: unknown): GuestInput {
     relationship: text(input["relationship"], "Relationship", 120),
     wish: text(input["wish"], "Wish", 500),
     note: text(input["note"], "Note", 500),
+    language,
   };
 }
 
@@ -213,8 +225,8 @@ export async function createGuest(
   const rows = await db.query<GuestRow>(
     `INSERT INTO guests
        (wedding_id, name, nickname, guest_group, tags, phone, email, party_size, plus_ones,
-        children, side, relationship, wish, note, invitation_token)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        children, side, relationship, wish, note, invitation_token, language)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
      RETURNING ${COLUMNS}`,
     [
       weddingId,
@@ -232,6 +244,7 @@ export async function createGuest(
       input.wish,
       input.note,
       randomUUID().replaceAll("-", ""),
+      input.language,
     ],
   );
   return first(rows);
@@ -262,7 +275,7 @@ export async function updateGuest(
     `UPDATE guests SET
        name = $3, nickname = $4, guest_group = $5, tags = $6::jsonb, phone = $7, email = $8,
        party_size = $9, plus_ones = $10, children = $11, side = $12, relationship = $13,
-       wish = $14, note = $15,
+       wish = $14, note = $15, language = $16,
        attending_count = LEAST(attending_count, $9)
      WHERE id = $1 AND wedding_id = $2 AND disabled_at IS NULL
      RETURNING ${COLUMNS}`,
@@ -282,12 +295,69 @@ export async function updateGuest(
       input.relationship,
       input.wish,
       input.note,
+      input.language,
     ],
   );
   if (!rows.length) {
     throw new HttpError(404, "Guest not found.");
   }
   return first(rows);
+}
+
+export type GuestLabelKind = "group" | "tag";
+
+export interface GuestLabelChange {
+  kind: GuestLabelKind;
+  from: string;
+  /** The new name; empty removes the label from every guest. */
+  to: string;
+}
+
+export function parseGuestLabelChange(body: unknown): GuestLabelChange {
+  if (typeof body !== "object" || body === null) {
+    throw new HttpError(400, "Label details are required.");
+  }
+  const input = body as Record<string, unknown>;
+  const kind = input["kind"];
+  if (kind !== "group" && kind !== "tag") {
+    throw new HttpError(400, "Kind must be group or tag.");
+  }
+  const max = kind === "group" ? 80 : 40;
+  const label = kind === "group" ? "Group" : "Tag";
+  const from = text(input["from"], label, max, true);
+  const to = text(input["to"], label, max);
+  if (from === to) {
+    throw new HttpError(400, "The new name is the same as the old one.");
+  }
+  return { kind, from, to };
+}
+
+/**
+ * Renames a group or tag on every guest of the wedding (disabled ones too), or removes it
+ * when `to` is empty. Renaming a tag onto one a guest already has merges the two.
+ */
+export function renameGuestLabel(
+  db: Db,
+  weddingId: number,
+  change: GuestLabelChange,
+): Promise<GuestRow[]> {
+  if (change.kind === "group") {
+    return db.query<GuestRow>(
+      `UPDATE guests SET guest_group = $3
+        WHERE wedding_id = $1 AND guest_group = $2
+        RETURNING ${COLUMNS}`,
+      [weddingId, change.from, change.to],
+    );
+  }
+  return db.query<GuestRow>(
+    `UPDATE guests SET tags = CASE
+        WHEN $3 = '' OR tags ? $3 THEN tags - $2::text
+        ELSE (tags - $2::text) || jsonb_build_array($3::text)
+      END
+      WHERE wedding_id = $1 AND tags ? $2
+      RETURNING ${COLUMNS}`,
+    [weddingId, change.from, change.to],
+  );
 }
 
 export async function disableGuests(

@@ -152,6 +152,7 @@ export class FakeApi {
               rsvp: guest.rsvp,
               attendingCount: guest.attendingCount,
               mealChoice: guest.mealChoice,
+              language: guest.language ?? '',
             },
           })
         : fail(404, 'Invitation not found.');
@@ -410,6 +411,30 @@ export class FakeApi {
       }
       const created = details.map((entry) => this.createGuest(entry));
       return reply(created, 201);
+    }
+    if (route === 'POST /api/guests/labels') {
+      const kind = body['kind'];
+      const from = typeof body['from'] === 'string' ? body['from'].trim() : '';
+      const to = typeof body['to'] === 'string' ? body['to'].trim() : '';
+      if ((kind !== 'group' && kind !== 'tag') || !from || from === to) {
+        return fail(400, 'Invalid label change.');
+      }
+      const changed: Guest[] = [];
+      this.guests = this.guests.map((guest) => {
+        let next: Guest | null = null;
+        if (kind === 'group' && guest.group === from) {
+          next = { ...guest, group: to };
+        } else if (kind === 'tag' && guest.tags.includes(from)) {
+          const kept = guest.tags.filter((tag) => tag !== from);
+          next = { ...guest, tags: !to || kept.includes(to) ? kept : [...kept, to] };
+        }
+        if (next) {
+          changed.push(next);
+          return next;
+        }
+        return guest;
+      });
+      return reply(changed);
     }
     if (route === 'POST /api/guests/bulk-delete') {
       const ids = body['ids'];
@@ -807,6 +832,7 @@ function parseGuestInput(value: unknown): NewGuest | null {
     tags,
     wish: text('wish'),
     note: text('note'),
+    language: input['language'] === 'en' || input['language'] === 'km' ? input['language'] : '',
   };
 }
 

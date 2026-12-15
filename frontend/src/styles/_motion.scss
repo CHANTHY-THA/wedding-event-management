@@ -96,6 +96,12 @@
   view-transition-name: page;
 }
 
+// A view-transition name creates a stacking context, which would trap open dialogs
+// underneath the fixed sidebar. Drop it while a dialog is open.
+.main-inner:has(.modal-backdrop) {
+  view-transition-name: none;
+}
+
 .events-page,
 .create-page,
 .event-dashboard,

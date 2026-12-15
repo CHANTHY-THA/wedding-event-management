@@ -324,6 +324,7 @@
 }
 
 .gift-table-scroll {
+  position: relative; // keep the visually-hidden "Actions" header inside the scroll area
   overflow-x: auto;
   border: 1px solid #e6e3e5;
   border-radius: 16px;

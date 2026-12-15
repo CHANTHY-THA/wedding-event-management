@@ -20,6 +20,7 @@ import {
   BudgetExpense,
   GiftRecord,
   Guest,
+  GuestLabelKind,
   GuestRsvp,
   GiftGuestOption,
   InvitationSettings,
@@ -40,6 +41,7 @@ import {
   WeddingTask,
 } from './wedding.models';
 
+/** Data kept per event while switching between events. */
 interface WeddingWorkspace {
   guests: Guest[];
   disabledGuests: Guest[];
@@ -98,6 +100,7 @@ export class WeddingDataService {
   readonly guestsLoading = signal(false);
   readonly guestsError = signal('');
   private guestsLoaded = false;
+  private guestsLoadPromise: Promise<void> | null = null;
 
   readonly schedule = signal<ScheduleItem[]>(structuredClone(SEED_SCHEDULE));
   readonly photos = signal<WeddingPhoto[]>(structuredClone(SEED_PHOTOS));
@@ -259,6 +262,12 @@ export class WeddingDataService {
         const firstActiveEvent = events.find((event) => !event.archived);
         this.activeEventId.set('');
         if (firstActiveEvent) {
+          // First load: the data already on screen (e.g. guests that arrived before the
+          // events did) belongs to this event. Without this it was swapped for an empty
+          // workspace, and the dashboard showed 0 guests until the Guests page re-fetched.
+          if (currentWorkspace && !this.workspaceStates.has(firstActiveEvent.id)) {
+            this.workspaceStates.set(firstActiveEvent.id, currentWorkspace);
+          }
           this.activateEvent(firstActiveEvent.id);
         } else {
           this.resetEventWorkspace();
@@ -479,9 +488,7 @@ export class WeddingDataService {
       this.workspaceStates.set(id, this.captureWorkspace());
       if (nextEvent) {
         this.activeEventId.set(nextEvent.id);
-        this.applyWorkspace(
-          this.workspaceStates.get(nextEvent.id) ?? this.emptyWorkspace(),
-        );
+        this.applyWorkspace(this.workspaceStates.get(nextEvent.id) ?? this.emptyWorkspace());
       } else {
         this.activeEventId.set('');
         this.applyWorkspace(this.emptyWorkspace());
@@ -598,21 +605,43 @@ export class WeddingDataService {
     }
   }
 
-  async loadGuests(): Promise<void> {
-    this.guestsLoading.set(true);
+  /**
+   * Fetches the active guest list. Callers at the same moment share one request.
+   * `silent` refreshes data that is already on screen without showing a loading state
+   * (used when re-opening a page). Disabled guests are fetched only when someone opens
+   * that list (`loadDisabledGuests`).
+   */
+  loadGuests(options: { silent?: boolean } = {}): Promise<void> {
+    if (this.guestsLoadPromise) {
+      return this.guestsLoadPromise;
+    }
+    const request = this.fetchGuests(options.silent ?? false);
+    this.guestsLoadPromise = request;
+    void request.finally(() => {
+      if (this.guestsLoadPromise === request) {
+        this.guestsLoadPromise = null;
+      }
+    });
+    return request;
+  }
+
+  private async fetchGuests(silent: boolean): Promise<void> {
+    if (!silent) {
+      this.guestsLoading.set(true);
+    }
     this.guestsError.set('');
     try {
-      const [guests, disabledGuests] = await Promise.all([
-        firstValueFrom(this.http.get<Guest[]>('/api/guests')),
-        firstValueFrom(this.http.get<Guest[]>('/api/guests?disabled=true')),
-      ]);
-      this.guests.set(guests);
-      this.disabledGuests.set(disabledGuests);
+      this.guests.set(await firstValueFrom(this.http.get<Guest[]>('/api/guests')));
       this.guestsLoaded = true;
     } catch {
-      this.guestsError.set('Could not load guests. Please try again.');
+      // A failed background refresh keeps the list on screen; only report a real load failure.
+      if (!silent || !this.guestsLoaded) {
+        this.guestsError.set('Could not load guests. Please try again.');
+      }
     } finally {
-      this.guestsLoading.set(false);
+      if (!silent) {
+        this.guestsLoading.set(false);
+      }
     }
   }
 
@@ -636,6 +665,7 @@ export class WeddingDataService {
     this.guests.set([]);
     this.disabledGuests.set([]);
     this.guestsLoaded = false;
+    this.guestsLoadPromise = null;
     this.guestsError.set('');
   }
 
@@ -776,6 +806,17 @@ export class WeddingDataService {
     this.gifts.update((gifts) =>
       gifts.map((gift) => (gift.guestId === saved.id ? { ...gift, giverName: saved.name } : gift)),
     );
+  }
+
+  /** Renames a group or tag on every guest (active and disabled); an empty `to` removes it. */
+  async renameGuestLabel(kind: GuestLabelKind, from: string, to: string): Promise<void> {
+    const changed = await firstValueFrom(
+      this.http.post<Guest[]>('/api/guests/labels', { kind, from, to }),
+    );
+    const byId = new Map(changed.map((guest) => [guest.id, guest]));
+    const merge = (guests: Guest[]) => guests.map((guest) => byId.get(guest.id) ?? guest);
+    this.guests.update(merge);
+    this.disabledGuests.update(merge);
   }
 
   async disableGuests(ids: ReadonlySet<number>): Promise<void> {

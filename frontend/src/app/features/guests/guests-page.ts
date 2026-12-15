@@ -95,7 +95,8 @@ export class GuestsPage implements OnInit {
 
   ngOnInit(): void {
     if (this.isBrowser) {
-      void this.data.loadGuests();
+      // Already loaded (at sign-in or an earlier visit): show it at once and refresh quietly.
+      void (this.guests().length ? this.data.loadGuests({ silent: true }) : this.data.loadGuests());
     }
   }
 

@@ -29,7 +29,36 @@ export async function createSession(db: Db, userId: number, weddingId: number): 
   return token;
 }
 
+/**
+ * Every API request checks the session. With the database far away (~250 ms per round trip),
+ * that check alone doubled the time of each request, so a found session is remembered briefly.
+ * Signing out removes it at once; other changes (a role change, a password reset run from the
+ * command line) take effect within SESSION_CACHE_MS.
+ */
+const SESSION_CACHE_MS = 30_000;
+const SESSION_CACHE_MAX = 1_000;
+const sessionCache = new Map<string, { user: SessionUser; until: number }>();
+
 export async function findSession(db: Db, token: string): Promise<SessionUser | null> {
+  const key = hashToken(token);
+  const cached = sessionCache.get(key);
+  if (cached && cached.until > Date.now()) {
+    return cached.user;
+  }
+  sessionCache.delete(key);
+
+  const user = await querySession(db, key);
+  if (user) {
+    if (sessionCache.size >= SESSION_CACHE_MAX) {
+      // Oldest entry first: Map keeps insertion order.
+      sessionCache.delete(sessionCache.keys().next().value!);
+    }
+    sessionCache.set(key, { user, until: Date.now() + SESSION_CACHE_MS });
+  }
+  return user;
+}
+
+async function querySession(db: Db, tokenHash: string): Promise<SessionUser | null> {
   const [row] = await db.query<SessionUser>(
     `SELECT u.id AS "userId", u.email, u.name, w.id AS "weddingId", w.name AS "weddingName", m.role
        FROM sessions s
@@ -37,11 +66,13 @@ export async function findSession(db: Db, token: string): Promise<SessionUser | 
        JOIN weddings w ON w.id = s.wedding_id
        JOIN wedding_members m ON m.wedding_id = s.wedding_id AND m.user_id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > now()`,
-    [hashToken(token)],
+    [tokenHash],
   );
   return row ?? null;
 }
 
 export async function deleteSession(db: Db, token: string): Promise<void> {
-  await db.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
+  const key = hashToken(token);
+  sessionCache.delete(key);
+  await db.query('DELETE FROM sessions WHERE token_hash = $1', [key]);
 }
