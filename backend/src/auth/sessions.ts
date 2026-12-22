@@ -76,3 +76,13 @@ export async function deleteSession(db: Db, token: string): Promise<void> {
   sessionCache.delete(key);
   await db.query('DELETE FROM sessions WHERE token_hash = $1', [key]);
 }
+
+/** Signs a user out everywhere, e.g. after a password reset. */
+export async function deleteUserSessions(db: Db, userId: number): Promise<void> {
+  for (const [key, entry] of sessionCache) {
+    if (entry.user.userId === userId) {
+      sessionCache.delete(key);
+    }
+  }
+  await db.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+}

@@ -103,6 +103,20 @@ export const routes: Routes = [
     loadComponent: () => import('./features/login/login-page').then((m) => m.LoginPage),
   },
   {
+    path: 'forgot-password',
+    title: 'Forgot password · Vows',
+    canActivate: [signedOutGuard],
+    loadComponent: () =>
+      import('./features/login/forgot-password-page').then((m) => m.ForgotPasswordPage),
+  },
+  {
+    // No guard: the link must work even in a browser that is still signed in.
+    path: 'reset-password',
+    title: 'Choose a new password · Vows',
+    loadComponent: () =>
+      import('./features/login/reset-password-page').then((m) => m.ResetPasswordPage),
+  },
+  {
     path: '',
     loadComponent: () =>
       import('./layout/dashboard-layout/dashboard-layout').then((m) => m.DashboardLayout),

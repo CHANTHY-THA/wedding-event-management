@@ -8,6 +8,10 @@ const scryptAsync = promisify(scrypt) as (
   options: { N: number; r: number; p: number; maxmem: number },
 ) => Promise<Buffer>;
 
+/** Rules for a new password, shared by the reset link and `set-password` script. */
+export const MIN_PASSWORD_LENGTH = 12;
+export const MAX_PASSWORD_LENGTH = 256;
+
 // scrypt cost settings; stored with each hash so they can be raised later without breaking logins.
 const N = 2 ** 15;
 const R = 8;

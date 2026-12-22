@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { connect } from './db.js';
+import { createMailer } from './email/mailer.js';
 import { migrate } from './migrate.js';
 import { createPaymentProvider } from './payments/index.js';
 import { sweepOrders } from './store.js';
@@ -26,7 +27,16 @@ if (provider.testMode) {
   console.warn(`Payments: ${provider.name} (test mode, no real money). Never use this in production.`);
 }
 
-const server = createApp(db, config, provider).listen(config.port, () => {
+const mailer = createMailer(config);
+if (!config.resendApiKey) {
+  console.warn(
+    config.production
+      ? 'Email: RESEND_API_KEY is not set, so password reset emails cannot be sent.'
+      : 'Email: RESEND_API_KEY is not set; emails (reset links too) are printed here instead.',
+  );
+}
+
+const server = createApp(db, config, provider, mailer).listen(config.port, () => {
   console.log(`Vows API listening on http://localhost:${config.port}`);
 });
 

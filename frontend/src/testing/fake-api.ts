@@ -112,6 +112,12 @@ export class FakeApi {
   readonly owned = new Set<InvitationTemplateId>([FREE_TEMPLATE_ID]);
   activeTemplateId: InvitationTemplateId = FREE_TEMPLATE_ID;
   readonly orders = new Map<number, TemplateOrder>();
+  /** Reset emails the API "sent", newest last. */
+  readonly sentResetEmails: { to: string; token: string; language: string }[] = [];
+  /** Unused reset tokens and the account each one is for. */
+  private readonly resetLinks = new Map<string, string>();
+  /** New passwords set through a reset link, by email. */
+  private readonly changedPasswords = new Map<string, string>();
 
   handle(request: HttpRequest<unknown>): Observable<HttpResponse<unknown>> {
     const route = `${request.method} ${request.urlWithParams}`;
@@ -132,6 +138,33 @@ export class FakeApi {
       return this.login(String(body['email'] ?? ''), String(body['password'] ?? ''));
     }
     if (route === 'POST /api/auth/logout') {
+      this.session = null;
+      return reply(null, 204);
+    }
+    if (route === 'POST /api/auth/forgot-password') {
+      const email = String(body['email'] ?? '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return fail(400, 'Enter a valid email address.');
+      }
+      // Like the real API: the same answer either way, a link only for real accounts.
+      if (DEMO_ACCOUNTS.some((account) => account.email === email)) {
+        const token = `fake-reset-${this.resetLinks.size + 1}`;
+        this.resetLinks.set(token, email);
+        this.sentResetEmails.push({ to: email, token, language: String(body['language']) });
+      }
+      return reply(null, 204);
+    }
+    if (route === 'POST /api/auth/reset-password') {
+      const password = String(body['password'] ?? '');
+      if (password.length < 12) {
+        return fail(400, 'Choose a password between 12 and 256 characters.');
+      }
+      const email = this.resetLinks.get(String(body['token'] ?? ''));
+      if (!email) {
+        return fail(400, 'This reset link is invalid or has expired. Please request a new one.');
+      }
+      this.resetLinks.delete(String(body['token']));
+      this.changedPasswords.set(email, password);
       this.session = null;
       return reply(null, 204);
     }
@@ -564,7 +597,8 @@ export class FakeApi {
         entry.email ===
           String(email ?? '')
             .trim()
-            .toLowerCase() && entry.password === String(password ?? ''),
+            .toLowerCase() &&
+        (this.changedPasswords.get(entry.email) ?? entry.password) === String(password ?? ''),
     );
     if (!account) {
       return fail(401, 'That email and password do not match.');

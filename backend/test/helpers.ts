@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import type { Email, Mailer } from '../src/email/mailer.js';
 import { migrate } from '../src/migrate.js';
 import { SandboxProvider } from '../src/payments/sandbox.js';
 import { seedDemo } from '../src/seed.js';
@@ -13,7 +14,15 @@ export async function createTestApi() {
   await migrate(db);
   await seedDemo(db);
   const provider = new SandboxProvider();
-  const app = createApp(db, config, provider);
+  /** Emails the API "sent", newest last. */
+  const sentEmails: Email[] = [];
+  const mailer: Mailer = {
+    send: (email) => {
+      sentEmails.push(email);
+      return Promise.resolve();
+    },
+  };
+  const app = createApp(db, config, provider, mailer);
 
   /** A client that keeps cookies between requests, signed in as `email`. */
   const signIn = async (email = 'admin@vows.local', password = 'vows-admin') => {
@@ -22,5 +31,5 @@ export async function createTestApi() {
     return agent;
   };
 
-  return { app, db, config, provider, signIn };
+  return { app, db, config, provider, sentEmails, signIn };
 }

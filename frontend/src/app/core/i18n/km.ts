@@ -193,6 +193,40 @@ export const KM: Record<string, string> = {
   'Could not reach the server. Please try again.':
     'មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេបានទេ។ សូមព្យាយាមម្តងទៀត។',
 
+  // Forgot and reset password
+  'Enter the email you use to log in and we will send you a link to choose a new password.':
+    'បញ្ចូលអ៊ីមែលដែលអ្នកប្រើសម្រាប់ចូលគណនី ហើយយើងនឹងផ្ញើតំណដើម្បីជ្រើសរើសពាក្យសម្ងាត់ថ្មី។',
+  'Please enter your email': 'សូមបញ្ចូលអ៊ីមែលរបស់អ្នក',
+  'Enter a valid email address.': 'សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែលឱ្យបានត្រឹមត្រូវ។',
+  'Send reset link': 'ផ្ញើតំណកំណត់ឡើងវិញ',
+  'Sending…': 'កំពុងផ្ញើ…',
+  'Remembered it?': 'នឹកឃើញវិញហើយមែនទេ?',
+  'Back to login': 'ត្រឡប់ទៅទំព័រចូល',
+  'Check your email': 'សូមពិនិត្យអ៊ីមែលរបស់អ្នក',
+  'If an account uses this email, we sent it a link to reset your password:':
+    'ប្រសិនបើមានគណនីប្រើអ៊ីមែលនេះ យើងបានផ្ញើតំណសម្រាប់កំណត់ពាក្យសម្ងាត់ឡើងវិញទៅកាន់៖',
+  'The link expires in 30 minutes. Check your spam folder if you cannot find it.':
+    'តំណនេះនឹងផុតកំណត់ក្នុងរយៈពេល 30 នាទី។ ប្រសិនបើរកមិនឃើញ សូមពិនិត្យថតសារឥតបានការ (Spam)។',
+  "Didn't get the email?": 'មិនបានទទួលអ៊ីមែលមែនទេ?',
+  'Choose a new password': 'ជ្រើសរើសពាក្យសម្ងាត់ថ្មី',
+  'After you save it, you will be signed out on every device and can log in again.':
+    'បន្ទាប់ពីរក្សាទុក អ្នកនឹងត្រូវចាកចេញពីគ្រប់ឧបករណ៍ ហើយអាចចូលម្តងទៀតបាន។',
+  'New password': 'ពាក្យសម្ងាត់ថ្មី',
+  'Confirm new password': 'បញ្ជាក់ពាក្យសម្ងាត់ថ្មី',
+  'At least 12 characters.': 'យ៉ាងហោចណាស់ 12 តួអក្សរ។',
+  'Save new password': 'រក្សាទុកពាក្យសម្ងាត់ថ្មី',
+  'Choose a password of at least 12 characters.':
+    'សូមជ្រើសរើសពាក្យសម្ងាត់ដែលមានយ៉ាងហោចណាស់ 12 តួអក្សរ។',
+  'The two passwords do not match.': 'ពាក្យសម្ងាត់ទាំងពីរមិនដូចគ្នាទេ។',
+  'This reset link is invalid or has expired.':
+    'តំណកំណត់ឡើងវិញនេះមិនត្រឹមត្រូវ ឬបានផុតកំណត់ហើយ។',
+  'This link no longer works': 'តំណនេះលែងដំណើរការហើយ',
+  'Reset links work once and expire after 30 minutes. Request a new one to continue.':
+    'តំណកំណត់ឡើងវិញប្រើបានតែម្តង ហើយផុតកំណត់ក្រោយ 30 នាទី។ សូមស្នើសុំតំណថ្មីដើម្បីបន្ត។',
+  'Request a new link': 'ស្នើសុំតំណថ្មី',
+  'Your password has been changed. Log in with your new password.':
+    'ពាក្យសម្ងាត់របស់អ្នកត្រូវបានផ្លាស់ប្តូរ។ សូមចូលដោយប្រើពាក្យសម្ងាត់ថ្មី។',
+
   // Common actions and words
   All: 'ទាំងអស់',
   Edit: 'កែប្រែ',

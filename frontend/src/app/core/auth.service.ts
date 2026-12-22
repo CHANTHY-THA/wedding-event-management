@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
+import type { Language } from './locale.service';
 import { ROLE_LABELS } from './permissions';
 import { WeddingDataService } from './wedding-data.service';
 import { UserRole } from './wedding.models';
@@ -14,6 +15,10 @@ export interface AdminSession {
 }
 
 export type LoginResult = { ok: true } | { ok: false; message: string };
+export type PasswordResetResult = { ok: true } | { ok: false; message: string; invalidLink?: true };
+
+/** Same rule as the API (backend/src/auth/passwords.ts). */
+export const MIN_PASSWORD_LENGTH = 12;
 
 /**
  * The signed-in planner account. The API keeps the session in an HttpOnly cookie, so page
@@ -54,15 +59,57 @@ export class AuthService {
     }
   }
 
+  /**
+   * Asks the API to email a reset link. The API answers the same whether or not the account
+   * exists, so success here only means the request was accepted.
+   */
+  async requestPasswordReset(email: string, language: Language): Promise<PasswordResetResult> {
+    try {
+      await firstValueFrom(this.http.post('/api/auth/forgot-password', { email, language }));
+      return { ok: true };
+    } catch (error) {
+      const status = error instanceof HttpErrorResponse ? error.status : 0;
+      if (status === 400) {
+        return { ok: false, message: 'Enter a valid email address.' };
+      }
+      return { ok: false, message: commonErrorMessage(status) };
+    }
+  }
+
+  /** Sets a new password with the token from the emailed link. */
+  async resetPassword(token: string, password: string): Promise<PasswordResetResult> {
+    try {
+      await firstValueFrom(this.http.post('/api/auth/reset-password', { token, password }));
+      // The API signed this user out everywhere, this browser included.
+      if (this.session()) {
+        this.clearSession();
+      }
+      return { ok: true };
+    } catch (error) {
+      const status = error instanceof HttpErrorResponse ? error.status : 0;
+      if (status === 400) {
+        const message = error instanceof HttpErrorResponse ? String(error.error?.error ?? '') : '';
+        return message.includes('characters')
+          ? { ok: false, message: `Choose a password of at least ${MIN_PASSWORD_LENGTH} characters.` }
+          : { ok: false, message: 'This reset link is invalid or has expired.', invalidLink: true };
+      }
+      return { ok: false, message: commonErrorMessage(status) };
+    }
+  }
+
   logout(): void {
+    this.clearSession();
+    // The cookie is cleared by the server; if that fails, the session still expires on its own.
+    this.http.post('/api/auth/logout', {}).subscribe({ error: () => undefined });
+  }
+
+  private clearSession(): void {
     this.session.set(null);
     this.weddingData.clearEvents();
     this.weddingData.clearGuests();
     this.weddingData.clearBudget();
     this.weddingData.clearGifts();
     this.weddingData.clearInvitation();
-    // The cookie is cleared by the server; if that fails, the session still expires on its own.
-    this.http.post('/api/auth/logout', {}).subscribe({ error: () => undefined });
   }
 
   private async fetchSession(): Promise<void> {
@@ -96,6 +143,10 @@ function loginErrorMessage(error: unknown): string {
   if (status === 401) {
     return 'That email and password do not match an admin account.';
   }
+  return commonErrorMessage(status);
+}
+
+function commonErrorMessage(status: number): string {
   if (status === 429) {
     return 'Too many attempts. Please wait a few minutes and try again.';
   }
