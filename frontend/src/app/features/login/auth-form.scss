@@ -1,126 +1,11 @@
+/* Form styles shared by the sign-in, forgot-password and reset-password pages.
+   The page frame and the --login-* colours come from AuthLayout (auth-layout.scss). */
+
 :host {
-  --login-brand: #c91435;
-  --login-brand-dark: #a90f2c;
-  --login-gold: #d4b56f;
-  --login-ink: #141414;
-  --login-muted: #667085;
-  --login-line: #e4e4e7;
-  --login-field: #f7f7f8;
-  --login-ease: var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
-
   display: block;
-  min-height: 100vh;
-  min-height: 100dvh;
 }
 
-.login-page {
-  display: grid;
-  min-height: 100vh;
-  min-height: 100dvh;
-  background: #f4f4f5;
-  color: var(--login-ink);
-}
-
-/* ---- Brand panel: only on wide screens ---------------------------------------------- */
-
-.login-showcase {
-  display: none;
-}
-
-.showcase-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-
-  .brand-mark {
-    width: 52px;
-    height: 52px;
-    color: var(--login-gold);
-  }
-}
-
-.showcase-title {
-  margin: 36px 0 26px;
-  font-size: clamp(28px, 3.2vw, 40px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-}
-
-.showcase-points {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 16px;
-    line-height: 1.4;
-  }
-
-  svg {
-    width: 28px;
-    height: 28px;
-    flex: none;
-    padding: 5px;
-    border-radius: 50%;
-    background: rgb(255 255 255 / 18%);
-    fill: none;
-    stroke: #fff;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 2.4;
-  }
-}
-
-/* ---- Form panel -------------------------------------------------------------------- */
-
-.login-panel {
-  display: grid;
-  place-items: center;
-  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-}
-
-.login-card {
-  width: min(100%, 420px);
-  padding: clamp(24px, 6vw, 36px) clamp(20px, 5vw, 32px) clamp(22px, 5vw, 28px);
-  border: 1px solid var(--login-line);
-  border-radius: 24px;
-  background: #fff;
-  box-shadow:
-    0 1px 2px rgb(16 24 40 / 6%),
-    0 12px 32px -12px rgb(16 24 40 / 14%);
-  animation: login-rise 450ms var(--login-ease) both;
-}
-
-.login-brand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 18px;
-  color: var(--login-brand);
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  text-decoration: none;
-
-  .brand-mark {
-    width: 48px;
-    height: 48px;
-    color: var(--login-gold);
-  }
-}
-
-.login-card h1 {
+h1 {
   margin: 0;
   color: #111;
   font-family: var(--font-sans);
@@ -134,7 +19,15 @@
   margin: 6px 0 22px;
   color: var(--login-muted);
   font-size: 14px;
+  line-height: 1.5;
   text-align: center;
+}
+
+.sent-to {
+  display: block;
+  margin-top: 4px;
+  color: var(--login-ink);
+  overflow-wrap: anywhere;
 }
 
 .google-login {
@@ -285,14 +178,34 @@
   }
 }
 
-.form-error {
+.field-hint {
+  margin: 7px 0 0;
+  color: var(--login-muted);
+  font-size: 13px;
+}
+
+.form-error,
+.form-success {
   margin: 14px 0 0;
   padding: 10px 12px;
   border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.form-error {
   background: #fef3f4;
   color: #b4233a;
-  font-size: 13px;
-  line-height: 1.4;
+
+  a {
+    color: inherit;
+    font-weight: 600;
+  }
+}
+
+.form-success {
+  background: #eefbf3;
+  color: #17643a;
 }
 
 .forgot-password {
@@ -304,6 +217,7 @@
   color: #3f3f46;
   cursor: pointer;
   font-size: 13px;
+  text-decoration: none;
 
   &:hover {
     color: var(--login-brand);
@@ -333,6 +247,7 @@
   cursor: pointer;
   font-size: 15px;
   font-weight: 600;
+  text-decoration: none;
   transition:
     background 150ms ease,
     box-shadow 150ms ease,
@@ -369,13 +284,15 @@
   font-size: 14px;
   text-align: center;
 
-  button {
+  button,
+  a {
     margin-left: 4px;
     padding: 2px;
     border: 0;
     background: none;
     color: var(--login-brand);
     cursor: pointer;
+    font-size: inherit;
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -392,109 +309,11 @@
   }
 }
 
-/* ---- Responsive -------------------------------------------------------------------- */
-
-/* Short screens, such as a phone on its side: let the form start at the top and scroll. */
-@media (max-height: 680px) {
-  .login-panel {
-    place-items: start center;
-  }
-}
-
-@media (max-width: 380px) {
-  .login-card {
-    border-radius: 20px;
-  }
-
-  .login-brand {
-    font-size: 21px;
-  }
-}
-
-/* Wide screens: brand panel on the left, form on the right. */
+/* Wide screens: the brand panel sits on the left, so the form reads left-aligned. */
 @media (min-width: 900px) {
-  .login-page {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    background: #fff;
-  }
-
-  .login-showcase {
-    position: relative;
-    display: grid;
-    overflow: hidden;
-    padding: 48px clamp(32px, 5vw, 80px);
-    background:
-      radial-gradient(circle at 12% 10%, rgb(212 181 111 / 38%), transparent 42%),
-      radial-gradient(circle at 92% 96%, rgb(255 255 255 / 16%), transparent 42%),
-      linear-gradient(150deg, #a90f2c 0%, #c91435 55%, #dc3a58 100%);
-    color: #fff;
-    place-items: center;
-
-    &::before,
-    &::after {
-      position: absolute;
-      border: 1px solid rgb(255 255 255 / 18%);
-      border-radius: 50%;
-      content: '';
-      pointer-events: none;
-    }
-
-    &::before {
-      right: -140px;
-      bottom: -160px;
-      width: 460px;
-      height: 460px;
-    }
-
-    &::after {
-      top: -120px;
-      left: -100px;
-      width: 300px;
-      height: 300px;
-    }
-  }
-
-  .showcase-inner {
-    position: relative;
-    z-index: 1;
-    width: min(100%, 460px);
-    animation: login-rise 600ms var(--login-ease) both;
-  }
-
-  .login-panel {
-    background: #fff;
-  }
-
-  .login-card {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .login-brand {
-    display: none;
-  }
-
-  .login-card h1 {
-    text-align: left;
-  }
-
+  h1,
   .login-copy {
     text-align: left;
-  }
-}
-
-@keyframes login-rise {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 
@@ -505,11 +324,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-card,
-  .showcase-inner {
-    animation: none;
-  }
-
   .google-login,
   .login-submit {
     transition: none;

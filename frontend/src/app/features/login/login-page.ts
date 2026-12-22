@@ -1,16 +1,17 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { homePathFor } from '../../core/permissions';
 import { ToastService } from '../../core/toast.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { AuthLayout } from './auth-layout';
 
 @Component({
   selector: 'app-login-page',
-  imports: [TranslatePipe, FormsModule, RouterLink],
+  imports: [TranslatePipe, FormsModule, RouterLink, AuthLayout],
   templateUrl: './login-page.html',
-  styleUrl: './login-page.scss',
+  styleUrl: './auth-form.scss',
 })
 export class LoginPage {
   private readonly auth = inject(AuthService);
@@ -23,6 +24,11 @@ export class LoginPage {
   protected readonly password = signal('');
   protected readonly errorMessage = signal('');
   protected readonly submitting = signal(false);
+  /** Carries a typed email over to the forgot-password form, so it need not be typed twice. */
+  protected readonly forgotPasswordParams = computed(() => {
+    const email = this.email().trim();
+    return email.includes('@') ? { email } : {};
+  });
 
   protected notifyProvider(provider: string): void {
     this.toast.show(`${provider} sign-in is not configured yet.`, 'info');

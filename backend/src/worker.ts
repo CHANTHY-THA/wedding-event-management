@@ -4,6 +4,7 @@ import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import type { Db } from './db.js';
 import { connectWorkersPostgres } from './db-workers.js';
+import { createMailer } from './email/mailer.js';
 import { createPaymentProvider } from './payments/index.js';
 import type { PaymentProvider } from './payments/provider.js';
 import { sweepOrders } from './store.js';
@@ -26,10 +27,13 @@ function start(): Runtime {
     NODE_ENV: 'production',
     DATABASE_URL: connectionString,
     ALLOW_SANDBOX_PAYMENTS: env.ALLOW_SANDBOX_PAYMENTS,
+    RESEND_API_KEY: env.RESEND_API_KEY,
+    EMAIL_FROM: env.EMAIL_FROM,
+    APP_URL: env.APP_URL,
   });
   const db = connectWorkersPostgres(connectionString);
   const provider = createPaymentProvider(config);
-  createApp(db, config, provider).listen(3000);
+  createApp(db, config, provider, createMailer(config)).listen(3000);
   runtime = { db, provider };
   return runtime;
 }

@@ -1,0 +1,62 @@
+<main class="login-page">
+  <aside class="login-showcase">
+    <div class="showcase-inner">
+      <div class="showcase-brand">
+        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <path
+            d="M24 41S7 31.7 7 19.8a9.4 9.4 0 0 1 17-5.6 9.4 9.4 0 0 1 17 5.6C41 31.7 24 41 24 41Z"
+            fill="currentColor"
+          />
+          <path
+            d="m13 8-3-3m25 2-3 3M5 22l-4 1m42-1 4 1M24 5V1"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width="2"
+          />
+        </svg>
+        <span>E-Planning</span>
+      </div>
+
+      <p class="showcase-title">{{ 'Plan your perfect day, together.' | t }}</p>
+
+      <ul class="showcase-points">
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          {{ 'Guest list and RSVP tracking' | t }}
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          {{ 'Digital invitations and tickets' | t }}
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          {{ 'Budget, vendors and seating' | t }}
+        </li>
+      </ul>
+    </div>
+  </aside>
+
+  <section class="login-panel">
+    <div class="login-card">
+      <a class="login-brand" routerLink="/" aria-label="E-Planning">
+        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <path
+            d="M24 41S7 31.7 7 19.8a9.4 9.4 0 0 1 17-5.6 9.4 9.4 0 0 1 17 5.6C41 31.7 24 41 24 41Z"
+            fill="currentColor"
+          />
+          <path
+            d="m13 8-3-3m25 2-3 3M5 22l-4 1m42-1 4 1M24 5V1"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width="2"
+          />
+        </svg>
+        <span>E-Planning</span>
+      </a>
+
+      <ng-content />
+    </div>
+  </section>
+</main>

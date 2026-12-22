@@ -41,6 +41,9 @@ npm run typecheck
 | `PGLITE_DIR` | `.data/pglite` | Where the local PGlite database is kept. |
 | `SECURE_COOKIES` | `true` when `NODE_ENV=production` | Sign-in cookie only over HTTPS. |
 | `ORDER_TTL_MINUTES` | `15` | How long a checkout QR stays valid. |
+| `RESEND_API_KEY` | – | Sends password reset emails through Resend. Unset in development: the email, link included, is printed to the API console. |
+| `EMAIL_FROM` | `E-Planning <onboarding@resend.dev>` | Sender of account emails; use an address on a domain verified in Resend. |
+| `APP_URL` | `http://localhost:4200` (none in production) | Web app address used in email links. Required in production when `RESEND_API_KEY` is set. |
 
 ## Production
 
@@ -56,6 +59,23 @@ npm run typecheck
    ```sh
    API_URL=http://localhost:3000 NG_ALLOWED_HOSTS=example.com node dist/wedding-event-management/server/server.mjs
    ```
+
+## Password reset
+
+- "Forgot your password?" posts to `POST /api/auth/forgot-password`. It always answers `204`, so
+  it never reveals whether an email has an account; real accounts get an email with a link to
+  `APP_URL/reset-password#token=…`. The link works once and expires after 30 minutes.
+- `POST /api/auth/reset-password` checks the link, saves the new password (12+ characters),
+  cancels the user's other reset links and signs them out on every device.
+- Only a hash of each token is stored (`password_resets`). Requests are rate limited per address.
+- On Cloudflare, set the key as a secret and the rest as vars:
+
+  ```sh
+  npx wrangler secret put RESEND_API_KEY
+  ```
+
+  and add `"EMAIL_FROM"` and `"APP_URL"` under `vars` in `wrangler.jsonc`. Run `npm run migrate`
+  first so `015_password_resets.sql` is applied.
 
 ## How purchases work
 
