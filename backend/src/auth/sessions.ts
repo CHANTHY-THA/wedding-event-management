@@ -2,6 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Db } from '../db.js';
 
 export type Role = 'couple' | 'planner' | 'staff' | 'helper';
+export type LayoutMode = 'workspace' | 'sidebar';
+export const LAYOUT_MODES: readonly LayoutMode[] = ['workspace', 'sidebar'];
 
 /** Who is signed in, and the wedding they are working on. */
 export interface SessionUser {
@@ -11,6 +13,7 @@ export interface SessionUser {
   weddingId: number;
   weddingName: string;
   role: Role;
+  layoutMode: LayoutMode;
 }
 
 export const SESSION_COOKIE = 'vows_session';
@@ -60,7 +63,8 @@ export async function findSession(db: Db, token: string): Promise<SessionUser | 
 
 async function querySession(db: Db, tokenHash: string): Promise<SessionUser | null> {
   const [row] = await db.query<SessionUser>(
-    `SELECT u.id AS "userId", u.email, u.name, w.id AS "weddingId", w.name AS "weddingName", m.role
+    `SELECT u.id AS "userId", u.email, u.name, w.id AS "weddingId", w.name AS "weddingName", m.role,
+            u.layout_mode AS "layoutMode"
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        JOIN weddings w ON w.id = s.wedding_id
@@ -77,12 +81,17 @@ export async function deleteSession(db: Db, token: string): Promise<void> {
   await db.query('DELETE FROM sessions WHERE token_hash = $1', [key]);
 }
 
-/** Signs a user out everywhere, e.g. after a password reset. */
-export async function deleteUserSessions(db: Db, userId: number): Promise<void> {
+/** Drops a user's remembered sessions, so the next request reads their account afresh. */
+export function forgetCachedSessions(userId: number): void {
   for (const [key, entry] of sessionCache) {
     if (entry.user.userId === userId) {
       sessionCache.delete(key);
     }
   }
+}
+
+/** Signs a user out everywhere, e.g. after a password reset. */
+export async function deleteUserSessions(db: Db, userId: number): Promise<void> {
+  forgetCachedSessions(userId);
   await db.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
 }

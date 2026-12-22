@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { AuthService } from '../../core/auth.service';
+import { AuthService, LayoutMode } from '../../core/auth.service';
+import { LayoutSwitcher } from '../../core/layout-switcher.service';
 import { LocaleService } from '../../core/locale.service';
 import { ToastService } from '../../core/toast.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
@@ -78,6 +79,33 @@ import { TranslatePipe } from '../pipes/translate.pipe';
               >KHR</button>
             </div>
           </div>
+          @if (layout.canChange()) {
+            <div class="account-menu-layout">
+              <span class="layout-menu-label">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M9 4v16" />
+                </svg>
+                {{ 'Layout' | t }}
+              </span>
+              <div class="layout-menu-options" role="group" [attr.aria-label]="'Layout' | t">
+                <button
+                  type="button"
+                  [class.selected]="layout.mode() === 'workspace'"
+                  [attr.aria-pressed]="layout.mode() === 'workspace'"
+                  [disabled]="layout.saving()"
+                  (click)="switchLayout('workspace')"
+                >{{ 'Top tabs' | t }}</button>
+                <button
+                  type="button"
+                  [class.selected]="layout.mode() === 'sidebar'"
+                  [attr.aria-pressed]="layout.mode() === 'sidebar'"
+                  [disabled]="layout.saving()"
+                  (click)="switchLayout('sidebar')"
+                >{{ 'Sidebar' | t }}</button>
+              </div>
+            </div>
+          }
           <button class="account-menu-logout" type="button" (click)="logout()">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M10 17l5-5-5-5m5 5H3m8-9h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-8" />
@@ -95,6 +123,7 @@ export class AccountMenu {
   private readonly locale = inject(LocaleService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  protected readonly layout = inject(LayoutSwitcher);
 
   protected readonly session = this.auth.session;
   protected readonly language = this.locale.language;
@@ -109,6 +138,11 @@ export class AccountMenu {
       .join('')
       .toUpperCase(),
   );
+
+  protected async switchLayout(mode: LayoutMode): Promise<void> {
+    this.menuOpen.set(false);
+    await this.layout.switchTo(mode);
+  }
 
   protected logout(): void {
     this.menuOpen.set(false);

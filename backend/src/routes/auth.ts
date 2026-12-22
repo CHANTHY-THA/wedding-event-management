@@ -17,8 +17,11 @@ import {
   deleteSession,
   deleteUserSessions,
   findSession,
+  forgetCachedSessions,
+  LAYOUT_MODES,
   SESSION_COOKIE,
   SESSION_DAYS,
+  type LayoutMode,
   type SessionUser,
 } from '../auth/sessions.js';
 import type { Mailer } from '../email/mailer.js';
@@ -32,6 +35,7 @@ export function sessionView(user: SessionUser) {
     name: user.name,
     role: user.role,
     wedding: { id: user.weddingId, name: user.weddingName },
+    layoutMode: user.layoutMode,
   };
 }
 
@@ -172,6 +176,19 @@ export function authRoutes(db: Db, config: Config, mailer: Mailer): Router {
 
   router.get('/me', requireUser(), (_req, res) => {
     res.json(sessionView(currentUser(res)!));
+  });
+
+  /** Switches the signed-in admin's own navigation layout. Only the couple (admin) role may. */
+  router.put('/me/layout', requireUser('couple'), async (req, res) => {
+    const layoutMode = req.body?.layoutMode as LayoutMode;
+    if (!LAYOUT_MODES.includes(layoutMode)) {
+      throw new HttpError(400, 'Choose the workspace or sidebar layout.');
+    }
+    const user = currentUser(res)!;
+    await db.query('UPDATE users SET layout_mode = $2 WHERE id = $1', [user.userId, layoutMode]);
+    // Sessions are remembered briefly; without this, other devices would show the old layout.
+    forgetCachedSessions(user.userId);
+    res.json(sessionView({ ...user, layoutMode }));
   });
 
   return router;

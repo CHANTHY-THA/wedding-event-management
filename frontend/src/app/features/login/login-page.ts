@@ -2,7 +2,6 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { homePathFor } from '../../core/permissions';
 import { ToastService } from '../../core/toast.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { AuthLayout } from './auth-layout';
@@ -72,7 +71,6 @@ export class LoginPage {
     if (returnUrl?.startsWith('/') && !returnUrl.startsWith('//')) {
       return returnUrl;
     }
-    const role = this.auth.role();
-    return role ? homePathFor(role) : '/';
+    return this.auth.homePath();
   }
 }

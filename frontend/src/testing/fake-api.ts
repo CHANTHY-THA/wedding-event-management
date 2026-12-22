@@ -6,7 +6,7 @@ import {
 } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { AdminSession } from '../app/core/auth.service';
+import { AdminSession, LayoutMode } from '../app/core/auth.service';
 import {
   BudgetExpense,
   GiftRecord,
@@ -116,6 +116,8 @@ export class FakeApi {
   readonly sentResetEmails: { to: string; token: string; language: string }[] = [];
   /** Unused reset tokens and the account each one is for. */
   private readonly resetLinks = new Map<string, string>();
+  /** Layouts the admin chose, by email (like the users.layout_mode column). */
+  private readonly layoutModes = new Map<string, LayoutMode>();
   /** New passwords set through a reset link, by email. */
   private readonly changedPasswords = new Map<string, string>();
 
@@ -256,6 +258,18 @@ export class FakeApi {
       return fail(403, 'Your role cannot do this.');
     }
     if (route === 'GET /api/auth/me') {
+      return reply(this.session);
+    }
+    if (route === 'PUT /api/auth/me/layout') {
+      const layoutMode = body['layoutMode'];
+      if (this.session.role !== 'couple') {
+        return fail(403, 'Your role cannot do this.');
+      }
+      if (layoutMode !== 'workspace' && layoutMode !== 'sidebar') {
+        return fail(400, 'Choose the workspace or sidebar layout.');
+      }
+      this.layoutModes.set(this.session.email, layoutMode);
+      this.session = { ...this.session, layoutMode };
       return reply(this.session);
     }
     if (route === 'GET /api/events') {
@@ -608,6 +622,7 @@ export class FakeApi {
       name: account.name,
       role: account.role,
       wedding: { id: 1, name: 'Simeng & Chanthy' },
+      layoutMode: this.layoutModes.get(account.email) ?? 'workspace',
     };
     return reply(this.session);
   }

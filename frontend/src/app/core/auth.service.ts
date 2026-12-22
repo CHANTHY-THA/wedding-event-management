@@ -3,7 +3,7 @@ import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core
 import { isPlatformBrowser } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import type { Language } from './locale.service';
-import { ROLE_LABELS } from './permissions';
+import { ROLE_LABELS, homePathFor } from './permissions';
 import { WeddingDataService } from './wedding-data.service';
 import { UserRole } from './wedding.models';
 
@@ -12,7 +12,16 @@ export interface AdminSession {
   name: string;
   role: UserRole;
   wedding: { id: number; name: string };
+  /** Missing from older API versions; treated as 'workspace'. */
+  layoutMode?: LayoutMode;
 }
+
+/**
+ * How the planner app is navigated:
+ * - 'workspace': choose an event, then tabs across the top (/events, /event/:id). The default.
+ * - 'sidebar': one menu down the left side (/dashboard, /guests, /budget...).
+ */
+export type LayoutMode = 'workspace' | 'sidebar';
 
 export type LoginResult = { ok: true } | { ok: false; message: string };
 export type PasswordResetResult = { ok: true } | { ok: false; message: string; invalidLink?: true };
@@ -38,6 +47,28 @@ export class AuthService {
     const role = this.role();
     return role ? ROLE_LABELS[role] : '';
   });
+  readonly layoutMode = computed<LayoutMode>(() => this.session()?.layoutMode ?? 'workspace');
+  /** Only the couple (admin) role may switch layouts; the API enforces the same rule. */
+  readonly canChangeLayout = computed(() => this.role() === 'couple');
+
+  /** The first page this user should see, given their role and layout. */
+  homePath(): string {
+    const role = this.role();
+    return role ? homePathFor(role, this.layoutMode()) : '/login';
+  }
+
+  /** Saves the admin's own layout. Returns false when the server refused or was unreachable. */
+  async setLayoutMode(layoutMode: LayoutMode): Promise<boolean> {
+    try {
+      const session = await firstValueFrom(
+        this.http.put<AdminSession>('/api/auth/me/layout', { layoutMode }),
+      );
+      this.session.set(session);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   /** Asks the server who is signed in, once per page load. Guards wait for this. */
   ensureLoaded(): Promise<void> {

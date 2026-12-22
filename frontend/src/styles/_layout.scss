@@ -192,6 +192,10 @@ $sidebar-width: 232px;
   color: #fff;
 }
 
+.segmented button:disabled {
+  cursor: wait;
+}
+
 .sidebar-account {
   display: grid;
   gap: 2px;

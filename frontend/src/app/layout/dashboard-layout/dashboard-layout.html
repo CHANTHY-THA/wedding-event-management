@@ -104,6 +104,30 @@
           </button>
         </div>
       </div>
+      @if (layout.canChange()) {
+        <div class="sidebar-settings sidebar-layout-setting">
+          <div class="segmented" role="group" [attr.aria-label]="'Layout' | t">
+            <button
+              type="button"
+              [class.selected]="layout.mode() === 'workspace'"
+              [attr.aria-pressed]="layout.mode() === 'workspace'"
+              [disabled]="layout.saving()"
+              (click)="switchLayout('workspace')"
+            >
+              {{ 'Top tabs' | t }}
+            </button>
+            <button
+              type="button"
+              [class.selected]="layout.mode() === 'sidebar'"
+              [attr.aria-pressed]="layout.mode() === 'sidebar'"
+              [disabled]="layout.saving()"
+              (click)="switchLayout('sidebar')"
+            >
+              {{ 'Sidebar' | t }}
+            </button>
+          </div>
+        </div>
+      }
       <div class="sidebar-account">
         <strong>{{ session()?.name ?? 'Planner access' }}</strong>
         <small>{{ roleLabel() | t }} · {{ session()?.email ?? coupleNames }}</small>

@@ -1,6 +1,7 @@
 import { Component, computed, HostListener, inject, signal, Signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService } from '../../core/auth.service';
+import { AuthService, LayoutMode } from '../../core/auth.service';
+import { LayoutSwitcher } from '../../core/layout-switcher.service';
 import { LocaleService } from '../../core/locale.service';
 import { PageKey, canOpen } from '../../core/permissions';
 import { ToastService } from '../../core/toast.service';
@@ -54,6 +55,12 @@ export class DashboardLayout {
   protected readonly language = this.locale.language;
   protected readonly currency = this.locale.currency;
   protected readonly menuOpen = signal(false);
+  protected readonly layout = inject(LayoutSwitcher);
+
+  protected async switchLayout(mode: LayoutMode): Promise<void> {
+    this.closeMenu();
+    await this.layout.switchTo(mode);
+  }
 
   protected toggleMenu(): void {
     this.menuOpen.update((open) => !open);

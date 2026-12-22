@@ -46,6 +46,7 @@
 .account-menu-identity,
 .account-menu-language,
 .account-menu-currency,
+.account-menu-layout,
 .account-menu-logout {
   display: flex;
   min-height: 54px;
@@ -100,13 +101,15 @@
   border-bottom: 1px solid #e8e2e4;
 }
 
-.account-menu-currency {
+.account-menu-currency,
+.account-menu-layout {
   justify-content: space-between;
   border-bottom: 1px solid #e8e2e4;
 }
 
 .language-menu-label,
-.currency-menu-label {
+.currency-menu-label,
+.layout-menu-label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -125,7 +128,8 @@
 }
 
 .language-menu-options,
-.currency-menu-options {
+.currency-menu-options,
+.layout-menu-options {
   display: flex;
   align-items: center;
   gap: 3px;
@@ -145,7 +149,16 @@
       background: #c91435;
       color: #fff;
     }
+
+    &:disabled {
+      cursor: wait;
+    }
   }
+}
+
+/* "Top tabs" and "Sidebar" are longer than EN/USD; keep each on one line. */
+.layout-menu-options button {
+  white-space: nowrap;
 }
 
 .account-menu-logout {
