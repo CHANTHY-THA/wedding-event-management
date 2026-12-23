@@ -64,7 +64,7 @@
           @if (!event.archived) {
             <a
               class="event-card-link"
-              [routerLink]="['/event', event.id]"
+              [routerLink]="eventPath(event)"
               (click)="selectEvent(event)"
               [attr.aria-label]="('Open dashboard for' | t) + ' ' + event.name"
             ></a>

@@ -7,6 +7,19 @@
     <meta name="google" content="notranslate" />
     <title>E-Planner</title>
     <base href="/" />
+    <!-- Applies the saved colour theme before the first paint, so dark mode does not flash
+         white while the app loads. ThemeService (core/theme.service.ts) keeps it up to date. -->
+    <script>
+      try {
+        // Guest pages (invitation, photo sharing) always use the couple's light design.
+        var theme = /^\/(invite|share)\//.test(location.pathname)
+          ? 'light'
+          : localStorage.getItem('vows.theme');
+        if (theme === 'light' || theme === 'dark' || theme === 'system') {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch (e) {}
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

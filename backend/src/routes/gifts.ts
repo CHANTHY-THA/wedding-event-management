@@ -10,6 +10,7 @@ import {
   updateGift,
 } from '../gifts.js';
 import { currentUser, HttpError, requireUser } from '../http.js';
+import { createNotification } from '../notifications.js';
 
 /** Private gift records managed by the couple and family helpers. */
 export function giftRoutes(db: Db): Router {
@@ -25,11 +26,26 @@ export function giftRoutes(db: Db): Router {
   });
 
   router.post('/gifts', manager, async (req, res) => {
-    const record = await createGift(
-      db,
-      currentUser(res)!.weddingId,
-      parseGiftInput(req.body),
-    );
+    const user = currentUser(res)!;
+    const record = await createGift(db, user.weddingId, parseGiftInput(req.body));
+    // The couple sees what helpers record at the door; their own entries need no alert.
+    if (user.role === 'helper') {
+      await createNotification(
+        db,
+        user.weddingId,
+        'gift',
+        {
+          giftId: record.id,
+          giverName: record.giverName,
+          type: record.type,
+          amount: record.amount,
+          currency: record.currency,
+          item: record.item,
+          recordedBy: record.recordedBy || user.name,
+        },
+        user.userId,
+      );
+    }
     res.status(201).json(record);
   });
 

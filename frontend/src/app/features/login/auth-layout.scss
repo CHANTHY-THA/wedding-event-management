@@ -1,11 +1,11 @@
 :host {
   --login-brand: #c91435;
-  --login-brand-dark: #a90f2c;
-  --login-gold: #d4b56f;
-  --login-ink: #141414;
-  --login-muted: #667085;
-  --login-line: #e4e4e7;
-  --login-field: #f7f7f8;
+  --login-brand-dark: light-dark(#a90f2c, #b31f34);
+  --login-gold: light-dark(#d4b56f, #ac8e48);
+  --login-ink: light-dark(#141414, #3f3f3f);
+  --login-muted: light-dark(#667085, #757f95);
+  --login-line: light-dark(#e4e4e7, #2e2e31);
+  --login-field: light-dark(#f7f7f8, #232323);
   --login-ease: var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 
   display: block;
@@ -17,7 +17,7 @@
   display: grid;
   min-height: 100vh;
   min-height: 100dvh;
-  background: #f4f4f5;
+  background: light-dark(#f4f4f5, #242425);
   color: var(--login-ink);
 }
 
@@ -94,10 +94,10 @@
   padding: clamp(24px, 6vw, 36px) clamp(20px, 5vw, 32px) clamp(22px, 5vw, 28px);
   border: 1px solid var(--login-line);
   border-radius: 24px;
-  background: #fff;
+  background: light-dark(#fff, #1e1e1e);
   box-shadow:
-    0 1px 2px rgb(16 24 40 / 6%),
-    0 12px 32px -12px rgb(16 24 40 / 14%);
+    0 1px 2px light-dark(rgb(16 24 40 / 6%), rgb(0 0 0 / 25%)),
+    0 12px 32px -12px light-dark(rgb(16 24 40 / 14%), rgb(0 0 0 / 47%));
   animation: login-rise 450ms var(--login-ease) both;
 }
 
@@ -143,7 +143,7 @@
 @media (min-width: 900px) {
   .login-page {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    background: #fff;
+    background: light-dark(#fff, #1e1e1e);
   }
 
   .login-showcase {
@@ -154,7 +154,7 @@
     background:
       radial-gradient(circle at 12% 10%, rgb(212 181 111 / 38%), transparent 42%),
       radial-gradient(circle at 92% 96%, rgb(255 255 255 / 16%), transparent 42%),
-      linear-gradient(150deg, #a90f2c 0%, #c91435 55%, #dc3a58 100%);
+      linear-gradient(150deg, light-dark(#a90f2c, #b31f34) 0%, #c91435 55%, #dc3a58 100%);
     color: #fff;
     place-items: center;
 
@@ -190,7 +190,7 @@
   }
 
   .login-panel {
-    background: #fff;
+    background: light-dark(#fff, #1e1e1e);
   }
 
   .login-card {

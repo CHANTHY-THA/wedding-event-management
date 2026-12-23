@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, roleGuard, signedOutGuard } from './core/auth.guard';
+import { unsavedChangesGuard } from './core/unsaved-changes';
 
 export const routes: Routes = [
   {
@@ -77,6 +78,7 @@ export const routes: Routes = [
         path: 'templates',
         title: 'Edit invitation template · E-Planner',
         data: { page: 'templates' },
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/events/event-dashboard-page').then((m) => m.EventDashboardPage),
       },
@@ -127,8 +129,9 @@ export const routes: Routes = [
         path: 'dashboard',
         title: 'Dashboard · Vows',
         data: { page: 'dashboard' },
+        // The same event dashboard as the top-tabs layout's /event/:id.
         loadComponent: () =>
-          import('./features/overview/overview-page').then((m) => m.OverviewPage),
+          import('./features/events/sidebar-dashboard-page').then((m) => m.SidebarDashboardPage),
       },
       {
         path: 'schedule',
@@ -147,6 +150,7 @@ export const routes: Routes = [
         path: 'invitations',
         title: 'Invitations & RSVP · Vows',
         data: { page: 'invitations' },
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/invitations/invitations-page').then((m) => m.InvitationsPage),
       },
@@ -154,6 +158,7 @@ export const routes: Routes = [
         path: 'templates',
         title: 'Edit invitation template · Vows',
         data: { page: 'templates' },
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/templates/templates-page').then((m) => m.TemplatesPage),
       },

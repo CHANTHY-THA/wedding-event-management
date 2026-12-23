@@ -63,6 +63,8 @@ export interface GuestRsvp {
 export interface PublicInvitation {
   templateId: string;
   settings: Partial<InvitationSettings>;
+  /** The couple's album; missing from older API versions. */
+  photos?: { id: number; url: string }[];
   event: {
     time: string;
     details: WeddingDetails;

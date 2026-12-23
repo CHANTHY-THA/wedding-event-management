@@ -65,7 +65,7 @@
 
 .button-primary:hover:not(:disabled) {
   background: var(--color-brand-hover);
-  box-shadow: 0 6px 16px rgb(35 74 64 / 22%);
+  box-shadow: 0 6px 16px light-dark(rgb(35 74 64 / 22%), rgb(0 0 0 / 70%));
 }
 
 .button-secondary {
@@ -180,7 +180,7 @@ button.text-link {
 
 .stat-card:hover {
   border-color: var(--color-border-strong);
-  box-shadow: 0 10px 24px rgb(29 38 35 / 7%);
+  box-shadow: 0 10px 24px light-dark(rgb(29 38 35 / 7%), rgb(0 0 0 / 28%));
   transform: translateY(-2px);
 }
 
@@ -348,7 +348,7 @@ button.text-link {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgb(18 30 26 / 45%);
+  background: light-dark(rgb(18 30 26 / 45%), rgb(0 0 0 / 73%));
   backdrop-filter: blur(3px);
   animation: fade-in var(--duration-base) ease backwards;
 }
@@ -483,7 +483,8 @@ button.text-link {
 // Toasts
 .toast-outlet {
   position: fixed;
-  z-index: 10;
+  // Above everything, full-screen views included, so a confirmation is always seen.
+  z-index: 60;
   right: 20px;
   bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   display: grid;
@@ -498,8 +499,11 @@ button.text-link {
   align-items: center;
   gap: 10px;
   padding: 10px 10px 10px 14px;
+  // Always dark with white text. --color-ink turns light in dark mode, which made the text
+  // unreadable there; the outline keeps it apart from a dark page.
+  border: 1px solid light-dark(transparent, #3e4642);
   border-radius: var(--radius-lg);
-  background: var(--color-ink);
+  background: light-dark(#1d2623, #2a302e);
   box-shadow: var(--shadow-lg);
   color: #fff;
   font-size: 13.5px;
@@ -526,15 +530,15 @@ button.text-link {
 }
 
 .toast-success .toast-icon {
-  background: var(--color-success);
+  background: #3f7a5c;
 }
 
 .toast-info .toast-icon {
-  background: var(--color-gold-ink);
+  background: #8c6a28;
 }
 
 .toast-danger .toast-icon {
-  background: var(--color-danger);
+  background: #b54a40;
 }
 
 .toast-close {
@@ -649,7 +653,7 @@ button.text-link {
   display: grid;
   grid-template-rows: 1fr auto;
   padding: 56px 72px 16px;
-  background: rgb(18 18 20 / 96%);
+  background: light-dark(rgb(18 18 20 / 96%), rgb(0 0 0 / 96%));
   color: #fff;
   animation: fade-in var(--duration-base) ease backwards;
 }
@@ -766,7 +770,7 @@ button.text-link {
 
 .lightbox-thumbs button.active,
 .lightbox-thumbs button:hover {
-  border-color: #fff !important;
+  border-color: light-dark(#fff, #1e1e1e) !important;
   opacity: 1;
 }
 

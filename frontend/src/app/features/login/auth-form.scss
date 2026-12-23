@@ -7,7 +7,7 @@
 
 h1 {
   margin: 0;
-  color: #111;
+  color: light-dark(#111, #eeeeee);
   font-family: var(--font-sans);
   font-size: clamp(20px, 3.4vw, 24px);
   font-weight: 700;
@@ -39,8 +39,8 @@ h1 {
   gap: 10px;
   border: 1px solid var(--login-line);
   border-radius: 14px;
-  background: #fff;
-  color: #171717;
+  background: light-dark(#fff, #1e1e1e);
+  color: light-dark(#171717, #ededed);
   cursor: pointer;
   font-size: 15px;
   font-weight: 600;
@@ -51,7 +51,7 @@ h1 {
 
   &:hover {
     background: var(--login-field);
-    box-shadow: 0 2px 8px rgb(20 20 20 / 10%);
+    box-shadow: 0 2px 8px light-dark(rgb(20 20 20 / 10%), rgb(0 0 0 / 36%));
     transform: translateY(-1px);
   }
 
@@ -67,7 +67,7 @@ h1 {
   align-items: center;
   gap: 12px;
   margin: 22px 0;
-  color: #73737d;
+  color: light-dark(#73737d, #8c8c97);
   font-size: 13px;
 
   &::before,
@@ -85,7 +85,7 @@ h1 {
 
 .form-label {
   margin: 0 0 7px;
-  color: #171717;
+  color: light-dark(#171717, #ededed);
   font-size: 14px;
   font-weight: 500;
 }
@@ -101,7 +101,7 @@ h1 {
   border: 1px solid var(--login-line);
   border-radius: 14px;
   background: var(--login-field);
-  color: #242328;
+  color: light-dark(#242328, #dedde4);
   font-size: 16px; /* 16px stops iOS from zooming the page when the field gets focus */
   transition:
     border-color 150ms ease,
@@ -109,17 +109,17 @@ h1 {
     background 150ms ease;
 
   &::placeholder {
-    color: #777b86;
+    color: light-dark(#777b86, #838792);
     opacity: 1;
   }
 
   &:hover {
-    border-color: #cfd0d6;
+    border-color: light-dark(#cfd0d6, #3b3c43);
   }
 
   &:focus-visible {
     border-color: var(--login-brand);
-    background: #fff;
+    background: light-dark(#fff, #1e1e1e);
     box-shadow: 0 0 0 4px rgb(201 20 53 / 14%);
     outline: none;
   }
@@ -130,7 +130,7 @@ h1 {
 
   &:-webkit-autofill {
     box-shadow: 0 0 0 1000px var(--login-field) inset;
-    -webkit-text-fill-color: #242328;
+    -webkit-text-fill-color: light-dark(#242328, #dedde4);
   }
 }
 
@@ -159,7 +159,7 @@ h1 {
   transform: translateY(-50%);
 
   &:hover {
-    background: #ececef;
+    background: light-dark(#ececef, #29292c);
   }
 
   &:focus-visible {
@@ -194,8 +194,8 @@ h1 {
 }
 
 .form-error {
-  background: #fef3f4;
-  color: #b4233a;
+  background: light-dark(#fef3f4, #2a2021);
+  color: light-dark(#b4233a, #ff6f79);
 
   a {
     color: inherit;
@@ -204,8 +204,8 @@ h1 {
 }
 
 .form-success {
-  background: #eefbf3;
-  color: #17643a;
+  background: light-dark(#eefbf3, #19261f);
+  color: light-dark(#17643a, #6fb788);
 }
 
 .forgot-password {
@@ -214,7 +214,7 @@ h1 {
   padding: 4px 2px;
   border: 0;
   background: none;
-  color: #3f3f46;
+  color: light-dark(#3f3f46, #bebec7);
   cursor: pointer;
   font-size: 13px;
   text-decoration: none;
@@ -272,15 +272,15 @@ h1 {
 .spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid rgb(255 255 255 / 45%);
-  border-top-color: #fff;
+  border: 2px solid light-dark(rgb(255 255 255 / 45%), rgb(27 31 30 / 45%));
+  border-top-color: light-dark(#fff, #1e1e1e);
   border-radius: 50%;
   animation: login-spin 700ms linear infinite;
 }
 
 .signup-prompt {
   margin: 20px 0 0;
-  color: #3f3f46;
+  color: light-dark(#3f3f46, #bebec7);
   font-size: 14px;
   text-align: center;
 

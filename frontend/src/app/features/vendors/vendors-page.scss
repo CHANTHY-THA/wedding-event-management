@@ -27,7 +27,7 @@
 }
 
 .vendor-card:hover {
-  box-shadow: 0 12px 28px rgb(29 38 35 / 8%);
+  box-shadow: 0 12px 28px light-dark(rgb(29 38 35 / 8%), rgb(0 0 0 / 30%));
   transform: translateY(-2px);
 }
 

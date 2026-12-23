@@ -6,7 +6,8 @@ import {
 } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { AdminSession, LayoutMode } from '../app/core/auth.service';
+import { AdminSession, LayoutMode, ThemeMode } from '../app/core/auth.service';
+import type { AppNotification } from '../app/core/notifications.service';
 import {
   BudgetExpense,
   GiftRecord,
@@ -18,6 +19,7 @@ import {
   ProgramAgendaDay,
   NewWeddingEvent,
   WeddingEventRecord,
+  WeddingPhoto,
 } from '../app/core/wedding.models';
 import {
   FREE_TEMPLATE_ID,
@@ -108,6 +110,9 @@ export class FakeApi {
   private nextEventId = 1;
   private gifts = structuredClone(SEED_GIFTS);
   private invitationSettings: InvitationSettings = structuredClone(SEED_INVITATION);
+  /** The invitation album (like the invitation_photos table); empty, like a new wedding's. */
+  readonly photos: WeddingPhoto[] = [];
+  private designImageCount = 0;
   private nextGiftId = Math.max(...this.gifts.map((gift) => gift.id)) + 1;
   readonly owned = new Set<InvitationTemplateId>([FREE_TEMPLATE_ID]);
   activeTemplateId: InvitationTemplateId = FREE_TEMPLATE_ID;
@@ -118,6 +123,10 @@ export class FakeApi {
   private readonly resetLinks = new Map<string, string>();
   /** Layouts the admin chose, by email (like the users.layout_mode column). */
   private readonly layoutModes = new Map<string, LayoutMode>();
+  /** The bell's notifications, newest first (like the notifications table). */
+  readonly notifications: AppNotification[] = [];
+  /** Themes each user chose, by email (like the users.theme_mode column). */
+  private readonly themeModes = new Map<string, ThemeMode>();
   /** New passwords set through a reset link, by email. */
   private readonly changedPasswords = new Map<string, string>();
 
@@ -178,6 +187,7 @@ export class FakeApi {
         ? reply({
             templateId: this.activeTemplateId,
             settings: structuredClone(this.invitationSettings),
+            photos: this.photos.map(({ id, url }) => ({ id, url })),
             event: (() => {
               const event = this.events.find((entry) => !entry.archived);
               return event
@@ -219,6 +229,20 @@ export class FakeApi {
       ) {
         return fail(400, 'Invalid invitation response.');
       }
+      // Like the real API: the couple and planner hear about every reply.
+      this.notifications.unshift({
+        id: this.notifications.length + 1,
+        kind: 'rsvp',
+        data: {
+          guestId: guest.id,
+          guestName: guest.name,
+          status,
+          attendees: status === 'Confirmed' ? attendees : 0,
+          changed: guest.rsvp !== 'Pending',
+        },
+        createdAt: new Date().toISOString(),
+        read: false,
+      });
       guest.rsvp = status;
       guest.attendingCount = status === 'Confirmed' ? attendees : 0;
       guest.mealChoice = status === 'Confirmed' ? mealChoice : '';
@@ -270,6 +294,36 @@ export class FakeApi {
       }
       this.layoutModes.set(this.session.email, layoutMode);
       this.session = { ...this.session, layoutMode };
+      return reply(this.session);
+    }
+    if (route === 'GET /api/notifications' || route === 'POST /api/notifications/read') {
+      if (this.session.role !== 'couple' && this.session.role !== 'planner') {
+        return fail(403, 'Your role cannot do this.');
+      }
+      // Read state is shared here; the real API keeps it per person.
+      if (route.startsWith('POST')) {
+        const ids = body['all'] === true ? null : body['ids'];
+        if (ids !== null && !Array.isArray(ids)) {
+          return fail(400, 'Send the notification ids to mark as read, or all: true.');
+        }
+        for (const item of this.notifications) {
+          if (ids === null || (ids as number[]).includes(item.id)) {
+            item.read = true;
+          }
+        }
+      }
+      return reply({
+        unread: this.notifications.filter((item) => !item.read).length,
+        items: this.notifications,
+      });
+    }
+    if (route === 'PUT /api/auth/me/theme') {
+      const themeMode = body['themeMode'];
+      if (themeMode !== 'system' && themeMode !== 'light' && themeMode !== 'dark') {
+        return fail(400, 'Choose the system, light or dark theme.');
+      }
+      this.themeModes.set(this.session.email, themeMode);
+      this.session = { ...this.session, themeMode };
       return reply(this.session);
     }
     if (route === 'GET /api/events') {
@@ -594,11 +648,57 @@ export class FakeApi {
       this.activeTemplateId = id;
       return reply(this.catalogue());
     }
+    if (route === 'GET /api/weddings/current/photos') {
+      return this.session ? reply(structuredClone(this.photos)) : fail(401, 'Sign in first.');
+    }
+    if (route === 'POST /api/weddings/current/design-images') {
+      if (!this.session) {
+        return fail(401, 'Sign in first.');
+      }
+      if (!String(body['name'] ?? '').trim() || !/^data:image\/(jpeg|png|webp);base64,/.test(String(body['dataUrl'] ?? ''))) {
+        return fail(400, 'Send the photo as a JPG, PNG or WebP image.');
+      }
+      this.designImageCount += 1;
+      return reply({ url: `/api/public/invitation-photos/fake-design-${this.designImageCount}` }, 201);
+    }
+    if (route === 'POST /api/weddings/current/photos') {
+      const name = String(body['name'] ?? '').trim();
+      const dataUrl = String(body['dataUrl'] ?? '');
+      if (!this.session) {
+        return fail(401, 'Sign in first.');
+      }
+      if (!name || !/^data:image\/(jpeg|png|webp);base64,/.test(dataUrl)) {
+        return fail(400, 'Send the photo as a JPG, PNG or WebP image.');
+      }
+      if (this.photos.length >= 6) {
+        return fail(409, 'The invitation album is full. Remove a photo before adding another.');
+      }
+      const id = Math.max(0, ...this.photos.map((photo) => photo.id)) + 1;
+      const photo = { id, name, url: `/api/public/invitation-photos/fake-photo-${id}` };
+      this.photos.push(photo);
+      return reply(photo, 201);
+    }
+    if ((match = route.match(/^DELETE \/api\/weddings\/current\/photos\/(\d+)$/))) {
+      const index = this.photos.findIndex((photo) => photo.id === Number(match![1]));
+      if (index < 0) {
+        return fail(404, 'Photo not found.');
+      }
+      this.photos.splice(index, 1);
+      return reply(null, 204);
+    }
     if (route === 'GET /api/weddings/current/invitation') {
       return reply(structuredClone(this.invitationSettings));
     }
     if (route === 'PUT /api/weddings/current/invitation') {
       const settings = structuredClone(body) as Partial<InvitationSettings>;
+      // Like the API's 100 kb request limit.
+      if (JSON.stringify(settings).length > 100_000) {
+        return fail(413, 'The request could not be read.');
+      }
+      if ((settings as { coverPhotoUrl?: unknown }).coverPhotoUrl === null) {
+        // Like the API: null means "use the event's cover photo".
+        settings.coverPhotoUrl = this.events.find((entry) => !entry.archived)?.coverPhotoUrl ?? '';
+      }
       this.invitationSettings = { ...this.invitationSettings, ...settings };
       return reply(structuredClone(this.invitationSettings));
     }
@@ -623,6 +723,7 @@ export class FakeApi {
       role: account.role,
       wedding: { id: 1, name: 'Simeng & Chanthy' },
       layoutMode: this.layoutModes.get(account.email) ?? 'workspace',
+      themeMode: this.themeModes.get(account.email) ?? 'system',
     };
     return reply(this.session);
   }

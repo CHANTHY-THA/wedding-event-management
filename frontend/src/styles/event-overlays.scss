@@ -14,10 +14,10 @@
     right: 0;
     min-width: 158px;
     padding: 5px;
-    border: 1px solid #e8e2e4;
+    border: 1px solid light-dark(#e8e2e4, #332d2f);
     border-radius: 15px;
-    background: #fff;
-    box-shadow: 0 6px 18px rgb(39 25 29 / 17%);
+    background: light-dark(#fff, #1e1e1e);
+    box-shadow: 0 6px 18px light-dark(rgb(39 25 29 / 17%), rgb(0 0 0 / 56%));
     transform-origin: top right;
     animation: pop-in var(--duration-base) var(--ease-out) backwards;
   }
@@ -31,14 +31,14 @@
     padding: 7px 9px;
     border: 0;
     border-radius: 9px;
-    background: #fff;
-    color: #c41634;
+    background: light-dark(#fff, #1e1e1e);
+    color: light-dark(#c41634, #fe7175);
     cursor: pointer;
     font-size: 13px;
     text-align: left;
 
     &:hover {
-      background: #fcf1f3;
+      background: light-dark(#fcf1f3, #2c2124);
     }
 
     svg {
@@ -46,7 +46,7 @@
       height: 17px;
       flex: none;
       fill: none;
-      stroke: #777780;
+      stroke: light-dark(#777780, #898992);
       stroke-linecap: round;
       stroke-linejoin: round;
       stroke-width: 1.7;
@@ -54,7 +54,7 @@
 
     &.danger-action,
     &.danger-action svg {
-      color: #e13b43;
+      color: light-dark(#e13b43, #ff716f);
       stroke: currentColor;
     }
   }
@@ -66,7 +66,7 @@
     display: grid;
     place-items: center;
     padding: 20px;
-    background: rgb(35 25 29 / 42%);
+    background: light-dark(rgb(35 25 29 / 42%), rgb(0 0 0 / 69%));
     animation: fade-in var(--duration-base) ease backwards;
   }
 
@@ -76,27 +76,27 @@
     max-height: min(90vh, 680px);
     overflow: auto;
     padding: 28px;
-    border: 1px solid #eee6e8;
+    border: 1px solid light-dark(#eee6e8, #312a2c);
     border-radius: 20px;
-    background: #fff;
-    box-shadow: 0 14px 40px rgb(39 25 29 / 22%);
+    background: light-dark(#fff, #1e1e1e);
+    box-shadow: 0 14px 40px light-dark(rgb(39 25 29 / 22%), rgb(0 0 0 / 70%));
     animation: pop-in var(--duration-base) var(--ease-out) backwards;
 
     h2 {
       margin: 0 36px 8px 0;
-      color: #c41634;
+      color: light-dark(#c41634, #fe7175);
       font-size: 21px;
     }
 
     h3 {
       margin: 24px 0 9px;
-      color: #393438;
+      color: light-dark(#393438, #cec8cd);
       font-size: 14px;
     }
 
     p {
       margin: 0 0 20px;
-      color: #71696c;
+      color: light-dark(#71696c, #9b9396);
       font-size: 14px;
       line-height: 1.5;
     }
@@ -115,8 +115,8 @@
     height: 34px;
     border: 0;
     border-radius: 50%;
-    background: #f7edef;
-    color: #6f6267;
+    background: light-dark(#f7edef, #2e2426);
+    color: light-dark(#6f6267, #a4969b);
     cursor: pointer;
     font-size: 22px;
   }
@@ -130,7 +130,7 @@
       display: grid;
       flex: 1;
       gap: 6px;
-      color: #4a4245;
+      color: light-dark(#4a4245, #c1b8bb);
       font-size: 13px;
       font-weight: 600;
     }
@@ -139,9 +139,9 @@
       width: 100%;
       min-height: 42px;
       padding: 0 11px;
-      border: 1px solid #ded5d8;
+      border: 1px solid light-dark(#ded5d8, #3e3538);
       border-radius: 10px;
-      color: #242328;
+      color: light-dark(#242328, #dedde4);
       font: inherit;
     }
   }
@@ -178,8 +178,8 @@
       gap: 10px;
       padding: 5px 10px;
       border-radius: 9px;
-      background: #faf7f8;
-      color: #4a4245;
+      background: light-dark(#faf7f8, #242122);
+      color: light-dark(#4a4245, #c1b8bb);
       font-size: 13px;
 
       span {
@@ -193,19 +193,19 @@
         border: 0;
         border-radius: 7px;
         background: transparent;
-        color: #c41634;
+        color: light-dark(#c41634, #fe7175);
         cursor: pointer;
         font-size: 12px;
 
         &:hover {
-          background: #f7edef;
+          background: light-dark(#f7edef, #2e2426);
         }
       }
     }
   }
 
   .delete-dialog p strong {
-    color: #373034;
+    color: light-dark(#373034, #d4cbd0);
   }
 
   .delete-dialog-actions {
@@ -215,9 +215,9 @@
   }
 
   .dialog-secondary-button {
-    border: 1px solid #e5dcdf;
-    background: #fff;
-    color: #5d5357;
+    border: 1px solid light-dark(#e5dcdf, #393033);
+    background: light-dark(#fff, #1e1e1e);
+    color: light-dark(#5d5357, #b1a6aa);
   }
 
   .dialog-danger-button {

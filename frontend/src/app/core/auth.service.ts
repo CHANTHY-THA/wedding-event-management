@@ -14,7 +14,12 @@ export interface AdminSession {
   wedding: { id: number; name: string };
   /** Missing from older API versions; treated as 'workspace'. */
   layoutMode?: LayoutMode;
+  /** Missing from older API versions; the browser's saved choice is kept then. */
+  themeMode?: ThemeMode;
 }
+
+/** The planner app's colours. 'system' follows the device's light or dark setting. */
+export type ThemeMode = 'system' | 'light' | 'dark';
 
 /**
  * How the planner app is navigated:
@@ -57,11 +62,32 @@ export class AuthService {
     return role ? homePathFor(role, this.layoutMode()) : '/login';
   }
 
+  /**
+   * Where opening an event leads: its own dashboard in the top-tabs layout, or the sidebar
+   * layout's Dashboard (which shows the selected event). Select the event first.
+   */
+  eventPath(eventId: string): string {
+    return this.layoutMode() === 'sidebar' ? '/dashboard' : `/event/${encodeURIComponent(eventId)}`;
+  }
+
   /** Saves the admin's own layout. Returns false when the server refused or was unreachable. */
   async setLayoutMode(layoutMode: LayoutMode): Promise<boolean> {
     try {
       const session = await firstValueFrom(
         this.http.put<AdminSession>('/api/auth/me/layout', { layoutMode }),
+      );
+      this.session.set(session);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Saves the signed-in user's own theme. Returns false when the server refused or was unreachable. */
+  async setThemeMode(themeMode: ThemeMode): Promise<boolean> {
+    try {
+      const session = await firstValueFrom(
+        this.http.put<AdminSession>('/api/auth/me/theme', { themeMode }),
       );
       this.session.set(session);
       return true;
@@ -141,6 +167,7 @@ export class AuthService {
     this.weddingData.clearBudget();
     this.weddingData.clearGifts();
     this.weddingData.clearInvitation();
+    this.weddingData.clearPhotos();
   }
 
   private async fetchSession(): Promise<void> {
@@ -161,6 +188,7 @@ export class AuthService {
       requests.push(this.weddingData.ensureGuestsLoaded());
       requests.push(this.weddingData.ensureBudgetLoaded());
       requests.push(this.weddingData.ensureInvitationLoaded());
+      requests.push(this.weddingData.ensurePhotosLoaded());
     }
     if (session.role === 'couple' || session.role === 'helper') {
       requests.push(this.weddingData.ensureGiftsLoaded());

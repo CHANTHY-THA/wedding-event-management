@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { ToastService } from '../../core/toast.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
 import { WeddingEventRecord } from '../../core/wedding.models';
@@ -17,6 +18,7 @@ export class EventsPage {
   private readonly data = inject(WeddingDataService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly auth = inject(AuthService);
 
   protected readonly showingArchived = signal(false);
   protected readonly eventsLoading = this.data.eventsLoading;
@@ -32,6 +34,8 @@ export class EventsPage {
   protected readonly eventToDelete = computed(
     () => this.data.events().find((event) => event.id === this.deleteEventId()) ?? null,
   );
+  /** Opening an event follows the chosen layout (see AuthService.eventPath). */
+  protected readonly eventPath = (event: WeddingEventRecord) => this.auth.eventPath(event.id);
   protected readonly events = computed(() =>
     this.data.events().filter((event) => event.archived === this.showingArchived()),
   );
@@ -52,7 +56,7 @@ export class EventsPage {
       this.toast.show('This event is archived. Restore it to continue.', 'info');
       return;
     }
-    void this.router.navigate(['/event', event.id]);
+    void this.router.navigateByUrl(this.auth.eventPath(event.id));
   }
 
   protected selectEvent(event: WeddingEventRecord): void {

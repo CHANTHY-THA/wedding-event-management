@@ -1,13 +1,13 @@
 // Guest form: matches the guests page (red accent, soft grey pill-shaped controls).
 
 // ---- Tokens: one scale for every control and every piece of text ---------------
-$accent: #c91435;
-$accent-hover: #aa102d;
+$accent: var(--gf-a);
+$accent-hover: var(--gf-ah);
 $accent-soft: rgb(201 20 53 / 12%);
-$field-bg: #f6f5f6;
-$field-border: #e7e4e6;
-$field-border-hover: #d6d1d4;
-$placeholder: #8b878e;
+$field-bg: var(--gf-bg);
+$field-border: var(--gf-b);
+$field-border-hover: var(--gf-bh);
+$placeholder: var(--gf-ph);
 
 // Same scale as the guests page behind it (14px text, compact controls).
 $control: 42px; // fields and main buttons
@@ -35,8 +35,8 @@ $fast: 150ms;
   border-radius: $radius-card;
   background: var(--color-surface);
   box-shadow:
-    0 24px 60px rgb(18 30 26 / 22%),
-    0 2px 8px rgb(18 30 26 / 8%);
+    0 24px 60px light-dark(rgb(18 30 26 / 22%), rgb(0 0 0 / 70%)),
+    0 2px 8px light-dark(rgb(18 30 26 / 8%), rgb(0 0 0 / 30%));
   animation: guest-form-in 320ms $ease both;
 }
 
@@ -222,7 +222,7 @@ $fast: 150ms;
 
   &.is-invalid {
     border-color: var(--color-danger);
-    background: #fff8f8;
+    background: light-dark(#fff8f8, #261f1f);
   }
 
   &.shake {
@@ -241,6 +241,17 @@ $fast: 150ms;
 }
 
 $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%238b878e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5.25 7 8.75l3.5-3.5'/%3E%3C/svg%3E");
+
+// Colours with a dark-mode value, declared once under short names (the build limits
+// this file's size); use the Sass names above. See styles/_base.scss.
+:host {
+  --gf-a: light-dark(#c91435, #d2233c);
+  --gf-ah: light-dark(#aa102d, #c93745);
+  --gf-bg: light-dark(#f6f5f6, #242324);
+  --gf-b: light-dark(#e7e4e6, #302d2f);
+  --gf-bh: light-dark(#d6d1d4, #3f393d);
+  --gf-ph: light-dark(#8b878e, #827e85);
+}
 
 .field-select {
   padding-right: 46px;
@@ -337,7 +348,7 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
   &.is-active {
     background: var(--color-surface);
     box-shadow:
-      0 1px 3px rgb(35 25 30 / 12%),
+      0 1px 3px light-dark(rgb(35 25 30 / 12%), rgb(0 0 0 / 42%)),
       0 0 0 1px rgb(201 20 53 / 18%);
     color: $accent;
   }
@@ -382,7 +393,7 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
   border: 0;
   border-radius: 50%;
   background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(35 25 30 / 10%);
+  box-shadow: 0 1px 2px light-dark(rgb(35 25 30 / 10%), rgb(0 0 0 / 36%));
   color: var(--color-ink);
   cursor: pointer;
   transition:
@@ -391,7 +402,7 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
     opacity $fast ease;
 
   &:hover:not(:disabled) {
-    background: #fff5f7;
+    background: light-dark(#fff5f7, #292022);
     color: $accent;
   }
 
@@ -467,9 +478,9 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
   align-items: center;
   gap: 6px;
   padding: 0 12px;
-  border: 1px solid #f0c4cc;
+  border: 1px solid light-dark(#f0c4cc, #513239);
   border-radius: 999px;
-  background: #fff7f8;
+  background: light-dark(#fff7f8, #271f20);
   color: $accent;
   cursor: pointer;
   font: inherit;
@@ -483,7 +494,7 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
 
   &:hover {
     border-color: $accent;
-    background: #ffeef1;
+    background: light-dark(#ffeef1, #302024);
   }
 
   &:active {
@@ -509,7 +520,7 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: #ebe8ea;
+  background: light-dark(#ebe8ea, #2e2b2d);
   color: var(--color-ink-soft);
   cursor: pointer;
   transition:
@@ -619,8 +630,8 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
   gap: 2px;
   padding: 0 3px 0 12px;
   border-radius: 999px;
-  background: #e9f0ff;
-  color: #2f57c9;
+  background: light-dark(#e9f0ff, #212735);
+  color: light-dark(#2f57c9, #79a1fe);
   font-size: $text-small;
   font-weight: 500;
   animation: chip-in 220ms $ease both;
@@ -1007,7 +1018,7 @@ $chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
 
   .guest-form-actions {
     padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px));
-    box-shadow: 0 -6px 16px rgb(18 30 26 / 6%);
+    box-shadow: 0 -6px 16px light-dark(rgb(18 30 26 / 6%), rgb(0 0 0 / 25%));
   }
 
   // Phone: the pair fills the width, each button half.

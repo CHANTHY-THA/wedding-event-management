@@ -1,11 +1,19 @@
-import { Component, computed, HostListener, inject, signal, Signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService, LayoutMode } from '../../core/auth.service';
-import { LayoutSwitcher } from '../../core/layout-switcher.service';
-import { LocaleService } from '../../core/locale.service';
+import { isPlatformBrowser } from '@angular/common';
+import {
+  Component,
+  computed,
+  effect,
+  HostListener,
+  inject,
+  PLATFORM_ID,
+  signal,
+  Signal,
+} from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { PageKey, canOpen } from '../../core/permissions';
-import { ToastService } from '../../core/toast.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
+import { AccountMenu } from '../../shared/account-menu/account-menu';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 interface NavItem {
@@ -16,6 +24,9 @@ interface NavItem {
   path: string;
   count?: Signal<number>;
 }
+
+/** Remembers on this device whether the sidebar is shrunk to icons only. */
+export const SIDEBAR_STORAGE_KEY = 'vows.sidebar';
 
 const ICONS = {
   dashboard: 'M4 4h6v7H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 15h6v5H4z',
@@ -35,31 +46,51 @@ const ICONS = {
   gallery: 'M4 5h16v14H4zM4 15l4.5-4.5 4 4 3-3L20 15M15.5 9.5h.01',
 };
 
+/**
+ * The sidebar layout. Language, currency, theme, layout and sign-out live in the profile menu
+ * at the top right, the same as in the top-tabs layout.
+ */
 @Component({
   selector: 'app-dashboard-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
+  imports: [AccountMenu, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
   templateUrl: './dashboard-layout.html',
 })
 export class DashboardLayout {
   private readonly data = inject(WeddingDataService);
   private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
-  private readonly locale = inject(LocaleService);
 
-  protected get coupleNames(): string {
-    return this.data.coupleNames;
-  }
-  protected readonly session = this.auth.session;
-  protected readonly roleLabel = this.auth.roleLabel;
-  protected readonly language = this.locale.language;
-  protected readonly currency = this.locale.currency;
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+
   protected readonly menuOpen = signal(false);
-  protected readonly layout = inject(LayoutSwitcher);
+  /** Icons only, on wide screens. Phones keep their slide-in menu. */
+  protected readonly collapsed = signal(this.readCollapsed());
 
-  protected async switchLayout(mode: LayoutMode): Promise<void> {
-    this.closeMenu();
-    await this.layout.switchTo(mode);
+  constructor() {
+    effect(() => {
+      const collapsed = this.collapsed();
+      if (this.isBrowser) {
+        try {
+          localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? 'collapsed' : 'expanded');
+        } catch {
+          // Storage can be unavailable; the choice still applies until the page reloads.
+        }
+      }
+    });
+  }
+
+  protected toggleCollapsed(): void {
+    this.collapsed.update((collapsed) => !collapsed);
+  }
+
+  private readCollapsed(): boolean {
+    if (!this.isBrowser) {
+      return false;
+    }
+    try {
+      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'collapsed';
+    } catch {
+      return false;
+    }
   }
 
   protected toggleMenu(): void {
@@ -141,10 +172,4 @@ export class DashboardLayout {
     const role = this.auth.role();
     return role ? this.navItems.filter((item) => canOpen(role, item.page)) : [];
   });
-
-  protected logout(): void {
-    this.auth.logout();
-    void this.router.navigateByUrl('/login');
-    this.toast.show('You have signed out', 'info');
-  }
 }

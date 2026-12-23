@@ -8,42 +8,49 @@
     'Inter', 'Kantumruy Pro', 'Noto Sans Khmer', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-serif: 'Cormorant Garamond', 'Noto Serif Khmer', Georgia, serif;
 
+  // Colours are written light-dark(<light>, <dark>): the browser picks one from the
+  // color-scheme below, which ThemeService sets from the user's theme (core/theme.service.ts).
+
   // Surfaces
-  --color-bg: #f4f2ec;
-  --color-surface: #fff;
-  --color-surface-muted: #f8f6f1;
-  --color-border: #e8e4db;
-  --color-border-strong: #d6d0c3;
+  --color-bg: light-dark(#f4f2ec, #131615);
+  --color-surface: light-dark(#fff, #1b1f1e);
+  --color-surface-muted: light-dark(#f8f6f1, #212624);
+  --color-border: light-dark(#e8e4db, #2e3532);
+  --color-border-strong: light-dark(#d6d0c3, #3e4642);
 
   // Text
-  --color-ink: #1d2623;
-  --color-ink-soft: #3f4a46;
-  --color-muted: #66706c;
+  --color-ink: light-dark(#1d2623, #e8ece9);
+  --color-ink-soft: light-dark(#3f4a46, #c3cbc7);
+  --color-muted: light-dark(#66706c, #95a09b);
 
   // Brand
-  --color-brand: #234a40;
-  --color-brand-hover: #1a3a32;
-  --color-brand-soft: #e4ece8;
-  --color-brand-ink: #1f4a3f;
+  --color-brand: light-dark(#234a40, #2f6656);
+  --color-brand-hover: light-dark(#1a3a32, #387664);
+  // The sidebar and phone top bar: brand green by day, near-black at night.
+  --color-sidebar: light-dark(#234a40, #191d1c);
+  --color-sidebar-edge: light-dark(transparent, #2a302d);
+  --color-brand-soft: light-dark(#e4ece8, #1c2f29);
+  --color-brand-ink: light-dark(#1f4a3f, #8fcab6);
   --color-gold: #d3b878;
-  --color-gold-soft: #f4ecd8;
-  --color-gold-ink: #6e5420;
-  --color-neutral: #c3c6c1;
-  --color-neutral-soft: #ececea;
-  --color-success: #3f7a5c;
-  --color-success-soft: #e2efe7;
-  --color-success-ink: #2d6148;
-  --color-danger: #a2433b;
-  --color-danger-soft: #f7e6e3;
+  --color-gold-soft: light-dark(#f4ecd8, #2f2919);
+  --color-gold-ink: light-dark(#6e5420, #e2c98c);
+  --color-neutral: light-dark(#c3c6c1, #5b615e);
+  --color-neutral-soft: light-dark(#ececea, #2a2e2d);
+  --color-success: light-dark(#3f7a5c, #5aa07b);
+  --color-success-soft: light-dark(#e2efe7, #1a2e23);
+  --color-success-ink: light-dark(#2d6148, #88c9a4);
+  --color-danger: light-dark(#a2433b, #d46b60);
+  --color-danger-soft: light-dark(#f7e6e3, #3b201d);
 
   // Shape
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
-  --shadow-sm: 0 1px 2px rgb(29 38 35 / 6%);
-  --shadow-lg: 0 24px 60px rgb(29 38 35 / 18%);
+  --shadow-sm: 0 1px 2px light-dark(rgb(29 38 35 / 6%), rgb(0 0 0 / 30%));
+  --shadow-lg: 0 24px 60px light-dark(rgb(29 38 35 / 18%), rgb(0 0 0 / 55%));
 
-  color-scheme: light;
+  // 'system' (and no saved choice yet) follows the device; see index.html and ThemeService.
+  color-scheme: light dark;
   font-family: var(--font-sans);
   font-size: 14px;
   color: var(--color-ink);
@@ -52,6 +59,14 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 * {
@@ -67,8 +82,10 @@ html {
 }
 
 // While any dialog or overlay is open, the page behind doesn't scroll and shows no scrollbar.
+// (The Template page shows the design editor as a page, in a .design-page-backdrop: not a
+// dialog, so the page must still scroll, on phones especially.)
 html:has(
-  .modal-backdrop,
+  .modal-backdrop:not(.design-page-backdrop),
   .invite-link-backdrop,
   .ticket-backdrop,
   .event-dialog-backdrop,
@@ -80,7 +97,7 @@ html:has(
 
 // Scrollbars: thin and soft everywhere (page, tables, dialogs), darker on hover.
 * {
-  scrollbar-color: #cdc7ca transparent;
+  scrollbar-color: light-dark(#cdc7ca, #464b49) transparent;
   scrollbar-width: thin;
 }
 
@@ -96,10 +113,10 @@ html:has(
 ::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 999px;
-  background: #cdc7ca padding-box;
+  background: light-dark(#cdc7ca, #464b49) padding-box;
 
   &:hover {
-    background-color: #a9a2a6;
+    background-color: light-dark(#a9a2a6, #646a67);
   }
 }
 

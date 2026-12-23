@@ -1,0 +1,217 @@
+// The Template page's layout around the design editor (mode="page"): the section bar, the
+// editor beside its live preview, full-screen preview, and the phone / tablet layout.
+// Kept apart from invitation-design-dialog.scss, which styles the editor itself.
+
+// Jump-to-section bar: stays at the top of the editor while it scrolls. The editor box has
+// 22px of padding, which the browser keeps above a sticky bar: -22px puts it at the very top.
+.design-section-nav {
+  position: sticky;
+  z-index: 3;
+  top: -22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px -22px 0;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  button {
+    flex: none;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-ink-soft);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease;
+
+    &:hover {
+      border-color: var(--color-brand);
+    }
+
+    &.is-active {
+      border-color: var(--color-brand);
+      background: var(--color-brand);
+      color: #fff;
+    }
+  }
+}
+
+.design-heading {
+  scroll-margin-top: 104px;
+}
+
+// Right under the section bar, the first section needs no divider of its own.
+.design-page-layout.is-page #design-section-cover {
+  margin-top: 4px;
+  border-top: 0;
+}
+
+// The preview over the whole window ("Full screen"), with its toolbar to save or go back.
+.design-fullscreen-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+}
+
+.design-page-layout.is-page .design-page-preview.is-fullscreen {
+  position: fixed;
+  z-index: 45;
+  inset: 0;
+  display: flex;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  animation: design-fullscreen-in 180ms ease;
+
+  .design-preview-card {
+    width: min(100%, 640px);
+  }
+
+  .design-toolbar-save {
+    display: inline-flex;
+  }
+}
+
+@keyframes design-fullscreen-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+// Phones and tablets: Edit / Preview switch and Save, pinned to the bottom of the screen.
+.design-mobile-bar {
+  display: none;
+}
+
+// One column when the editor has little room (a tablet, or a laptop with the sidebar open):
+// the editor and preview take turns, switched from the bar pinned to the bottom.
+@container design-page (max-width: 860px) {
+  .design-page-layout.is-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .design-page-layout.is-page .design-page-controls {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    padding: 18px;
+  }
+
+  // One row that scrolls sideways, fading out at the edge to show there is more. Here the page
+  // scrolls, not the editor box, so the bar sticks to the top of the screen.
+  .design-section-nav {
+    top: 0;
+    flex-wrap: nowrap;
+    margin-inline: -18px;
+    padding-inline: 18px;
+    overflow-x: auto;
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
+
+  .design-heading {
+    scroll-margin-top: 64px;
+  }
+
+  .design-page-layout.is-page:not(.show-preview) .design-page-preview,
+  .design-page-layout.is-page.show-preview .design-page-controls {
+    display: none;
+  }
+
+  .design-page-preview {
+    height: auto;
+    min-height: 0;
+  }
+
+  .design-preview-stage {
+    padding: 16px;
+  }
+
+  .design-toolbar-save {
+    display: none;
+  }
+
+  .design-mobile-bar {
+    position: sticky;
+    z-index: 4;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: light-dark(rgb(255 255 255 / 92%), rgb(30 33 32 / 92%));
+    box-shadow: 0 10px 30px light-dark(rgb(29 38 35 / 16%), rgb(0 0 0 / 50%));
+    backdrop-filter: blur(10px);
+
+    > .button {
+      flex: 1;
+      min-height: 42px;
+    }
+  }
+
+  .design-pane-switch {
+    display: flex;
+    flex: 1;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--color-surface-muted);
+
+    button {
+      flex: 1;
+      min-height: 36px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--color-muted);
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+
+      &.is-active {
+        background: var(--color-surface);
+        color: var(--color-ink);
+        box-shadow: var(--shadow-sm);
+      }
+    }
+  }
+}
+
+// Phones: the app's top bar is fixed (56px), so the section bar stops just under it.
+@media (max-width: 860px) {
+  .design-section-nav {
+    top: 56px;
+  }
+
+  .design-heading {
+    scroll-margin-top: 124px;
+  }
+}

@@ -262,7 +262,7 @@
 
   .print-card {
     padding: 28px 24px;
-    border: 1px solid #999;
+    border: 1px solid light-dark(#999, #626262);
     break-inside: avoid;
     text-align: center;
   }

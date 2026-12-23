@@ -2,6 +2,9 @@ import { randomBytes } from "node:crypto";
 import type { Db } from "./db.js";
 import { HttpError } from "./http.js";
 import { listWeddingEvents } from "./events.js";
+import type { FileStore } from "./files/file-store.js";
+import { listInvitationPhotos, pruneDesignImages } from "./invitation-photos.js";
+import { createNotification, type NotificationData } from "./notifications.js";
 import type {
   Currency,
   PaymentCheck,
@@ -209,6 +212,16 @@ async function settleOrder(
       [order.wedding_id, order.template_id, order.id],
     );
     await logEvent(tx, order.id, "paid", check.raw ?? {});
+    // Payment can be confirmed later by the sweep, after the buyer left: tell every manager,
+    // the buyer included.
+    const [template] = await tx.query<{ name: string }>(
+      "SELECT name FROM templates WHERE id = $1",
+      [order.template_id],
+    );
+    await createNotification(tx, order.wedding_id, "template-paid", {
+      templateId: order.template_id,
+      templateName: template?.name ?? order.template_id,
+    });
   });
 }
 
@@ -263,25 +276,46 @@ export async function getInvitationSettings(
   if (!row) {
     throw new HttpError(404, "Wedding not found.");
   }
-  return row.settings;
+  return withEventCover(db, weddingId, row.settings);
 }
 
+/**
+ * Saves the changed settings. A `coverPhotoUrl` of null means "use the event's cover photo":
+ * the setting is dropped, so the invitation follows the event's cover (as guests see it)
+ * instead of storing a copy of that photo.
+ */
 export async function saveInvitationSettings(
   db: Db,
+  files: FileStore,
   weddingId: number,
   value: unknown,
 ): Promise<InvitationSettings> {
-  const settings = parseInvitationSettings(value);
+  const { settings, removed } = parseInvitationSettings(value);
   const [row] = await db.query<{ settings: InvitationSettings }>(
     `UPDATE weddings
-        SET invitation_settings = invitation_settings || $2::jsonb
+        SET invitation_settings = (invitation_settings - $3::text[]) || $2::jsonb
       WHERE id = $1 RETURNING invitation_settings AS settings`,
-    [weddingId, JSON.stringify(settings)],
+    [weddingId, JSON.stringify(settings), removed],
   );
   if (!row) {
     throw new HttpError(404, "Wedding not found.");
   }
-  return row.settings;
+  // Images replaced or removed in this save are not needed any more.
+  await pruneDesignImages(db, files, weddingId, row.settings);
+  return withEventCover(db, weddingId, row.settings);
+}
+
+/** Without a cover of its own, the invitation shows the event's cover, as on the guest page. */
+async function withEventCover(
+  db: Db,
+  weddingId: number,
+  settings: InvitationSettings,
+): Promise<InvitationSettings> {
+  if (settings["coverPhotoUrl"] !== undefined) {
+    return settings;
+  }
+  const event = (await listWeddingEvents(db, weddingId)).find((item) => !item.archived);
+  return event ? { ...settings, coverPhotoUrl: event.coverPhotoUrl } : settings;
 }
 
 /** What a guest's invitation page needs from the server. Public, so it reveals nothing else. */
@@ -309,10 +343,16 @@ export async function findInvitation(db: Db, token: string) {
   if (!invitation) {
     throw new HttpError(404, "Invitation not found.");
   }
-  const event = (await listWeddingEvents(db, invitation.weddingId)).find((item) => !item.archived);
+  const [events, photos] = await Promise.all([
+    listWeddingEvents(db, invitation.weddingId),
+    listInvitationPhotos(db, invitation.weddingId),
+  ]);
+  const event = events.find((item) => !item.archived);
   return {
     templateId: invitation.templateId,
     settings: invitation.settings,
+    // The album: addresses only (each photo loads from its own public URL), without names.
+    photos: photos.map(({ id, url }) => ({ id, url })),
     event: event
       ? {
           time: event.time,
@@ -367,26 +407,41 @@ const INVITATION_STRING_FIELDS = new Set([
   "titleColor",
   "accentColor",
   "bodyColor",
+  "contactPhone",
+  "directionsKhmer",
+  "directionsEnglish",
+  "travelInfoKhmer",
+  "travelInfoEnglish",
+  "liveStreamUrl",
+  "videoUrl",
+  "sharePhotosUrl",
 ]);
 const INVITATION_BOOLEAN_FIELDS = new Set([
   "autoPlayMusic",
   "textShadow",
   "fallingRoses",
   "showNamesOnCover",
+  "askMealPreference",
 ]);
 const INVITATION_ENUM_FIELDS: Record<string, readonly string[]> = {
   titleFont: ["template", "serif", "sans", "script"],
   galleryLayout: ["grid", "carousel"],
 };
 
-function parseInvitationSettings(value: unknown): InvitationSettings {
+function parseInvitationSettings(value: unknown): {
+  settings: InvitationSettings;
+  removed: string[];
+} {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new HttpError(400, "Invitation settings must be an object.");
   }
   const input = value as Record<string, unknown>;
   const settings: InvitationSettings = {};
+  const removed: string[] = [];
   for (const [key, entry] of Object.entries(input)) {
-    if (INVITATION_STRING_FIELDS.has(key)) {
+    if (key === "coverPhotoUrl" && entry === null) {
+      removed.push(key);
+    } else if (INVITATION_STRING_FIELDS.has(key)) {
       if (typeof entry !== "string" || entry.length > 5000) {
         throw new HttpError(400, `Invitation setting ${key} is invalid.`);
       }
@@ -419,7 +474,7 @@ function parseInvitationSettings(value: unknown): InvitationSettings {
       throw new HttpError(400, `Unknown invitation setting: ${key}.`);
     }
   }
-  return settings;
+  return { settings, removed };
 }
 
 /** Saves the RSVP submitted by the holder of a guest's private invitation link. */
@@ -450,8 +505,14 @@ export async function saveInvitationRsvp(
     throw new HttpError(400, "The wish is invalid.");
   }
 
-  const [guest] = await db.query<{ party_size: number }>(
-    `SELECT party_size FROM guests
+  const [guest] = await db.query<{
+    id: number;
+    wedding_id: number;
+    name: string;
+    party_size: number;
+    rsvp: string;
+  }>(
+    `SELECT id, wedding_id, name, party_size, rsvp FROM guests
       WHERE invitation_token = $1 AND disabled_at IS NULL`,
     [token],
   );
@@ -462,17 +523,31 @@ export async function saveInvitationRsvp(
     throw new HttpError(400, "The guest count exceeds this invitation.");
   }
 
+  const notice: NotificationData["rsvp"] = {
+    guestId: guest.id,
+    guestName: guest.name,
+    status,
+    attendees: status === "Confirmed" ? attendees : 0,
+    changed: guest.rsvp !== "Pending",
+  };
+  // One statement, so the guest waits for no extra round trip to the database: the reply is
+  // saved and the couple's notification written together, or neither when the update misses.
   const updated = await db.query<{ id: number }>(
-    `UPDATE guests
-        SET rsvp = $2,
-            attending_count = CASE WHEN $2 = 'Confirmed' THEN $3 ELSE 0 END,
-            meal_choice = CASE WHEN $2 = 'Confirmed' THEN $4 ELSE '' END,
-            checked_in = false,
-            responded_at = now(),
-            wish = COALESCE($5, wish)
-      WHERE invitation_token = $1 AND disabled_at IS NULL AND party_size >= $3
-      RETURNING id`,
-    [token, status, attendees, mealChoice.trim(), wish],
+    `WITH updated AS (
+       UPDATE guests
+          SET rsvp = $2,
+              attending_count = CASE WHEN $2 = 'Confirmed' THEN $3 ELSE 0 END,
+              meal_choice = CASE WHEN $2 = 'Confirmed' THEN $4 ELSE '' END,
+              checked_in = false,
+              responded_at = now(),
+              wish = COALESCE($5, wish)
+        WHERE invitation_token = $1 AND disabled_at IS NULL AND party_size >= $3
+        RETURNING wedding_id
+     )
+     INSERT INTO notifications (wedding_id, kind, data)
+     SELECT wedding_id, 'rsvp', $6::jsonb FROM updated
+     RETURNING id`,
+    [token, status, attendees, mealChoice.trim(), wish, JSON.stringify(notice)],
   );
   if (!updated.length) {
     throw new HttpError(409, "This invitation changed. Please reload and try again.");

@@ -61,7 +61,15 @@ describe('Layout mode', () => {
     await settle();
     expect(router.url).toBe('/dashboard');
     expect(root.querySelector('.sidebar')).toBeTruthy();
-    expect(button('.sidebar-layout-setting button', 'Sidebar')?.getAttribute('aria-pressed')).toBe(
+    // Its Dashboard is the same event dashboard as the top-tabs layout's.
+    const dashboard = root.querySelector('.main-inner .event-dashboard')!;
+    expect(dashboard.querySelectorAll('.summary-card')).toHaveLength(5);
+    expect(dashboard.querySelectorAll('.chart-card')).toHaveLength(3);
+    expect(dashboard.querySelector('.dashboard-title-row h1')?.textContent?.trim()).toBeTruthy();
+    // The sidebar layout has the same profile menu, top right.
+    (root.querySelector('.main-topbar .profile-avatar') as HTMLButtonElement).click();
+    await settle();
+    expect(button('.layout-menu-options button', 'Sidebar')?.getAttribute('aria-pressed')).toBe(
       'true',
     );
 
@@ -72,10 +80,45 @@ describe('Layout mode', () => {
 
     await router.navigateByUrl('/dashboard');
     await settle();
-    button('.sidebar-layout-setting button', 'Top tabs')!.click();
+    // Still open from before: the sidebar layout stayed on screen.
+    if (!root.querySelector('.account-menu')) {
+      (root.querySelector('.main-topbar .profile-avatar') as HTMLButtonElement).click();
+      await settle();
+    }
+    button('.layout-menu-options button', 'Top tabs')!.click();
     await settle();
     expect(router.url).toBe('/events');
     expect(TestBed.inject(FakeApi).session?.layoutMode).toBe('workspace');
+  });
+
+  it('opens an event in the layout the admin chose', async () => {
+    const auth = TestBed.inject(AuthService);
+    await auth.login('admin@vows.local', 'vows-admin');
+    const { router, root, settle } = await render('/events');
+    const openFirstEvent = async () => {
+      root.querySelector<HTMLButtonElement>('.event-card .manage-event-button')!.click();
+      await settle();
+    };
+
+    // Top tabs: the event's own dashboard.
+    expect(root.querySelector('.event-card-link')?.getAttribute('href')).toBe('/event/seed-wedding');
+    await openFirstEvent();
+    expect(router.url).toBe('/event/seed-wedding');
+
+    // Sidebar: the sidebar layout's Dashboard, showing that event.
+    expect(await auth.setLayoutMode('sidebar')).toBe(true);
+    await router.navigateByUrl('/events');
+    await settle();
+    expect(root.querySelector('.event-card-link')?.getAttribute('href')).toBe('/dashboard');
+    await openFirstEvent();
+    expect(router.url).toBe('/dashboard');
+    expect(root.querySelector('.sidebar')).toBeTruthy();
+    expect(root.querySelector('.main-inner .event-dashboard .summary-grid')).toBeTruthy();
+
+    // An /event/… link (a bookmark) opens the same page in the sidebar layout.
+    await router.navigateByUrl('/event/seed-wedding/guests');
+    await settle();
+    expect(router.url).toBe('/guests');
   });
 
   it('hides the switch from roles that are not the admin', async () => {
@@ -90,6 +133,9 @@ describe('Layout mode', () => {
     await router.navigateByUrl('/guests');
     await settle();
     expect(root.querySelector('.sidebar')).toBeTruthy();
-    expect(root.querySelector('.sidebar-layout-setting')).toBeNull();
+    (root.querySelector('.main-topbar .profile-avatar') as HTMLButtonElement).click();
+    await settle();
+    expect(root.querySelector('.account-menu')).toBeTruthy();
+    expect(root.querySelector('.account-menu-layout')).toBeNull();
   });
 });

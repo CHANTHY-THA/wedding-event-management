@@ -100,64 +100,6 @@
   </div>
 </section>
 
-<section class="panel photo-manager">
-  <div class="panel-heading">
-    <div>
-      <span class="eyebrow">{{ 'MAKE IT PERSONAL' | t }}</span>
-      <h2>{{ 'Pre-wedding photos' | t }}</h2>
-    </div>
-    <label class="button button-secondary photo-upload-button">
-      {{ 'Add photos' | t }}
-      <input
-        class="visually-hidden"
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        multiple
-        aria-label="Add pre-wedding photos to the invitation"
-        (change)="uploadPhotos($event)"
-      />
-    </label>
-  </div>
-  <p class="invitation-help">
-    {{ 'Photos you can still add' | t }}: {{ remainingPhotoSlots() }} (JPG, PNG, WebP · 8 MB).
-    {{ 'They are shown in the invitation preview.' | t }}
-  </p>
-  <p class="photo-preview-note">
-    {{
-      'To keep photos after a reload, save up to 6 files as photo-1.jpg … photo-6.jpg in the frontend/public/images/gallery folder.'
-        | t
-    }}
-    @if (missingPhotoCount()) {
-      {{ missingPhotoCount() }} {{ 'of these files are not there yet and are skipped.' | t }}
-    }
-  </p>
-  @if (photoMessage()) {
-    <p class="status-message" role="status">{{ photoMessage() }}</p>
-  }
-  @if (photos().length) {
-    <div class="photo-manager-grid">
-      @for (photo of photos(); track photo.id) {
-        <figure class="photo-manager-item">
-          <img [src]="photo.url" [alt]="'Pre-wedding photo: ' + photo.name" />
-          <figcaption>
-            <span>{{ photo.name }}</span>
-            <button
-              type="button"
-              [attr.aria-label]="'Remove ' + photo.name"
-              (click)="removePhoto(photo.id)"
-            >
-              {{ 'Remove' | t }}
-            </button>
-          </figcaption>
-        </figure>
-      }
-    </div>
-  } @else {
-    <p class="photo-empty-state">
-      {{ 'Your invitation will show its photo gallery here after you add photos.' | t }}
-    </p>
-  }
-</section>
 <section class="panel invitation-management-panel">
   <div class="panel-heading">
     <div>

@@ -47,4 +47,22 @@ describe('WeddingDataService guest CRUD', () => {
     expect(data.disabledGuests().some((guest) => guest.id === created.id)).toBe(false);
     expect(data.guests().some((guest) => guest.id === created.id)).toBe(true);
   });
+
+  // Signing out and back in without reloading leaves no event selected. If the guest list then
+  // arrives before the event list, opening the first event must keep it, not swap in an empty
+  // one (the dashboard showed 0 guests until the Guests page was opened).
+  it('keeps guests that arrive before the events after signing in again', async () => {
+    const data = TestBed.inject(WeddingDataService);
+    data.clearEvents();
+    data.clearGuests();
+    expect(data.activeEventId()).toBe('');
+
+    await data.ensureGuestsLoaded();
+    const loaded = data.guests().length;
+    expect(loaded).toBeGreaterThan(0);
+
+    await data.ensureEventsLoaded();
+    expect(data.activeEvent()).not.toBeNull();
+    expect(data.guests()).toHaveLength(loaded);
+  });
 });

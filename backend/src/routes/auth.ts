@@ -21,8 +21,10 @@ import {
   LAYOUT_MODES,
   SESSION_COOKIE,
   SESSION_DAYS,
+  THEME_MODES,
   type LayoutMode,
   type SessionUser,
+  type ThemeMode,
 } from '../auth/sessions.js';
 import type { Mailer } from '../email/mailer.js';
 import { passwordResetEmail } from '../email/password-reset-email.js';
@@ -36,6 +38,7 @@ export function sessionView(user: SessionUser) {
     role: user.role,
     wedding: { id: user.weddingId, name: user.weddingName },
     layoutMode: user.layoutMode,
+    themeMode: user.themeMode,
   };
 }
 
@@ -189,6 +192,19 @@ export function authRoutes(db: Db, config: Config, mailer: Mailer): Router {
     // Sessions are remembered briefly; without this, other devices would show the old layout.
     forgetCachedSessions(user.userId);
     res.json(sessionView({ ...user, layoutMode }));
+  });
+
+  /** Sets the signed-in user's own colour theme. Every role may choose their own. */
+  router.put('/me/theme', requireUser(), async (req, res) => {
+    const themeMode = req.body?.themeMode as ThemeMode;
+    if (!THEME_MODES.includes(themeMode)) {
+      throw new HttpError(400, 'Choose the system, light or dark theme.');
+    }
+    const user = currentUser(res)!;
+    await db.query('UPDATE users SET theme_mode = $2 WHERE id = $1', [user.userId, themeMode]);
+    // Same as the layout: other devices must not keep showing the old theme from the cache.
+    forgetCachedSessions(user.userId);
+    res.json(sessionView({ ...user, themeMode }));
   });
 
   return router;

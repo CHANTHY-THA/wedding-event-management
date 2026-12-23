@@ -8,17 +8,18 @@
     <div class="design-upload-actions">
       <strong>{{ label | t }}</strong>
       <div>
-        <label class="button button-secondary">
-          {{ (url ? 'Replace' : 'Upload') | t }}
+        <label class="button button-secondary" [class.is-busy]="uploadingField() === field">
+          {{ (uploadingField() === field ? 'Saving…' : url ? 'Replace' : 'Upload') | t }}
           <input
             class="visually-hidden"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             [attr.aria-label]="label"
+            [disabled]="uploadingField() !== null"
             (change)="chooseImage(field, $event)"
           />
         </label>
-        @if (url) {
+        @if (url && uploadingField() !== field) {
           <button class="button button-secondary" type="button" (click)="clear(field)">
             {{ 'Remove' | t }}
           </button>
@@ -41,10 +42,14 @@
     aria-labelledby="design-modal-title"
     (click)="stopBackdrop($event)"
   >
-    <div class="design-page-layout" [class.is-page]="mode() === 'page'">
+    <div
+      class="design-page-layout"
+      [class.is-page]="mode() === 'page'"
+      [class.show-preview]="mobilePane() === 'preview'"
+    >
       <div class="design-page-controls">
         @if (mode() === 'dialog') {
-          <button class="modal-close" type="button" aria-label="Close" (click)="closed.emit()">
+          <button class="modal-close" type="button" aria-label="Close" (click)="requestClose()">
             ×
           </button>
         }
@@ -52,6 +57,20 @@
         <h2 id="design-modal-title">
           {{ (mode() === 'page' ? 'Edit invitation template' : 'Invitation design') | t }}
         </h2>
+        @if (mode() === 'page') {
+          <nav class="design-section-nav" [attr.aria-label]="'Template sections' | t">
+            @for (section of sections; track section.id) {
+              <button
+                type="button"
+                [class.is-active]="activeSection() === section.id"
+                [attr.aria-current]="activeSection() === section.id ? 'true' : null"
+                (click)="goToSection(section.id)"
+              >
+                {{ section.label | t }}
+              </button>
+            }
+          </nav>
+        }
         <form id="invitation-design-form" (ngSubmit)="save()">
           @if (mode() === 'dialog') {
             <div class="design-tabs" role="tablist" [attr.aria-label]="'Invitation editor sections' | t">
@@ -85,7 +104,7 @@
           [attr.role]="mode() === 'dialog' ? 'tabpanel' : null"
           [attr.aria-labelledby]="mode() === 'dialog' ? 'invitation-settings-tab' : null"
         >
-          <h3 class="design-heading">{{ 'Cover' | t }}</h3>
+          <h3 class="design-heading" id="design-section-cover">{{ 'Cover' | t }}</h3>
           <div class="form-grid">
             <div>
               <label class="form-label" for="design-name-one">{{
@@ -151,23 +170,26 @@
               }
             "
           />
-          <label class="form-label" for="design-cover">{{ 'Cover photo file path' | t }}</label>
-          <input
-            id="design-cover"
-            class="form-input"
-            type="text"
-            placeholder="/images/cover.jpg"
-            [value]="draft().coverPhotoUrl.startsWith('blob:') ? '' : draft().coverPhotoUrl"
-            (input)="updateText('coverPhotoUrl', $event)"
-          />
-          <p class="form-hint design-note">
-            {{
-              'Tip: save the cover in the public/images folder so it is still there after a reload.'
-                | t
-            }}
-          </p>
+          <details class="design-advanced">
+            <summary>{{ 'Use a file path or link instead' | t }}</summary>
+            <label class="form-label" for="design-cover">{{ 'Cover photo file path' | t }}</label>
+            <input
+              id="design-cover"
+              class="form-input"
+              type="text"
+              placeholder="/images/cover.jpg"
+              [value]="pathValue(draft().coverPhotoUrl)"
+              (input)="updateText('coverPhotoUrl', $event)"
+            />
+          </details>
 
-          <h3 class="design-heading">{{ 'Date and place' | t }}</h3>
+          <!-- Only on the Template page: photos are saved as they are added, not with Save. -->
+          @if (mode() === 'page') {
+            <h3 class="design-heading" id="design-section-photos">{{ 'Pre-wedding photos' | t }}</h3>
+            <app-invitation-album />
+          }
+
+          <h3 class="design-heading" id="design-section-place">{{ 'Date and place' | t }}</h3>
           <div class="form-grid">
             <div>
               <label class="form-label" for="design-time">{{ 'Ceremony time' | t }}</label
@@ -350,7 +372,130 @@
             </section>
           }
 
-          <h3 class="design-heading">{{ 'Wording' | t }}</h3>
+          <h3 class="design-heading" id="design-section-extras">
+            {{ 'Getting there and extras' | t }}
+          </h3>
+          <p class="form-hint design-note">
+            {{ 'Each part shows on the invitation only when it is filled in.' | t }}
+          </p>
+          <label class="form-label" for="design-contact-phone">{{
+            'Phone for "Call the couple"' | t
+          }}</label>
+          <input
+            id="design-contact-phone"
+            class="form-input"
+            type="tel"
+            inputmode="tel"
+            autocomplete="tel"
+            placeholder="+855 12 345 678"
+            [value]="draft().contactPhone"
+            (input)="updateText('contactPhone', $event)"
+          />
+          <div class="form-grid design-pair">
+            <div>
+              <label class="form-label" for="design-directions-km">{{
+                'Directions (Khmer)' | t
+              }}</label>
+              <textarea
+                id="design-directions-km"
+                class="form-input form-textarea"
+                rows="3"
+                [value]="draft().directionsKhmer"
+                (input)="updateText('directionsKhmer', $event)"
+              ></textarea>
+            </div>
+            <div>
+              <label class="form-label" for="design-directions-en">{{
+                'Directions (English)' | t
+              }}</label>
+              <textarea
+                id="design-directions-en"
+                class="form-input form-textarea"
+                rows="3"
+                [placeholder]="'e.g. Turn left at the market; parking behind the hall.' | t"
+                [value]="draft().directionsEnglish"
+                (input)="updateText('directionsEnglish', $event)"
+              ></textarea>
+            </div>
+          </div>
+          <div class="form-grid design-pair">
+            <div>
+              <label class="form-label" for="design-travel-km">{{
+                'Travel and stay (Khmer)' | t
+              }}</label>
+              <textarea
+                id="design-travel-km"
+                class="form-input form-textarea"
+                rows="3"
+                [value]="draft().travelInfoKhmer"
+                (input)="updateText('travelInfoKhmer', $event)"
+              ></textarea>
+            </div>
+            <div>
+              <label class="form-label" for="design-travel-en">{{
+                'Travel and stay (English)' | t
+              }}</label>
+              <textarea
+                id="design-travel-en"
+                class="form-input form-textarea"
+                rows="3"
+                [placeholder]="'e.g. Hotels nearby, or a bus from Phnom Penh.' | t"
+                [value]="draft().travelInfoEnglish"
+                (input)="updateText('travelInfoEnglish', $event)"
+              ></textarea>
+            </div>
+          </div>
+          <label class="design-toggle design-toggle-wide">
+            <input
+              type="checkbox"
+              [checked]="draft().askMealPreference"
+              (change)="updateBoolean('askMealPreference', $event)"
+            />
+            <span>{{ 'Ask guests for their meal choice when they reply' | t }}</span>
+          </label>
+          <label class="form-label" for="design-live-stream">{{ 'Live stream link' | t }}</label>
+          <input
+            id="design-live-stream"
+            class="form-input"
+            type="url"
+            placeholder="https://youtube.com/live/..."
+            [value]="draft().liveStreamUrl"
+            (input)="updateText('liveStreamUrl', $event)"
+          />
+          <p class="form-hint design-note">
+            {{ 'Guests see the live button only around the ceremony time.' | t }}
+          </p>
+          <div class="form-grid">
+            <div>
+              <label class="form-label" for="design-video">{{ 'Wedding video link' | t }}</label>
+              <input
+                id="design-video"
+                class="form-input"
+                type="url"
+                placeholder="https://youtube.com/..."
+                [value]="draft().videoUrl"
+                (input)="updateText('videoUrl', $event)"
+              />
+            </div>
+            <div>
+              <label class="form-label" for="design-share-photos">{{
+                'Photo-sharing link' | t
+              }}</label>
+              <input
+                id="design-share-photos"
+                class="form-input"
+                type="url"
+                placeholder="https://photos.google.com/..."
+                [value]="draft().sharePhotosUrl"
+                (input)="updateText('sharePhotosUrl', $event)"
+              />
+            </div>
+          </div>
+          <p class="form-hint design-note">
+            {{ 'The video and photo links appear on the invitation after the wedding.' | t }}
+          </p>
+
+          <h3 class="design-heading" id="design-section-wording">{{ 'Wording' | t }}</h3>
           <label class="form-label" for="design-invitation-heading">{{
             'Invitation heading' | t
           }}</label>
@@ -408,7 +553,7 @@
             (input)="updateText('thankYouMessageEnglish', $event)"
           ></textarea>
 
-          <h3 class="design-heading">{{ 'Wedding gift' | t }}</h3>
+          <h3 class="design-heading" id="design-section-gift">{{ 'Wedding gift' | t }}</h3>
           <p class="form-hint design-note">
             {{
               'Upload the KHQR images from your banking app. Leave both empty to hide this section.'
@@ -427,6 +572,8 @@
               context: { $implicit: 'giftQrUsd', label: 'Dollar QR code', url: draft().giftQrUsd }
             "
           />
+          <details class="design-advanced">
+            <summary>{{ 'Use a file path or link instead' | t }}</summary>
           <div class="form-grid">
             <div>
               <label class="form-label" for="design-qr-khr">{{ 'Riel QR file path' | t }}</label
@@ -435,7 +582,7 @@
                 class="form-input"
                 type="text"
                 placeholder="/gifts/khqr-riel.png"
-                [value]="draft().giftQrKhr.startsWith('blob:') ? '' : draft().giftQrKhr"
+                [value]="pathValue(draft().giftQrKhr)"
                 (input)="updateText('giftQrKhr', $event)"
               />
             </div>
@@ -446,17 +593,12 @@
                 class="form-input"
                 type="text"
                 placeholder="/gifts/khqr-dollar.png"
-                [value]="draft().giftQrUsd.startsWith('blob:') ? '' : draft().giftQrUsd"
+                [value]="pathValue(draft().giftQrUsd)"
                 (input)="updateText('giftQrUsd', $event)"
               />
             </div>
           </div>
-          <p class="form-hint design-note">
-            {{
-              'Tip: save the QR images in the public/gifts folder so they are still there after a reload.'
-                | t
-            }}
-          </p>
+          </details>
           <label class="form-label" for="design-account">{{ 'Account name' | t }}</label>
           <input
             id="design-account"
@@ -466,7 +608,7 @@
             (input)="updateText('giftAccountName', $event)"
           />
 
-          <h3 class="design-heading">{{ 'Music and links' | t }}</h3>
+          <h3 class="design-heading" id="design-section-music">{{ 'Music and links' | t }}</h3>
           <div class="design-upload">
             <div class="design-thumb music" [class.empty]="!draft().musicUrl" aria-hidden="true">
               ♪
@@ -574,7 +716,7 @@
           [attr.role]="mode() === 'dialog' ? 'tabpanel' : null"
           [attr.aria-labelledby]="mode() === 'dialog' ? 'invitation-example-tab' : null"
         >
-          <h3 class="design-heading">{{ 'Example styling' | t }}</h3>
+          <h3 class="design-heading" id="design-section-style">{{ 'Example styling' | t }}</h3>
           <p class="form-hint design-note">
             {{ 'Adjust the invitation style and see a sample before saving.' | t }}
           </p>
@@ -699,7 +841,7 @@
             </label>
           </div>
 
-          <h3 class="design-heading">{{ 'Background and location images' | t }}</h3>
+          <h3 class="design-heading" id="design-section-images">{{ 'Background and location images' | t }}</h3>
           <ng-container
             *ngTemplateOutlet="
               imagePicker;
@@ -710,19 +852,20 @@
               }
             "
           />
-          <label class="form-label" for="design-background-path">{{
-            'Background image file path' | t
-          }}</label>
-          <input
-            id="design-background-path"
-            class="form-input"
-            type="text"
-            placeholder="/images/invitation-background.jpg"
-            [value]="
-              draft().backgroundImageUrl.startsWith('blob:') ? '' : draft().backgroundImageUrl
-            "
-            (input)="updateText('backgroundImageUrl', $event)"
-          />
+          <details class="design-advanced">
+            <summary>{{ 'Use a file path or link instead' | t }}</summary>
+            <label class="form-label" for="design-background-path">{{
+              'Background image file path' | t
+            }}</label>
+            <input
+              id="design-background-path"
+              class="form-input"
+              type="text"
+              placeholder="/images/invitation-background.jpg"
+              [value]="pathValue(draft().backgroundImageUrl)"
+              (input)="updateText('backgroundImageUrl', $event)"
+            />
+          </details>
           <ng-container
             *ngTemplateOutlet="
               imagePicker;
@@ -733,23 +876,20 @@
               }
             "
           />
-          <label class="form-label" for="design-location-image-path">{{
-            'Venue layout file path' | t
-          }}</label>
-          <input
-            id="design-location-image-path"
-            class="form-input"
-            type="text"
-            placeholder="/images/venue-layout.jpg"
-            [value]="draft().locationImageUrl.startsWith('blob:') ? '' : draft().locationImageUrl"
-            (input)="updateText('locationImageUrl', $event)"
-          />
-          <p class="form-hint design-note">
-            {{
-              'Save uploaded images in the public/images folder and use their file paths to keep them available after reload.'
-                | t
-            }}
-          </p>
+          <details class="design-advanced">
+            <summary>{{ 'Use a file path or link instead' | t }}</summary>
+            <label class="form-label" for="design-location-image-path">{{
+              'Venue layout file path' | t
+            }}</label>
+            <input
+              id="design-location-image-path"
+              class="form-input"
+              type="text"
+              placeholder="/images/venue-layout.jpg"
+              [value]="pathValue(draft().locationImageUrl)"
+              (input)="updateText('locationImageUrl', $event)"
+            />
+          </details>
           @if (uploadError()) {
             <p class="form-error" role="alert">{{ uploadError() }}</p>
           }
@@ -757,23 +897,49 @@
       }
 
           <div class="modal-actions">
-            <button class="button button-secondary" type="button" (click)="closed.emit()">
+            <button class="button button-secondary" type="button" (click)="requestClose()">
               {{ 'Cancel' | t }}
             </button>
-            <button class="button button-primary" type="submit" [disabled]="isSaving()">
+            <button class="button button-primary" type="submit" [disabled]="isSaving() || uploadingField() !== null"
+                [class.has-changes]="isDirty()">
               {{ (isSaving() ? 'Saving...' : 'Save changes') | t }}
             </button>
           </div>
         </form>
       </div>
       @if (mode() === 'page') {
-        <aside class="design-page-preview" [attr.aria-label]="'Invitation preview' | t">
+        <aside
+          class="design-page-preview"
+          [class.is-fullscreen]="previewFullscreen()"
+          [attr.aria-label]="'Invitation preview' | t"
+        >
           <header class="design-preview-toolbar">
             <div>
               <span class="eyebrow">{{ 'LIVE PREVIEW' | t }}</span>
               <h3>{{ 'Preview the sample' | t }}</h3>
+              @if (isDirty()) {
+                <span class="design-unsaved" role="status">{{ 'Unsaved changes' | t }}</span>
+              }
             </div>
             <div class="design-preview-actions">
+              <button
+                class="button button-secondary design-fullscreen-toggle"
+                type="button"
+                [attr.aria-pressed]="previewFullscreen()"
+                (click)="previewFullscreen.set(!previewFullscreen())"
+              >
+                @if (previewFullscreen()) {
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+                  </svg>
+                  {{ 'Exit full screen' | t }}
+                } @else {
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+                  </svg>
+                  {{ 'Full screen' | t }}
+                }
+              </button>
               @if (previewToken()) {
                 <a
                   class="button button-secondary"
@@ -785,10 +951,11 @@
                 </a>
               }
               <button
-                class="button button-primary"
+                class="button button-primary design-toolbar-save"
                 type="submit"
                 form="invitation-design-form"
-                [disabled]="isSaving()"
+                [disabled]="isSaving() || uploadingField() !== null"
+                [class.has-changes]="isDirty()"
               >
                 {{ (isSaving() ? 'Saving...' : 'Save changes') | t }}
               </button>
@@ -866,6 +1033,37 @@
             </article>
           </div>
         </aside>
+
+        <!-- Phones and tablets: switch between editing and the preview, and save from anywhere. -->
+        <div class="design-mobile-bar">
+          <div class="design-pane-switch" role="group" [attr.aria-label]="'Show' | t">
+            <button
+              type="button"
+              [class.is-active]="mobilePane() === 'edit'"
+              [attr.aria-pressed]="mobilePane() === 'edit'"
+              (click)="showPane('edit')"
+            >
+              {{ 'Edit' | t }}
+            </button>
+            <button
+              type="button"
+              [class.is-active]="mobilePane() === 'preview'"
+              [attr.aria-pressed]="mobilePane() === 'preview'"
+              (click)="showPane('preview')"
+            >
+              {{ 'Preview' | t }}
+            </button>
+          </div>
+          <button
+            class="button button-primary"
+            type="submit"
+            form="invitation-design-form"
+            [disabled]="isSaving() || uploadingField() !== null"
+                [class.has-changes]="isDirty()"
+          >
+            {{ (isSaving() ? 'Saving...' : 'Save changes') | t }}
+          </button>
+        </div>
       }
     </div>
   </section>

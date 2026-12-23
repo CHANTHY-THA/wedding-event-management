@@ -5,6 +5,7 @@ import { connect } from './db.js';
 import { createMailer } from './email/mailer.js';
 import { migrate } from './migrate.js';
 import { createPaymentProvider } from './payments/index.js';
+import { NOTIFICATION_PRUNE_MS, pruneNotifications } from './notifications.js';
 import { sweepOrders } from './store.js';
 
 const config = loadConfig();
@@ -37,7 +38,7 @@ if (!config.resendApiKey) {
 }
 
 const server = createApp(db, config, provider, mailer).listen(config.port, () => {
-  console.log(`Vows API listening on http://localhost:${config.port}`);
+  console.log(`API listening on http://localhost:${config.port}`);
 });
 
 // Catch payments that arrive while nobody has the checkout open.
@@ -48,9 +49,17 @@ const sweep = setInterval(() => {
   });
 }, 30_000);
 
+// Old notifications are deleted hourly; a failure just waits for the next hour.
+const prune = setInterval(() => {
+  pruneNotifications(db).catch((error: unknown) => {
+    console.error('Notification cleanup failed:', error instanceof Error ? error.message : error);
+  });
+}, NOTIFICATION_PRUNE_MS);
+
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     clearInterval(sweep);
+    clearInterval(prune);
     server.close(() => void db.close().then(() => process.exit(0)));
   });
 }

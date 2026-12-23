@@ -253,7 +253,7 @@ export class EventCreatePage {
       } else {
         const event = await this.data.createEvent(this.draft());
         this.toast.show('Event created');
-        await this.router.navigateByUrl(`/event/${event.id}`);
+        await this.router.navigateByUrl(this.auth.eventPath(event.id));
       }
     } catch {
       this.toast.show(

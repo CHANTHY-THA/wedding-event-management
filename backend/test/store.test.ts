@@ -195,4 +195,52 @@ describe('template store', () => {
       ceremonyTime: '09:30',
     });
   });
+
+  it('saves the getting-there, call, video and meal settings the editor sends', async () => {
+    const planner = await api.signIn('planner@vows.local', 'vows-planner');
+    const settings = {
+      contactPhone: '+855 12 345 678',
+      directionsKhmer: 'ផ្លូវ',
+      directionsEnglish: 'Turn left at the market.',
+      travelInfoKhmer: 'សណ្ឋាគារ',
+      travelInfoEnglish: 'Hotels nearby.',
+      liveStreamUrl: 'https://example.com/live',
+      videoUrl: 'https://example.com/video',
+      sharePhotosUrl: 'https://example.com/photos',
+      askMealPreference: false,
+      titleFont: 'serif',
+      galleryLayout: 'carousel',
+    };
+    await planner.put('/api/weddings/current/invitation').send(settings).expect(200);
+    const guest = await request(api.app).get('/api/public/invitations/a7d4e2c9f0614b83').expect(200);
+    expect(guest.body.settings).toEqual(settings);
+  });
+
+  it("lets the invitation cover follow the event's cover instead of storing a copy", async () => {
+    const planner = await api.signIn('planner@vows.local', 'vows-planner');
+    // Without a cover of its own, the editor gets the event's cover, as guests do.
+    expect((await planner.get('/api/weddings/current/invitation').expect(200)).body).toEqual({
+      coverPhotoUrl: '/images/cover.jpg',
+    });
+
+    await planner
+      .put('/api/weddings/current/invitation')
+      .send({ coverPhotoUrl: '/images/custom.jpg' })
+      .expect(200);
+    const followed = await planner
+      .put('/api/weddings/current/invitation')
+      .send({ coverPhotoUrl: null, nameOne: 'Chanthy' })
+      .expect(200);
+    expect(followed.body).toEqual({ coverPhotoUrl: '/images/cover.jpg', nameOne: 'Chanthy' });
+    // Stored without a cover, so guests see the event's cover.
+    const guest = await request(api.app).get('/api/public/invitations/a7d4e2c9f0614b83').expect(200);
+    expect(guest.body.settings).toEqual({ nameOne: 'Chanthy' });
+
+    // A big photo copied into the design is refused, with a reason.
+    const tooLong = await planner
+      .put('/api/weddings/current/invitation')
+      .send({ coverPhotoUrl: `data:image/jpeg;base64,${'A'.repeat(6000)}` })
+      .expect(400);
+    expect(tooLong.body.error).toBe('Invitation setting coverPhotoUrl is invalid.');
+  });
 });

@@ -1,4 +1,4 @@
-<div class="app-shell" [class.menu-open]="menuOpen()">
+<div class="app-shell" [class.menu-open]="menuOpen()" [class.sidebar-collapsed]="collapsed()">
   <header class="mobile-topbar">
     <button
       class="mobile-menu-button"
@@ -33,13 +33,31 @@
   ></button>
 
   <aside id="main-sidebar" class="sidebar">
-    <a class="brand" routerLink="/events" aria-label="E-Planner">
-      <svg class="brand-mark" viewBox="0 0 26 18" aria-hidden="true">
-        <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.6" />
-        <circle cx="17" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.6" />
-      </svg>
-      E-Planner
-    </a>
+    <div class="sidebar-head">
+      <a class="brand" routerLink="/events" aria-label="E-Planner">
+        <svg class="brand-mark" viewBox="0 0 26 18" aria-hidden="true">
+          <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.6" />
+          <circle cx="17" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.6" />
+        </svg>
+        <span class="brand-name">E-Planner</span>
+      </a>
+      <!-- Shrinks the sidebar to icons only (wide screens); the choice is kept on this device. -->
+      <button
+        class="sidebar-collapse"
+        type="button"
+        aria-controls="main-sidebar"
+        [attr.aria-expanded]="!collapsed()"
+        [attr.aria-label]="(collapsed() ? 'Expand sidebar' : 'Collapse sidebar') | t"
+        [attr.data-label]="(collapsed() ? 'Expand sidebar' : 'Collapse sidebar') | t"
+        (click)="toggleCollapsed()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+          <path d="M9 4.5v15" />
+          <path [attr.d]="collapsed() ? 'M13 10l2 2-2 2' : 'M16 10l-2 2 2 2'" />
+        </svg>
+      </button>
+    </div>
 
     <nav class="main-nav" aria-label="Main navigation">
       @for (item of visibleNavItems(); track item.page) {
@@ -49,94 +67,28 @@
           routerLinkActive="active"
           [routerLinkActiveOptions]="{ exact: item.path === '/' }"
           ariaCurrentWhenActive="page"
+          [attr.data-label]="item.label | t"
+          [attr.aria-label]="collapsed() ? (item.label | t) : null"
           (click)="closeMenu()"
         >
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path [attr.d]="item.icon" />
           </svg>
-          {{ item.label | t }}
+          <span class="nav-label">{{ item.label | t }}</span>
           @if (item.count) {
             <span class="nav-count">{{ item.count() }}</span>
           }
         </a>
       }
     </nav>
-
-    <div class="sidebar-footer">
-      <div class="sidebar-settings">
-        <div class="segmented" role="group" [attr.aria-label]="'Language' | t">
-          <button
-            type="button"
-            [class.selected]="language() === 'en'"
-            [attr.aria-pressed]="language() === 'en'"
-            (click)="language.set('en')"
-          >
-            EN
-          </button>
-          <button
-            type="button"
-            lang="km"
-            [class.selected]="language() === 'km'"
-            [attr.aria-pressed]="language() === 'km'"
-            (click)="language.set('km')"
-          >
-            ខ្មែរ
-          </button>
-        </div>
-        <div class="segmented" role="group" [attr.aria-label]="'Currency' | t">
-          <button
-            type="button"
-            [class.selected]="currency() === 'USD'"
-            [attr.aria-pressed]="currency() === 'USD'"
-            title="US dollar"
-            (click)="currency.set('USD')"
-          >
-            $
-          </button>
-          <button
-            type="button"
-            [class.selected]="currency() === 'KHR'"
-            [attr.aria-pressed]="currency() === 'KHR'"
-            title="Cambodian riel"
-            (click)="currency.set('KHR')"
-          >
-            ៛
-          </button>
-        </div>
-      </div>
-      @if (layout.canChange()) {
-        <div class="sidebar-settings sidebar-layout-setting">
-          <div class="segmented" role="group" [attr.aria-label]="'Layout' | t">
-            <button
-              type="button"
-              [class.selected]="layout.mode() === 'workspace'"
-              [attr.aria-pressed]="layout.mode() === 'workspace'"
-              [disabled]="layout.saving()"
-              (click)="switchLayout('workspace')"
-            >
-              {{ 'Top tabs' | t }}
-            </button>
-            <button
-              type="button"
-              [class.selected]="layout.mode() === 'sidebar'"
-              [attr.aria-pressed]="layout.mode() === 'sidebar'"
-              [disabled]="layout.saving()"
-              (click)="switchLayout('sidebar')"
-            >
-              {{ 'Sidebar' | t }}
-            </button>
-          </div>
-        </div>
-      }
-      <div class="sidebar-account">
-        <strong>{{ session()?.name ?? 'Planner access' }}</strong>
-        <small>{{ roleLabel() | t }} · {{ session()?.email ?? coupleNames }}</small>
-      </div>
-      <button class="sidebar-signout" type="button" (click)="logout()">{{ 'Sign out' | t }}</button>
-    </div>
   </aside>
 
   <main class="main-content">
+    <!-- Same place as in the top-tabs layout: dark-mode switch and profile, top right. On
+         phones it sits in the green top bar. -->
+    <div class="main-topbar">
+      <app-account-menu />
+    </div>
     <div class="main-inner">
       <router-outlet />
     </div>

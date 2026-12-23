@@ -49,7 +49,7 @@
 
 .budget-stat-card {
   --budget-accent: #2857df;
-  --budget-tint: #dceaff;
+  --budget-tint: light-dark(#dceaff, #1f2c41);
 
   display: grid;
   min-width: 0;
@@ -60,9 +60,9 @@
   column-gap: 12px;
   overflow: hidden;
   padding: 16px;
-  border: 1px solid #dce5f2;
+  border: 1px solid light-dark(#dce5f2, #27303c);
   border-radius: 20px;
-  background: #f0f6ff;
+  background: light-dark(#f0f6ff, #1f242c);
   color: var(--budget-accent);
   transition:
     border-color var(--duration-base) ease,
@@ -71,32 +71,32 @@
 }
 
 .budget-stat-card:hover {
-  box-shadow: 0 9px 22px rgb(39 25 29 / 8%);
+  box-shadow: 0 9px 22px light-dark(rgb(39 25 29 / 8%), rgb(0 0 0 / 30%));
   transform: translateY(-2px);
 }
 
 .budget-stat-planned {
   --budget-accent: #8429d8;
-  --budget-tint: #efe2fa;
+  --budget-tint: light-dark(#efe2fa, #33263d);
 
-  border-color: #e8def1;
-  background: #f8f3fc;
+  border-color: light-dark(#e8def1, #352b3e);
+  background: light-dark(#f8f3fc, #26222a);
 }
 
 .budget-stat-paid {
   --budget-accent: #248b3a;
-  --budget-tint: #dff5e5;
+  --budget-tint: light-dark(#dff5e5, #172e1f);
 
-  border-color: #dcebe0;
-  background: #f0fbf3;
+  border-color: light-dark(#dcebe0, #223227);
+  background: light-dark(#f0fbf3, #1b251e);
 }
 
 .budget-stat-due {
   --budget-accent: #bf2027;
-  --budget-tint: #ffe3e1;
+  --budget-tint: light-dark(#ffe3e1, #3d2321);
 
-  border-color: #f0dddd;
-  background: #fff4f3;
+  border-color: light-dark(#f0dddd, #3d2b2b);
+  background: light-dark(#fff4f3, #2a201f);
 }
 
 .budget-stat-copy {
@@ -174,7 +174,7 @@
   overflow: hidden;
   margin-top: 3px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 70%);
+  background: light-dark(rgb(255 255 255 / 70%), rgb(27 31 30 / 70%));
 }
 
 .budget-stat-progress span {

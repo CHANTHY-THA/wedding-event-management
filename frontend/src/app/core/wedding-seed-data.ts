@@ -251,7 +251,10 @@ export const SEED_SCHEDULE: ScheduleItem[] = [
   },
 ];
 
-/** Default invitation photos use the sample images in `public/images/gallery`. */
+/**
+ * Sample album photos, from `public/images/gallery`. A wedding shows these (in the Invitations
+ * page and to guests) until the couple uploads photos of their own.
+ */
 const GALLERY_FILES = [
   'images1.jpg',
   'images2.jpg',

@@ -301,14 +301,20 @@ describe('App', () => {
   });
 
   it('should tick off a task', async () => {
-    const { root, settle, dispatch } = await render('/dashboard');
-    const checkbox = root.querySelector('#tasks input[type="checkbox"]') as HTMLInputElement;
+    const { root, settle, dispatch } = await render('/tasks');
+    const row = () =>
+      [...root.querySelectorAll('.checklist-row')].find((entry) =>
+        entry.textContent?.includes(title),
+      )!;
+    const open = root.querySelector('.checklist-row:not(.done)')!;
+    const title = open.querySelector('.checklist-main strong')!.textContent!.trim();
+    const checkbox = open.querySelector('input[type="checkbox"]') as HTMLInputElement;
 
     checkbox.checked = true;
     dispatch(checkbox, 'change');
     await settle();
 
-    expect(root.querySelector('#tasks .task-row')?.classList).toContain('done');
+    expect(row().classList).toContain('done');
   });
 
   it('should check in a confirmed party', async () => {
@@ -323,10 +329,11 @@ describe('App', () => {
   });
 
   it('should add a new guest party', async () => {
-    const { root, settle, dispatch } = await render('/dashboard');
+    const { root, settle, dispatch } = await render('/guests');
+    const data = TestBed.inject(WeddingDataService);
 
-    const invitedBefore = Number(statValue(root, 1));
-    (root.querySelector('.page-actions .button-primary') as HTMLButtonElement).click();
+    const invitedBefore = data.invitedCount();
+    (root.querySelector('.add-guest-button') as HTMLButtonElement).click();
     await settle();
 
     const nameInput = root.querySelector('#guest-name') as HTMLInputElement;
@@ -340,8 +347,8 @@ describe('App', () => {
 
     expect(root.querySelector('#guest-name')).toBeNull();
     // One more invited guest than before (the seed data's own count may change over time).
-    expect(Number(statValue(root, 1))).toBe(invitedBefore + 1);
-    expect(TestBed.inject(WeddingDataService).guests()[0].name).toBe('Alex Morgan');
+    expect(data.invitedCount()).toBe(invitedBefore + 1);
+    expect(data.guests()[0].name).toBe('Alex Morgan');
   });
 
   it('should explain instead of saving a guest without a name', async () => {
@@ -748,17 +755,21 @@ describe('App', () => {
     expect(root.querySelector('.gift-qr img')?.getAttribute('src')).toBe('/usd-qr.png');
   });
 
-  it('should skip album photos whose files cannot be loaded', async () => {
-    const wedding = TestBed.inject(WeddingDataService);
-    const { root, settle } = await render('/invite/a7d4e2c9f0614b83');
+  it("should show guests the couple's saved album", async () => {
+    const api = TestBed.inject(FakeApi);
+    api.photos.splice(0, api.photos.length, { id: 7, name: 'Angkor', url: '/saved/angkor.jpg' });
+    const { root } = await render('/invite/a7d4e2c9f0614b83');
     expect(root.querySelector('.wedding-calendar')).toBeTruthy();
+    const images = [...root.querySelectorAll('.invitation-gallery img')];
+    expect(images.map((image) => image.getAttribute('src'))).toEqual(['/saved/angkor.jpg']);
+  });
+
+  it('should show guests the sample photos until the couple uploads their own', async () => {
+    TestBed.inject(FakeApi).photos.splice(0);
+    const { root } = await render('/invite/a7d4e2c9f0614b83');
     expect(root.querySelector('.invitation-gallery img')?.getAttribute('src')).toBe(
       '/images/gallery/images1.jpg',
     );
-    // The test DOM never loads images, so report one album file as missing by hand.
-    wedding.markPhotoMissing('/images/gallery/images5.jpg');
-    await settle();
-    expect(root.querySelectorAll('.invitation-gallery figure').length).toBe(4);
   });
 
   it('should fall back to the first pre-wedding photo when the cover file is missing', async () => {
@@ -816,11 +827,14 @@ describe('App', () => {
   });
 
   it('should browse invitation photos in the full-screen viewer', async () => {
-    TestBed.inject(WeddingDataService).photos.set([
+    const api = TestBed.inject(FakeApi);
+    api.photos.splice(
+      0,
+      api.photos.length,
       { id: 1, name: 'First', url: '/first.jpg' },
       { id: 2, name: 'Second', url: '/second.jpg' },
       { id: 3, name: 'Third', url: '/third.jpg' },
-    ]);
+    );
     const { root, settle } = await render('/invite/a7d4e2c9f0614b83');
     (root.querySelectorAll('.gallery-open')[1] as HTMLButtonElement).click();
     await settle();
@@ -1145,12 +1159,14 @@ describe('App', () => {
 
   it('should show amounts in riel and the menu in Khmer', async () => {
     const { root, settle } = await render('/budget');
+    (root.querySelector('.main-topbar .profile-avatar') as HTMLButtonElement).click();
+    await settle();
     const segmented = (label: string) =>
-      [...root.querySelectorAll('.segmented button')].find(
+      [...root.querySelectorAll('.account-menu button')].find(
         (button) => button.textContent?.trim() === label,
       ) as HTMLButtonElement;
 
-    segmented('៛').click();
+    segmented('KHR').click();
     await settle();
     expect(statValue(root, 3)).toBe('75,440,000 ៛');
 
@@ -1327,9 +1343,11 @@ describe('App', () => {
       await settle();
 
       expect(router.url).toBe('/guests');
-      expect(root.querySelector('.sidebar-account')?.textContent).toContain('admin@vows.local');
+      (root.querySelector('.main-topbar .profile-avatar') as HTMLButtonElement).click();
+      await settle();
+      expect(root.querySelector('.account-menu-identity')?.textContent).toContain('admin@vows.local');
 
-      (root.querySelector('.sidebar-signout') as HTMLButtonElement).click();
+      (root.querySelector('.account-menu-logout') as HTMLButtonElement).click();
       await settle();
 
       expect(router.url).toBe('/login');

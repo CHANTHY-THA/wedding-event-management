@@ -1,6 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { isPlatformBrowser } from '@angular/common';
-import { Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   GALLERY_SHARE_CODE,
@@ -46,7 +45,6 @@ interface WeddingWorkspace {
   guests: Guest[];
   disabledGuests: Guest[];
   schedule: ScheduleItem[];
-  photos: WeddingPhoto[];
   vendors: Vendor[];
   tables: SeatingTable[];
   galleryOpen: boolean;
@@ -60,6 +58,14 @@ function nextId(records: { id: number }[]): number {
 }
 
 export const MAX_GALLERY_PHOTOS = 6;
+/** The invitation design's images, stored on the server (see `uploadDesignImage`). */
+export const DESIGN_IMAGE_FIELDS = [
+  'coverPhotoUrl',
+  'backgroundImageUrl',
+  'locationImageUrl',
+  'giftQrKhr',
+  'giftQrUsd',
+] as const;
 /** Most photos one guest can add in a single upload from their phone. */
 export const MAX_SHARED_UPLOAD = 10;
 
@@ -103,13 +109,18 @@ export class WeddingDataService {
   private guestsLoadPromise: Promise<void> | null = null;
 
   readonly schedule = signal<ScheduleItem[]>(structuredClone(SEED_SCHEDULE));
-  readonly photos = signal<WeddingPhoto[]>(structuredClone(SEED_PHOTOS));
-  /** Photo files that failed to load (not added to the folder yet). */
-  private readonly missingPhotoUrls = signal<ReadonlySet<string>>(new Set());
-  /** Photos that actually exist; guests and the album only ever see these. */
-  readonly availablePhotos = computed(() =>
-    this.photos().filter((photo) => !this.missingPhotoUrls().has(photo.url)),
-  );
+  /**
+   * The invitation album, saved on the server for the whole wedding (like the invitation
+   * design), so it stays the same when switching events. Guests see these photos too.
+   */
+  readonly photos = signal<WeddingPhoto[]>([]);
+  readonly photosError = signal('');
+  private photosLoadPromise: Promise<void> | null = null;
+  private readonly photosLoaded = signal(false);
+  /** No photos uploaded yet: the album shows the sample photos instead. */
+  readonly usingSamplePhotos = computed(() => this.photosLoaded() && !this.photos().length);
+  /** What the album shows: the couple's photos, or the samples until they add some. */
+  readonly albumPhotos = computed(() => (this.usingSamplePhotos() ? SEED_PHOTOS : this.photos()));
   readonly meals = WEDDING_MEALS;
   get details(): WeddingDetails {
     return this.activeEvent()?.details ?? WEDDING_DETAILS;
@@ -199,22 +210,6 @@ export class WeddingDataService {
 
   constructor() {
     this.workspaceStates.set(this.activeEventId(), this.captureWorkspace());
-    if (!isPlatformBrowser(inject(PLATFORM_ID))) {
-      return;
-    }
-    // Check each photo file once, up front, so a missing file never shows as a broken image.
-    const checked = new Set<string>();
-    effect(() => {
-      for (const { url } of this.photos()) {
-        if (checked.has(url) || url.startsWith('blob:')) {
-          continue;
-        }
-        checked.add(url);
-        const probe = new Image();
-        probe.onerror = () => this.markPhotoMissing(url);
-        probe.src = url;
-      }
-    });
   }
 
   ensureEventsLoaded(): Promise<void> {
@@ -250,12 +245,12 @@ export class WeddingDataService {
       }
 
       const activeId = this.activeEventId();
-      const currentWorkspace = activeId ? this.captureWorkspace() : null;
+      // Captured even when no event is selected yet (after signing out and in again): guests
+      // that arrived before the events belong to the event opened below.
+      const currentWorkspace = this.captureWorkspace();
       this.events.set(events);
       if (activeId && events.some((event) => event.id === activeId && !event.archived)) {
-        if (currentWorkspace) {
-          this.workspaceStates.set(activeId, currentWorkspace);
-        }
+        this.workspaceStates.set(activeId, currentWorkspace);
         this.activeEventId.set('');
         this.activateEvent(activeId);
       } else {
@@ -265,7 +260,7 @@ export class WeddingDataService {
           // First load: the data already on screen (e.g. guests that arrived before the
           // events did) belongs to this event. Without this it was swapped for an empty
           // workspace, and the dashboard showed 0 guests until the Guests page re-fetched.
-          if (currentWorkspace && !this.workspaceStates.has(firstActiveEvent.id)) {
+          if (!this.workspaceStates.has(firstActiveEvent.id)) {
             this.workspaceStates.set(firstActiveEvent.id, currentWorkspace);
           }
           this.activateEvent(firstActiveEvent.id);
@@ -508,7 +503,6 @@ export class WeddingDataService {
       guests: this.guests(),
       disabledGuests: this.disabledGuests(),
       schedule: this.schedule(),
-      photos: this.photos(),
       vendors: this.vendors(),
       tables: this.tables(),
       galleryOpen: this.galleryOpen(),
@@ -522,7 +516,6 @@ export class WeddingDataService {
       guests: [],
       disabledGuests: [],
       schedule: [],
-      photos: [],
       vendors: [],
       tables: [],
       galleryOpen: true,
@@ -535,17 +528,11 @@ export class WeddingDataService {
     this.guests.set(workspace.guests);
     this.disabledGuests.set(workspace.disabledGuests);
     this.schedule.set(workspace.schedule);
-    this.photos.set(workspace.photos);
     this.vendors.set(workspace.vendors);
     this.tables.set(workspace.tables);
     this.galleryOpen.set(workspace.galleryOpen);
     this.sharedPhotos.set(workspace.sharedPhotos);
     this.tasks.set(workspace.tasks);
-  }
-
-  /** Hides a photo whose file could not be loaded. */
-  markPhotoMissing(url: string): void {
-    this.missingPhotoUrls.update((urls) => new Set(urls).add(url));
   }
 
   async ensureInvitationLoaded(): Promise<void> {
@@ -1069,8 +1056,19 @@ export class WeddingDataService {
       throw new Error(this.invitationError() || 'Invitation design could not be loaded.');
     }
     const updated = { ...this.invitation(), ...changes };
+    // A photo kept inside the page (data: URL) can only be the event's own cover, copied in for
+    // the preview. Too large to store with the design, it is saved as "use the event's cover".
+    const body: Record<string, unknown> = updated.coverPhotoUrl.startsWith('data:')
+      ? { ...updated, coverPhotoUrl: null }
+      : { ...updated };
+    // Older versions kept chosen images as blob: links, which only worked in that browser tab.
+    for (const field of DESIGN_IMAGE_FIELDS) {
+      if (typeof body[field] === 'string' && (body[field] as string).startsWith('blob:')) {
+        body[field] = '';
+      }
+    }
     const saved = await firstValueFrom(
-      this.http.put<Partial<InvitationSettings>>('/api/weddings/current/invitation', updated),
+      this.http.put<Partial<InvitationSettings>>('/api/weddings/current/invitation', body),
     );
     this.invitation.set({
       ...structuredClone(SEED_INVITATION),
@@ -1104,21 +1102,61 @@ export class WeddingDataService {
     return photo?.url;
   }
 
-  addPhotos(photos: Omit<WeddingPhoto, 'id'>[]): void {
-    this.photos.update((current) => [
-      ...current,
-      ...photos.map((photo, index) => ({
-        ...photo,
-        id: Math.max(0, ...current.map((entry) => entry.id)) + index + 1,
-      })),
-    ]);
+  // ---- Invitation album (backed by the API) ---------------------------------------------
+
+  /** Loads the album once; the couple and planner get it at sign-in. */
+  ensurePhotosLoaded(): Promise<void> {
+    if (this.photosLoaded()) {
+      return Promise.resolve();
+    }
+    this.photosLoadPromise ??= this.fetchPhotos().finally(() => (this.photosLoadPromise = null));
+    return this.photosLoadPromise;
   }
 
-  removePhoto(id: number): string | undefined {
-    const photo = this.photos().find((entry) => entry.id === id);
-    if (photo) {
-      this.photos.update((photos) => photos.filter((entry) => entry.id !== id));
+  private async fetchPhotos(): Promise<void> {
+    this.photosError.set('');
+    try {
+      this.photos.set(
+        await firstValueFrom(this.http.get<WeddingPhoto[]>('/api/weddings/current/photos')),
+      );
+      this.photosLoaded.set(true);
+    } catch {
+      this.photosError.set('Could not load the invitation photos. Please try again.');
     }
-    return photo?.url;
+  }
+
+  /** Saves one photo (already shrunk, as a data URL) and adds it to the album. */
+  async addPhoto(name: string, dataUrl: string): Promise<WeddingPhoto> {
+    const photo = await firstValueFrom(
+      this.http.post<WeddingPhoto>('/api/weddings/current/photos', { name, dataUrl }),
+    );
+    this.photos.update((photos) => [...photos, photo]);
+    return photo;
+  }
+
+  async removePhoto(id: number): Promise<void> {
+    await firstValueFrom(
+      this.http.delete<void>(`/api/weddings/current/photos/${id}`, { body: {} }),
+    );
+    this.photos.update((photos) => photos.filter((photo) => photo.id !== id));
+  }
+
+  /**
+   * Saves an image for the invitation design (already shrunk, as a data URL) and returns its
+   * public address, to put in the design. The design itself is saved with its Save button.
+   */
+  async uploadDesignImage(name: string, dataUrl: string): Promise<string> {
+    const { url } = await firstValueFrom(
+      this.http.post<{ url: string }>('/api/weddings/current/design-images', { name, dataUrl }),
+    );
+    return url;
+  }
+
+  /** Call on logout so the next account never sees this one's photos. */
+  clearPhotos(): void {
+    this.photos.set([]);
+    this.photosLoaded.set(false);
+    this.photosLoadPromise = null;
+    this.photosError.set('');
   }
 }

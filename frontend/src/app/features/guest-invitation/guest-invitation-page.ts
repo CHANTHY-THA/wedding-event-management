@@ -21,7 +21,7 @@ import { FREE_TEMPLATE_ID, isTemplateId } from '../../core/invitation-templates'
 import { loadInvitationFonts } from '../../core/fonts';
 import { LocaleService } from '../../core/locale.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
-import { SEED_INVITATION } from '../../core/wedding-seed-data';
+import { SEED_INVITATION, SEED_PHOTOS } from '../../core/wedding-seed-data';
 import { Currency, GuestRsvp, PublicInvitation, ScheduleDay } from '../../core/wedding.models';
 import { LanguageToggle } from '../../shared/language-toggle/language-toggle';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -188,7 +188,17 @@ export class GuestInvitationPage {
       })),
     }));
   });
-  protected readonly photos = this.wedding.availablePhotos;
+  /**
+   * The couple's own album, from the server (never the signed-in visitor's local data). Until
+   * they upload photos, the sample photos are shown; nothing is shown while still loading.
+   */
+  protected readonly photos = computed(() => {
+    const invitation = this.invitationData();
+    if (!invitation) {
+      return [];
+    }
+    return invitation.photos?.length ? invitation.photos : SEED_PHOTOS;
+  });
   protected readonly meals = this.wedding.meals;
   protected readonly petals = PETALS;
   protected readonly isKhmer = computed(() => this.locale.language() === 'km');

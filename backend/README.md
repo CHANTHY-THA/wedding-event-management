@@ -77,6 +77,28 @@ npm run typecheck
   and add `"EMAIL_FROM"` and `"APP_URL"` under `vars` in `wrangler.jsonc`. Run `npm run migrate`
   first so `015_password_resets.sql` is applied.
 
+## Photo storage (Cloudflare R2)
+
+- Album photos and design images (cover, background, map, gift QR) are uploaded to the API.
+  Their details (wedding, name, type) are stored in `invitation_photos`. The files themselves
+  go to a **file store**:
+  - On the Worker with the `FILES` R2 binding (`wrangler.jsonc`), files go to the R2 bucket
+    under `invitation-photos/<key>`.
+  - Without a bucket (local development, the Node server, a Worker with no binding), files stay
+    in the database (`invitation_photos.data`), as before.
+- Guests still load photos from `/api/public/invitation-photos/<key>`, so addresses never change.
+- Photos saved in the database before R2 was set up keep working. The Worker's cron copies them
+  to R2, 20 a minute, and then clears them from the database.
+- Removing a photo, or saving a design that no longer uses an image, deletes the file too.
+- First-time setup, before deploying:
+
+  ```sh
+  npx wrangler r2 bucket create wedding-files
+  npm run migrate   # against production: applies 019–021 (photos, design images, file store)
+  ```
+
+  The bucket stays private: the API serves its files, so no public bucket address is needed.
+
 ## How purchases work
 
 - Prices live in the `templates` table; the browser only sends which template it wants.

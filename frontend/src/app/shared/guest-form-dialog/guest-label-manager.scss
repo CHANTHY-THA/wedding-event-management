@@ -1,4 +1,9 @@
-$accent: #c91435;
+$accent: var(--label-manager-accent);
+
+// Colours with a dark-mode value, declared once (see styles/_base.scss).
+:host {
+  --label-manager-accent: light-dark(#c91435, #d2233c);
+}
 
 .label-manager-backdrop {
   position: fixed;
@@ -7,7 +12,7 @@ $accent: #c91435;
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgb(18 30 26 / 35%);
+  background: light-dark(rgb(18 30 26 / 35%), rgb(0 0 0 / 59%));
   animation: fade-in var(--duration-base) ease backwards;
 }
 
@@ -144,7 +149,7 @@ $accent: #c91435;
 }
 
 .label-icon-danger:hover {
-  background: #fff1f3;
+  background: light-dark(#fff1f3, #2d2022);
   color: $accent;
 }
 
