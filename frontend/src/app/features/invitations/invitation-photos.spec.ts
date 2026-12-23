@@ -143,18 +143,12 @@ describe('Invitation album photos (Template page)', () => {
     expect(root.querySelector('app-invitation-album .lightbox')).toBeTruthy();
   });
 
-  it('is no longer on the Invitations page, nor in its design dialog', async () => {
+  it('is only on the Template page, not on the Guests & RSVP page', async () => {
     const { root, settle } = await render();
     expect(root.querySelector('app-invitation-album')).toBeTruthy();
-    await TestBed.inject(Router).navigateByUrl('/invitations');
+    await TestBed.inject(Router).navigateByUrl('/guests?tab=replies');
     await settle();
-    expect(root.querySelector('app-invitation-album')).toBeNull();
-    const edit = [...root.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-      button.textContent?.includes('Edit invitation design'),
-    )!;
-    edit.click();
-    await settle();
-    expect(root.querySelector('app-invitation-design-dialog')).toBeTruthy();
+    expect(root.querySelector('app-guest-replies')).toBeTruthy();
     expect(root.querySelector('app-invitation-album')).toBeNull();
   });
 });

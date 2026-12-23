@@ -426,6 +426,12 @@ const INVITATION_ENUM_FIELDS: Record<string, readonly string[]> = {
   galleryLayout: ["grid", "carousel"],
 };
 
+/**
+ * Settings that earlier versions saved but that no longer exist. Couples' editors may still
+ * send them back: they are accepted and deleted from the stored settings.
+ */
+const RETIRED_INVITATION_FIELDS = new Set(["openingStyle"]);
+
 function parseInvitationSettings(value: unknown): {
   settings: InvitationSettings;
   removed: string[];
@@ -437,7 +443,10 @@ function parseInvitationSettings(value: unknown): {
   const settings: InvitationSettings = {};
   const removed: string[] = [];
   for (const [key, entry] of Object.entries(input)) {
-    if (key === "coverPhotoUrl" && entry === null) {
+    if (
+      (key === "coverPhotoUrl" && entry === null) ||
+      RETIRED_INVITATION_FIELDS.has(key)
+    ) {
       removed.push(key);
     } else if (INVITATION_STRING_FIELDS.has(key)) {
       if (typeof entry !== "string" || entry.length > 5000) {

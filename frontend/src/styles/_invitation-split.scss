@@ -1,0 +1,1898 @@
+// The free template, "Split photo & paper", restyled as a Khmer gold invitation: a full-photo
+// cover with glowing gold lettering (the guest's name on a gold plaque), then one scrolling
+// sheet on a fixed cream stage: the couple, the message, a date card with a countdown, the
+// programme, the venue with a map and the album, with a bottom menu. Markup is in
+// guest-invitation-page.html (look for isSplit()).
+
+// The cover's lettering: peach gold, raised on a dark brown edge, readable on any photo.
+@mixin gold-glow-text {
+  background: linear-gradient(180deg, #fff0dc 0%, #fad7b0 40%, #eeb486 72%, #f5c99d 100%);
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 #8a5129) drop-shadow(0 1.5px 0 #5c3015)
+    drop-shadow(0 3px 5px rgb(25 12 4 / 60%));
+}
+
+// Gold lettering on the cream paper.
+@mixin gold-paper-text {
+  background: linear-gradient(180deg, #d2ab5c, #a27a33);
+  background-clip: text;
+  color: transparent;
+}
+
+// A floral cluster for the stage's lower corners (drawn for the left; mirrored on the right).
+$split-flowers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 220'%3E%3Cg fill='none' stroke='%23a9b48c' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 220C30 160 44 120 70 84M40 150c-14-8-24-22-26-38M52 118c12-12 28-16 44-12M62 96c-10-14-12-30-6-46'/%3E%3C/g%3E%3Cg fill='%23b9c39a' opacity='.9'%3E%3Cellipse cx='14' cy='108' rx='5' ry='11' transform='rotate(-30 14 108)'/%3E%3Cellipse cx='96' cy='104' rx='5' ry='11' transform='rotate(70 96 104)'/%3E%3Cellipse cx='56' cy='48' rx='4.5' ry='10' transform='rotate(15 56 48)'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='34' cy='176' r='22' fill='%23f6e2dc'/%3E%3Ccircle cx='34' cy='176' r='14' fill='%23efc9c1'/%3E%3Ccircle cx='34' cy='176' r='6' fill='%23e3aea4'/%3E%3Ccircle cx='70' cy='196' r='17' fill='%23fffaf3'/%3E%3Ccircle cx='70' cy='196' r='10' fill='%23f3e6d6'/%3E%3Ccircle cx='76' cy='150' r='13' fill='%23f8e8e2'/%3E%3Ccircle cx='76' cy='150' r='6' fill='%23ecc3ba'/%3E%3Ccircle cx='12' cy='140' r='10' fill='%23fffaf3'/%3E%3C/g%3E%3Cg fill='%23d8b46a'%3E%3Ccircle cx='100' cy='174' r='2'/%3E%3Ccircle cx='110' cy='150' r='1.6'/%3E%3Ccircle cx='96' cy='130' r='1.4'/%3E%3Ccircle cx='52' cy='130' r='1.6'/%3E%3C/g%3E%3C/svg%3E");
+
+// Sheer curtains gathered at a top corner (drawn for the left; the second is mirrored).
+@function split-curtain($transform) {
+  @return url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 420'%3E%3Cdefs%3E%3Cpattern id='f' width='14' height='10' patternUnits='userSpaceOnUse'%3E%3Crect width='14' height='10' fill='%23fffcf4'/%3E%3Crect x='8' width='6' height='10' fill='%23eadbbf' opacity='.75'/%3E%3C/pattern%3E%3C/defs%3E%3Cg transform='#{$transform}'%3E%3Cpath d='M0 0h200c-40 50-92 120-120 230-14 56-34 120-80 190z' fill='url(%23f)' opacity='.92'/%3E%3Cpath d='M0 0h200c-40 50-92 120-120 230-14 56-34 120-80 190' fill='none' stroke='%23e6d3ad' stroke-width='3'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+// The page around the sheet, and the opening screen, in soft cream.
+app-guest-invitation-page:has(.invite[data-template='split']) {
+  background:
+    radial-gradient(ellipse at 0% 0%, rgb(250 230 236 / 70%), transparent 45%),
+    radial-gradient(ellipse at 100% 100%, rgb(250 240 214 / 70%), transparent 45%),
+    #fbf6ef;
+}
+
+app-guest-invitation-page .invite[data-template='split'] {
+  // The sheet: a portrait column, full width on phones.
+  --sheet: min(100vw, max(390px, calc(100svh * 0.7)), 720px);
+  // The gap beside the sheet, for the fixed stage and controls. Used only on position: fixed
+  // elements, where 50% is half the visible area without the scrollbar (100vw would include it
+  // and push everything fixed past the sheet's right edge on desktop browsers).
+  --sheet-edge: max(0px, calc(50% - var(--sheet) / 2));
+  --cover: 100svh;
+  --olive: #7c7f3c;
+
+  // One type scale, palette and set of control sizes for the whole page. Sizes follow the
+  // card's width (not the window's), so phones and desktops look alike.
+  --font-title: 'Moul', 'Moulpali', serif;
+  --font-body: 'Battambang', 'Noto Sans Khmer', 'Inter', sans-serif;
+  --fs-h1: clamp(22px, calc(var(--sheet) * 0.058), 34px); // section titles
+  --fs-h2: clamp(17px, calc(var(--sheet) * 0.045), 25px); // smaller gold headings, plaques
+  --fs-lead: clamp(17px, calc(var(--sheet) * 0.044), 22px); // agenda, choices, form title
+  --fs-body: clamp(16px, calc(var(--sheet) * 0.04), 19px); // paragraphs, inputs, tabs
+  --fs-small: clamp(13px, calc(var(--sheet) * 0.033), 15px); // labels and hints
+  --ink: #6b4f24; // body text: dark gold-brown, easy to read on cream
+  --ink-soft: #82632f; // labels and secondary text
+  --gold: #c9a868; // lines and borders
+  --gold-strong: #b39056; // selected fills
+  --field: #f4eee3; // inputs and switches
+  --control: 50px; // buttons, inputs, switches
+  --control-top: 44px; // the language and sound controls
+
+  width: var(--sheet);
+  max-width: 100%;
+  padding: 0 0 120px;
+  color: #8f6c35;
+
+  // Fixed stage behind the sheet: cream, draped curtains, gold lines and flowers, or the
+  // couple's own background image.
+  .split-backdrop {
+    position: fixed;
+    z-index: 0;
+    top: 0;
+    bottom: 0;
+    left: var(--sheet-edge);
+    width: var(--sheet);
+    overflow: hidden;
+    background:
+      // Fairy lights along the top.
+      radial-gradient(circle, rgb(255 236 170 / 95%) 0 1.6px, transparent 2.6px) 0 0 / 26px 18px
+        repeat-x,
+      // Curtains, gathered at the top corners.
+      split-curtain('') left top / 30% auto no-repeat,
+      split-curtain('matrix(-1 0 0 1 200 0)') right top / 30% auto no-repeat,
+      // Gold frame lines down both sides.
+      linear-gradient(#cfae6c, #cfae6c) 8% 30% / 1.5px 62% no-repeat,
+      linear-gradient(#cfae6c, #cfae6c) 92% 30% / 1.5px 62% no-repeat,
+      $split-flowers left bottom / 34% auto no-repeat,
+      $split-flowers right bottom / 30% auto no-repeat,
+      radial-gradient(ellipse at 50% 40%, #fffdf8 0%, #f8f1e6 60%, #f1e6d4 100%);
+  }
+
+  .split-backdrop img {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  // The couple's own background photo sits under a soft cream veil, so the gold titles and the
+  // brown text on top stay easy to read; the photo still shows through as a gentle backdrop.
+  .split-backdrop:has(img)::after {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 50% 45%, rgb(255 251 243 / 86%) 0%, rgb(250 243 230 / 76%) 100%);
+    content: '';
+  }
+
+  .invite-hero:not(.opening-cover),
+  .invite-paper {
+    z-index: 1;
+  }
+
+  // 1. Cover: the photo fills the first screen, then fades into the stage.
+  .invite-hero:not(.opening-cover) {
+    position: relative;
+    display: grid;
+    width: 100%;
+    min-height: calc(var(--cover) * 1.42);
+    margin: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #fff;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-media,
+  .invite-hero:not(.opening-cover) .hero-frame {
+    grid-area: 1 / 1;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-media {
+    height: 100%;
+    background: transparent;
+    mask-image: linear-gradient(180deg, #000 0%, #000 66%, transparent 97%);
+  }
+
+  .invite-hero:not(.opening-cover) .hero-media::after {
+    inset: 0;
+    width: auto;
+    height: auto;
+    background: linear-gradient(
+      180deg,
+      rgb(25 18 10 / 50%) 0%,
+      rgb(25 18 10 / 8%) 17%,
+      rgb(25 18 10 / 0%) 36%,
+      rgb(25 18 10 / 38%) 56%,
+      rgb(25 18 10 / 10%) 72%,
+      transparent 80%
+    );
+  }
+
+  .invite-hero:not(.opening-cover) .hero-frame {
+    position: relative;
+    box-sizing: border-box;
+    height: var(--cover);
+    min-width: 0;
+    margin: 0;
+    align-self: start;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 84px 14px 112px;
+    border: 0;
+    border-radius: 0;
+    outline: 0;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-top {
+    order: 1;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-bottom {
+    display: contents;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-title {
+    @include gold-glow-text;
+
+    margin: 0;
+    padding: 0.35em 0.15em 0.15em;
+    font-family: 'Moul', 'Moulpali', serif;
+    font-size: clamp(26px, 6.6vw, 46px);
+    font-weight: 400;
+    line-height: 1.55;
+    letter-spacing: 0;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-script,
+  .invite-hero:not(.opening-cover) .hero-top .ornament,
+  .invite-hero:not(.opening-cover) .hero-save,
+  .invite-hero:not(.opening-cover) .hero-numeric,
+  .invite-hero:not(.opening-cover) .hero-place,
+  .invite-hero:not(.opening-cover) .hero-heart {
+    display: none;
+  }
+
+  // "Name and Name" on one line, in gold.
+  .invite-hero:not(.opening-cover) .hero-names {
+    @include gold-glow-text;
+
+    order: 2;
+    display: block;
+    margin: 0;
+    padding: 0.3em 0.1em 0.15em;
+    font-family: 'Moul', 'Moulpali', serif;
+    font-size: clamp(17px, 4.4vw, 28px);
+    font-weight: 400;
+    line-height: 1.6;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-names span:first-child::after {
+    content: ' & ';
+  }
+
+  &.lang-km .invite-hero:not(.opening-cover) .hero-names {
+    font-family: 'Moul', 'Moulpali', serif;
+    font-size: clamp(17px, 4.4vw, 28px);
+  }
+
+  &.lang-km .invite-hero:not(.opening-cover) .hero-names span:first-child::after {
+    content: ' និង ';
+    font-size: 0.72em;
+  }
+
+  .hero-invite-line {
+    @include gold-glow-text;
+
+    order: 3;
+    margin: auto 0 0;
+    padding: 0.35em 0.1em 0.15em;
+    font-family: 'Moul', 'Moulpali', serif;
+    font-size: clamp(19px, 4.6vw, 30px);
+    line-height: 1.55;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-date,
+  .invite-hero:not(.opening-cover) .hero-time,
+  .opening .opening-cover .hero-date,
+  .opening .opening-cover .hero-time,
+  .opening .opening-cover .hero-place {
+    @include gold-glow-text;
+
+    margin: 0;
+    padding: 0.15em 0.1em;
+    font-family: 'Battambang', 'Noto Sans Khmer', sans-serif;
+    font-size: clamp(15px, 3.6vw, 22px);
+    font-weight: 700;
+    line-height: 1.45;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-date {
+    order: 5;
+    margin-top: 6px;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-time {
+    order: 6;
+  }
+
+  // The guest's name on a gold six-sided plaque (the cover and the opening screen).
+  .hero-guest,
+  .opening .opening-cover .opening-guest {
+    position: relative;
+    isolation: isolate;
+    order: 4;
+    box-sizing: border-box;
+    width: min(100%, 460px);
+    margin: 6px auto 2px;
+    padding: clamp(14px, 3.2vw, 22px) 36px;
+    border: 0;
+    border-radius: 0;
+    outline: 0;
+    background:
+      radial-gradient(circle, rgb(255 255 255 / 70%) 1.2px, transparent 1.6px) 0 0 / 9px 9px,
+      linear-gradient(180deg, #fff3c8, #f1cf7a 45%, #d7a446 55%, #f6dc93);
+    clip-path: polygon(7% 0, 93% 0, 100% 50%, 93% 100%, 7% 100%, 0 50%);
+    box-shadow: none;
+    color: #2f3640;
+    filter: drop-shadow(0 4px 10px rgb(30 18 6 / 45%));
+    font-family: 'Moul', 'Moulpali', serif;
+    font-size: clamp(15px, 3.8vw, 23px);
+    font-weight: 400;
+    line-height: 1.6;
+    text-align: center;
+    text-shadow: none;
+  }
+
+  // The plaque's inner panel: a lighter centre inside the gold edge.
+  .hero-guest::before,
+  .opening .opening-cover .opening-guest::before {
+    position: absolute;
+    z-index: -1;
+    inset: 7px 11px;
+    top: 7px;
+    left: 11px;
+    background: linear-gradient(180deg, #fffbea, #f6e3ad);
+    clip-path: polygon(6% 0, 94% 0, 100% 50%, 94% 100%, 6% 100%, 0 50%);
+    color: transparent;
+    content: '';
+    transform: none;
+  }
+
+  .opening .opening-cover .opening-guest::after {
+    display: none;
+  }
+
+  // "Scroll down", in the fade under the cover.
+  .hero-scroll-hint {
+    position: absolute;
+    z-index: 2;
+    top: calc(var(--cover) * 1.06);
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 26px;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(255 250 240 / 88%);
+    box-shadow:
+      inset 0 0 0 1px rgb(201 168 104 / 45%),
+      0 8px 20px rgb(90 60 20 / 18%);
+    color: var(--ink);
+    cursor: pointer;
+    transition:
+      opacity 0.4s ease,
+      visibility 0.4s;
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+    line-height: 1.3;
+    text-align: center;
+    transform: translateX(-50%);
+    backdrop-filter: blur(6px);
+    animation: split-nudge 2.4s ease-in-out infinite;
+  }
+
+  // Once the guest has scrolled, the hint has done its job: it fades away.
+  .hero-scroll-hint.is-past {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .hero-scroll-hint svg {
+    color: var(--gold-strong);
+  }
+
+  .hero-scroll-hint span {
+    display: grid;
+  }
+
+  .hero-scroll-hint small {
+    font-family: var(--font-body);
+    font-size: 0.78em;
+    opacity: 0.9;
+  }
+
+  .hero-scroll-hint svg,
+  .opening-tap-icon {
+    width: 30px;
+    height: 30px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.6;
+  }
+
+  // 2. The paper: transparent over the stage, sections in reading order.
+  .invite-paper {
+    display: flex;
+    overflow: visible;
+    flex-direction: column;
+    margin-top: calc(var(--cover) * -0.22);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .invite-paper > .invite-background {
+    display: none;
+  }
+
+  .invite-paper .invite-section {
+    padding: 42px clamp(18px, 7%, 48px);
+    animation: none;
+  }
+
+  .split-couple {
+    order: 1;
+  }
+
+  .invite-welcome {
+    order: 2;
+  }
+
+  section[aria-labelledby='after-title'] {
+    order: 3;
+  }
+
+  section[aria-labelledby='program-title'] {
+    order: 4;
+  }
+
+  .split-location {
+    order: 5;
+  }
+
+  section[aria-labelledby='story-title'] {
+    order: 6;
+  }
+
+  .split-thanks {
+    order: 7;
+  }
+
+  section[aria-labelledby='gift-title'] {
+    order: 8;
+  }
+
+  section[aria-labelledby='rsvp-title'] {
+    order: 9;
+  }
+
+  .invite-thanks {
+    order: 10;
+  }
+
+  // The reply form and the closing sit on a light card so they stay easy to read over the stage.
+  .rsvp-card {
+    margin: 12px clamp(10px, 4%, 24px);
+    border-radius: 28px;
+    background: rgb(255 255 255 / 72%);
+    box-shadow: 0 12px 30px rgb(120 90 50 / 10%);
+  }
+
+  .section-title,
+  &.lang-km .section-title,
+  &.lang-km #welcome-title {
+    @include gold-paper-text;
+
+    font-family: var(--font-title);
+    font-size: var(--fs-h1);
+    font-weight: 400;
+    line-height: 1.7;
+    text-wrap: balance;
+  }
+
+  .invite-message,
+  &.lang-km .invite-message {
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+    font-weight: 400;
+    line-height: 1.9;
+  }
+
+  // The couple: "Son" and "Daughter" either side of an outlined heart.
+  .split-couple {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 8px;
+    padding-top: 12px;
+    padding-bottom: 6px;
+  }
+
+  // The invitation follows the names closely, under a smaller flourish like the other sections.
+  .invite-paper .invite-welcome {
+    padding-top: 22px;
+  }
+
+  .invite-welcome .ornament {
+    display: block;
+    width: clamp(150px, calc(var(--sheet) * 0.45), 230px);
+    height: auto;
+    margin: 4px auto 18px;
+  }
+
+  .split-couple-role {
+    margin: 0 0 4px;
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: var(--fs-lead);
+    font-weight: 400;
+  }
+
+  .split-couple-name {
+    @include gold-paper-text;
+
+    margin: 0;
+    padding: 0.3em 0 0.1em;
+    font-family: var(--font-title);
+    font-size: var(--fs-h2);
+    line-height: 1.6;
+  }
+
+  .split-couple-heart {
+    width: clamp(34px, 8vw, 50px);
+    fill: none;
+    stroke: var(--gold);
+    stroke-width: 2.4;
+  }
+
+  // Date card: month, then weekday · day · time between gold rules, then the year.
+  .wedding-calendar,
+  .countdown-badge {
+    display: none;
+  }
+
+  .split-date {
+    margin: 36px auto 10px;
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+  }
+
+  .split-date-month,
+  .split-date-year {
+    @include gold-paper-text;
+
+    margin: 0;
+    padding: 0.3em 0 0.1em;
+    font-family: var(--font-title);
+    font-size: var(--fs-h2);
+    line-height: 1.6;
+  }
+
+  // The lunar date under the year, when the couple set one.
+  .split-date-lunar {
+    margin: 10px 0 0;
+    color: var(--ink-soft);
+    font-size: var(--fs-body);
+    line-height: 1.7;
+    text-wrap: balance;
+  }
+
+  .split-date-row {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: clamp(10px, 3vw, 20px);
+  }
+
+  .split-date-row span {
+    padding: 10px 4px;
+    border-top: 1.5px solid var(--gold);
+    border-bottom: 1.5px solid var(--gold);
+    font-size: var(--fs-body);
+  }
+
+  .split-date-row strong {
+    color: var(--gold-strong);
+    font-size: clamp(56px, calc(var(--sheet) * 0.17), 96px);
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  // Countdown: rounded gold tiles with the number above its label.
+  .split-countdown-title {
+    @include gold-paper-text;
+
+    margin: 48px 0 0;
+    padding: 0.3em 0 0.1em;
+    font-family: var(--font-title);
+    font-size: var(--fs-h1);
+    font-weight: 400;
+    line-height: 1.6;
+  }
+
+  .split-countdown-date {
+    display: grid;
+    margin: 10px 0 26px;
+    text-wrap: balance;
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+    font-weight: 700;
+    line-height: 1.8;
+  }
+
+  .countdown {
+    gap: clamp(8px, calc(var(--sheet) * 0.03), 18px);
+  }
+
+  .countdown-item {
+    aspect-ratio: 1;
+    align-content: center;
+    gap: 2px;
+    border-radius: 28%;
+    background: linear-gradient(180deg, #bb9a5e, #a98a50);
+    box-shadow:
+      inset 0 0 0 4px #b39056,
+      inset 0 0 0 6px rgb(255 255 255 / 60%),
+      0 8px 18px rgb(150 116 60 / 22%);
+  }
+
+  .countdown-tile {
+    width: auto;
+    aspect-ratio: auto;
+    background: none;
+    box-shadow: none;
+    font-family: var(--font-body);
+    font-size: clamp(24px, calc(var(--sheet) * 0.072), 40px);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .countdown-item span,
+  &.lang-km .countdown-item span {
+    color: #fff;
+    font-family: var(--font-title);
+    font-size: clamp(12px, calc(var(--sheet) * 0.034), 17px);
+    font-weight: 400;
+    line-height: 1.7;
+  }
+
+  // A six-sided gold plaque, for "Add to calendar" and "View in Google Maps".
+  .split-plaque {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    width: min(100%, 400px);
+    min-height: 58px;
+    box-sizing: border-box;
+    margin: 32px auto 0;
+    padding: 14px 40px;
+    background: linear-gradient(180deg, #f7d39c, #dca363 55%, #e9b878);
+    clip-path: polygon(6% 0, 94% 0, 100% 50%, 94% 100%, 6% 100%, 0 50%);
+    color: #fff;
+    filter: drop-shadow(0 6px 10px rgb(150 100 40 / 30%));
+    font-family: var(--font-title);
+    font-size: var(--fs-h2);
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+    text-shadow: 0 1px 0 #8a5a1c, 0 2px 6px rgb(90 55 15 / 45%);
+  }
+
+  .split-plaque::before {
+    position: absolute;
+    z-index: -1;
+    inset: 5px 8px;
+    border: 1.5px solid rgb(255 244 220 / 85%);
+    clip-path: polygon(5% 0, 95% 0, 100% 50%, 95% 100%, 5% 100%, 0 50%);
+    content: '';
+  }
+
+  .split-plaque:focus-visible {
+    outline: 2px solid var(--olive);
+    outline-offset: 4px;
+  }
+
+  // English: Moul's Latin letters are very heavy, so the plaques use the bold body face instead.
+  &:not(.lang-km) .split-plaque {
+    font-family: var(--font-body);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+
+  // 4. Programme: the agenda as centred lines with gold flourishes between.
+  .event-row,
+  .event-photo,
+  .event-map,
+  .calendar-actions,
+  .invite-timeline {
+    display: none;
+  }
+
+  // Directions and the dress code on a light cream card, like the rest of the paper.
+  // Near-solid cream with a blur, so the stage photo never shows through behind the text.
+  .event-card {
+    margin-top: 24px;
+    border: 1px solid #ead9b8;
+    background: rgb(255 251 243 / 94%);
+    box-shadow: 0 12px 28px rgb(120 90 50 / 12%);
+    color: var(--ink);
+    text-align: center;
+    backdrop-filter: blur(8px);
+  }
+
+  .event-card::before {
+    display: none;
+  }
+
+  .event-card .event-details {
+    gap: 18px;
+    margin-top: 0;
+    padding: clamp(26px, 7%, 40px) clamp(18px, 6%, 36px);
+  }
+
+  // Each part centred under a gold Moul title, like the other sections; a gold divider between.
+  .getting-there,
+  .dress-code {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    padding: 0;
+    border-top: 0;
+  }
+
+  .getting-there h3,
+  .dress-code h3,
+  &.lang-km .getting-there h3,
+  &.lang-km .dress-code h3 {
+    @include gold-paper-text;
+
+    margin: 0;
+    font-family: var(--font-title);
+    font-size: var(--fs-h2);
+    font-weight: 400;
+    line-height: 1.7;
+  }
+
+  .getting-there-text,
+  .dress-code-note {
+    max-width: 34em;
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+    line-height: 1.8;
+  }
+
+  .getting-there .gold-button {
+    justify-self: center;
+    min-height: var(--control);
+  }
+
+  .dress-code .split-divider {
+    width: min(200px, 60%);
+    margin: 10px 0 4px;
+  }
+
+  .dress-code ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px 18px;
+    margin: 4px 0 0;
+  }
+
+  .dress-code .dress-code-item {
+    display: grid;
+    width: auto;
+    height: auto;
+    justify-items: center;
+    gap: 8px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dress-code-swatch {
+    display: block;
+    width: clamp(40px, calc(var(--sheet) * 0.11), 52px);
+    aspect-ratio: 1;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    // The thin gold ring keeps white and cream swatches visible on the cream card.
+    box-shadow:
+      0 0 0 1px #dcc59a,
+      0 6px 14px rgb(90 60 20 / 18%);
+  }
+
+  .dress-code-name {
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: var(--fs-small);
+    line-height: 1.5;
+  }
+
+  // The agenda first, then the card with directions and the dress code.
+  section[aria-labelledby='program-title'] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  section[aria-labelledby='program-title'] .event-card {
+    order: 1;
+  }
+
+  .event-card:not(:has(.getting-there, .dress-code, .location-layout-photo)) {
+    display: none;
+  }
+
+  // The programme: the title, the day in gold Moul, then each item (time, then name) in large,
+  // light lettering with a small gold filigree under it.
+  section[aria-labelledby='program-title'] .ornament {
+    display: none;
+  }
+
+  // The couple's own subtitle under the programme title, in the soft ink of the text.
+  section[aria-labelledby='program-title'] .section-subtitle {
+    margin: -4px 0 0;
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: var(--fs-lead);
+    line-height: 1.6;
+    text-align: center;
+  }
+
+  .split-agenda {
+    margin-top: 18px;
+  }
+
+  .split-agenda-day {
+    @include gold-paper-text;
+
+    margin: 0 0 30px;
+    padding: 0.3em 0 0.1em;
+    font-family: var(--font-title);
+    font-size: var(--fs-h2);
+    line-height: 1.6;
+  }
+
+  .split-agenda-item {
+    display: grid;
+    gap: 4px;
+  }
+
+  .split-agenda-item time,
+  .split-agenda-item p {
+    display: block;
+    margin: 0;
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: clamp(18px, calc(var(--sheet) * 0.05), 26px);
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    line-height: 1.7;
+  }
+
+  // The time as a smaller gold line above, so the name of each part stands out.
+  .split-agenda-item time {
+    color: var(--gold-strong);
+    font-size: clamp(15px, calc(var(--sheet) * 0.04), 21px);
+    letter-spacing: 0.02em;
+  }
+
+  .split-agenda-item p {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .split-agenda-flourish {
+    display: block;
+    width: clamp(90px, calc(var(--sheet) * 0.3), 140px);
+    margin: 12px auto 22px;
+    fill: #d9b04f;
+    stroke: none;
+  }
+
+  .split-agenda-flourish .curl {
+    fill: none;
+    stroke: #d9b04f;
+    stroke-linecap: round;
+    stroke-width: 1.4;
+  }
+
+  // 5. Venue and map.
+  // The hall's name in gold, then the address with a small pin, then the map in a cream frame.
+  .split-location-name {
+    @include gold-paper-text;
+
+    margin: 0 0 6px;
+    padding: 0.2em 0 0.05em;
+    font-family: var(--font-title);
+    font-size: var(--fs-h2);
+    line-height: 1.6;
+  }
+
+  &:not(.lang-km) .split-location-name {
+    font-family: var(--font-body);
+    font-weight: 700;
+  }
+
+  .split-location-address {
+    display: flex;
+    max-width: 30em;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0 auto 22px;
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+    line-height: 1.7;
+    text-wrap: balance;
+  }
+
+  .split-location-address svg {
+    width: 1.1em;
+    height: 1.1em;
+    flex: 0 0 auto;
+    margin-top: 0.3em;
+    fill: none;
+    stroke: var(--gold-strong);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+
+  .split-map {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    aspect-ratio: 4 / 3;
+    padding: 6px;
+    border: 1px solid #e3cf9f;
+    border-radius: 26px;
+    background: #fffaf1;
+    box-shadow: 0 12px 28px rgb(120 90 50 / 16%);
+    clip-path: inset(0 round 26px);
+  }
+
+  .split-map-link {
+    width: min(100%, 340px);
+    margin-top: 26px;
+    font-size: var(--fs-lead);
+  }
+
+  // 6. Album: tall photos with rounded corners, two by two.
+  .invitation-gallery,
+  &:not([data-template='watercolor']) .invitation-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(12px, calc(var(--sheet) * 0.036), 20px);
+  }
+
+  .invitation-gallery figure,
+  .invitation-gallery figure.landscape {
+    grid-column: auto;
+    border-radius: 30px;
+    background: #efe6d8;
+  }
+
+  .invitation-gallery img,
+  .invitation-gallery figure.landscape img {
+    aspect-ratio: 9 / 16;
+  }
+
+  // The album: a short heading, no flourish.
+  section[aria-labelledby='story-title'] .ornament {
+    display: none;
+  }
+
+  section[aria-labelledby='story-title'] .section-title {
+    margin-bottom: 26px;
+  }
+
+  // 7. Thanks and apology, under a gold divider.
+  .split-divider {
+    display: block;
+    width: min(240px, 70%);
+    margin: 0 auto 40px;
+    fill: #dcb85c;
+    stroke: none;
+  }
+
+  .split-divider-heart {
+    fill: #fff3c4;
+  }
+
+  .split-divider-line {
+    fill: none;
+    stroke: #dcb85c;
+    stroke-width: 2;
+  }
+
+  .split-thanks .invite-message {
+    margin-top: 18px;
+  }
+
+  // 10. The closing: no card, just the divider, a short line, the couple's names in gold and
+  // their social links. (The thanks itself is in the section above.)
+  .invite-thanks #thanks-title,
+  .invite-thanks > .invite-message,
+  .invite-thanks .ornament {
+    display: none;
+  }
+
+  .invite-thanks {
+    padding-top: 56px;
+    background: none;
+    box-shadow: none;
+  }
+
+  .split-signoff-line {
+    margin: 0;
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+  }
+
+  .invite-thanks .invite-signoff,
+  .invite-thanks.invite-section .invite-signoff {
+    @include gold-paper-text;
+
+    margin: 6px 0 0;
+    padding: 0.35em 0.1em 0.1em;
+    font-family: var(--font-title);
+    font-size: var(--fs-h1);
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.7;
+    text-shadow: none;
+  }
+
+  .invite-thanks .split-signoff-names {
+    display: grid;
+    justify-items: center;
+    margin-top: 10px;
+    line-height: 1.55;
+    text-wrap: balance;
+  }
+
+  .invite-thanks .split-signoff-and {
+    padding: 0;
+    color: var(--ink-soft);
+    background: none;
+    font-family: var(--font-body);
+    font-size: 0.6em;
+    -webkit-text-fill-color: currentcolor;
+  }
+
+  // English: a script sign-off line and the names in heavy capitals, like the English cover.
+  &:not(.lang-km) .split-signoff-line {
+    color: var(--gold-strong);
+    font-family: 'Lobster Two', 'Great Vibes', cursive;
+    font-size: var(--fs-h2);
+    font-style: italic;
+    font-weight: 700;
+  }
+
+  &:not(.lang-km) .invite-thanks .split-signoff-names {
+    font-family: 'Alfa Slab One', 'Moul', serif;
+    font-size: clamp(22px, calc(var(--sheet) * 0.06), 34px);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  &:not(.lang-km) .invite-thanks .split-signoff-and {
+    font-family: 'Lobster Two', 'Great Vibes', cursive;
+    font-size: 0.8em;
+    font-style: italic;
+    text-transform: none;
+  }
+
+  .invite-thanks .social-links {
+    order: 3;
+    margin-top: 18px;
+  }
+
+  .invite-thanks .social {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--gold);
+    background: rgb(255 255 255 / 60%);
+    color: var(--ink-soft);
+  }
+
+  // 8. Gift: the KHQR straight on the stage, with a USD / Riel switch above it.
+  section[aria-labelledby='gift-title'] {
+    padding-top: 12px;
+  }
+
+  section[aria-labelledby='gift-title'] .ornament,
+  .gift-card .event-photo,
+  .gift-card::before,
+  .tab-symbol {
+    display: none;
+  }
+
+  .gift-card {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 22px;
+    margin-top: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--ink);
+  }
+
+  .gift-tabs {
+    display: inline-flex;
+    flex-direction: row-reverse;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+    background: var(--field);
+    box-shadow: inset 0 0 0 1px rgb(201 168 104 / 35%);
+  }
+
+  .gift-tabs button {
+    min-width: 96px;
+    min-height: calc(var(--control) - 10px);
+    padding: 0 24px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+    backdrop-filter: none;
+  }
+
+  .gift-tabs button.selected {
+    background: var(--gold-strong);
+    box-shadow: 0 4px 10px rgb(120 90 40 / 25%);
+    color: #fff;
+  }
+
+  .gift-qr {
+    padding: 0;
+    border: 0;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .gift-qr-frame {
+    width: min(100%, 300px);
+    padding: 10px;
+    border-radius: 22px;
+    box-shadow: 0 14px 30px rgb(120 90 50 / 20%);
+  }
+
+  .gift-hint,
+  &.lang-km .gift-hint,
+  .gift-khqr {
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    text-shadow: none;
+  }
+
+  .gift-hint,
+  &.lang-km .gift-hint {
+    font-size: var(--fs-lead);
+  }
+
+  .gift-khqr {
+    font-size: var(--fs-small);
+  }
+
+  .gift-qr .outline-button {
+    min-height: var(--control);
+    padding: 0 26px;
+    border-color: var(--gold);
+    background: rgb(255 255 255 / 55%);
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+  }
+
+  // 9. Wishes: the answer, the party size and a message, sent with the gold plaque.
+  section[aria-labelledby='rsvp-title'] .ornament {
+    display: none;
+  }
+
+  .rsvp-card {
+    margin: 28px clamp(0px, 2%, 12px) 0;
+    padding: clamp(24px, 6%, 40px) clamp(16px, 5%, 36px);
+    border: 0;
+    color: var(--ink-soft);
+    backdrop-filter: blur(2px);
+  }
+
+  .split-rsvp {
+    display: grid;
+    gap: 22px;
+    text-align: center;
+  }
+
+  .split-rsvp-title {
+    margin: 0;
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: var(--fs-lead);
+    font-weight: 700;
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+
+  .split-rsvp-choices {
+    display: flex;
+    justify-content: center;
+    gap: clamp(10px, 4%, 22px);
+  }
+
+  .split-rsvp-choice {
+    flex: 1 1 0;
+    max-width: 190px;
+    min-height: var(--control);
+    padding: 0 18px;
+    border: 1.5px solid rgb(201 168 104 / 35%);
+    border-radius: 999px;
+    background: var(--field);
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+    cursor: pointer;
+    transition:
+      background 160ms ease,
+      border-color 160ms ease,
+      transform 160ms ease;
+  }
+
+  .split-rsvp-choice.is-no {
+    color: #b8344f;
+  }
+
+  .split-rsvp-choice:hover {
+    transform: translateY(-1px);
+  }
+
+  .split-rsvp-choice.selected {
+    border-color: var(--gold-strong);
+    background: var(--gold-strong);
+    box-shadow: 0 6px 14px rgb(150 110 50 / 25%);
+    color: #fff;
+  }
+
+  .split-rsvp-choice.is-no.selected {
+    border-color: #b8344f;
+    background: #b8344f;
+    color: #fff;
+  }
+
+  .split-rsvp-choice:focus-visible {
+    outline: 2px solid var(--olive);
+    outline-offset: 3px;
+  }
+
+  .split-rsvp-count {
+    display: grid;
+    gap: 8px;
+    text-align: start;
+  }
+
+  .split-stepper {
+    display: grid;
+    grid-template-columns: 40px 1fr 40px;
+    align-items: center;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--field);
+    box-shadow: inset 0 0 0 1px rgb(201 168 104 / 35%);
+  }
+
+  .split-stepper-button {
+    display: grid;
+    width: calc(var(--control) - 8px);
+    height: calc(var(--control) - 8px);
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 6px rgb(120 90 50 / 15%);
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+
+  .split-stepper-button svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2.2;
+  }
+
+  .split-stepper-button:disabled {
+    background: transparent;
+    box-shadow: none;
+    color: #c4b8a2;
+    cursor: default;
+  }
+
+  .split-stepper-button:focus-visible {
+    outline: 2px solid var(--olive);
+    outline-offset: 2px;
+  }
+
+  .split-stepper-value {
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--fs-lead);
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .rsvp-label {
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: var(--fs-small);
+    font-weight: 700;
+  }
+
+  .rsvp-label span {
+    color: var(--ink-soft);
+    font-weight: 400;
+  }
+
+  .rsvp-input {
+    min-height: var(--control);
+    border: 1px solid rgb(201 168 104 / 35%);
+    border-radius: 18px;
+    background: var(--field);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+  }
+
+  .rsvp-input:focus {
+    border-color: var(--gold);
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(201 168 104 / 25%);
+  }
+
+  .rsvp-textarea {
+    min-height: 130px;
+    padding: 16px 20px;
+  }
+
+  .rsvp-textarea::placeholder {
+    color: #9a8a6e;
+  }
+
+  .split-rsvp-send {
+    margin-top: 10px;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .split-rsvp-send:disabled {
+    cursor: progress;
+    opacity: 0.6;
+  }
+
+  .rsvp-deadline {
+    margin: 0;
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: var(--fs-small);
+  }
+
+  .rsvp-success h3,
+  .rsvp-success p {
+    color: var(--ink);
+    font-family: var(--font-body);
+  }
+
+  .petals span {
+    background: linear-gradient(135deg, #f7c6d2, #e79bb0);
+  }
+
+  // Fixed controls, kept inside the sheet: language (top left), music (top right), the
+  // section menu and the scroll button (bottom).
+  .invite-toolbar {
+    position: fixed;
+    z-index: 6;
+    top: 14px;
+    left: calc(var(--sheet-edge) + 14px);
+    margin: 0;
+  }
+
+  .invite-toolbar .lang-toggle {
+    height: var(--control-top);
+    box-sizing: border-box;
+    align-items: center;
+    padding: 4px;
+    border: 1px solid rgb(255 255 255 / 75%);
+    background: rgb(255 249 240 / 88%);
+    box-shadow: 0 4px 12px rgb(90 65 30 / 15%);
+    backdrop-filter: blur(8px);
+  }
+
+  .invite-toolbar .lang-toggle button {
+    height: 100%;
+    padding: 0 14px;
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .invite-toolbar .lang-toggle button.selected {
+    background: var(--olive);
+    color: #fff;
+  }
+
+  .invite-toolbar .lang-toggle button:focus-visible {
+    outline: 2px solid var(--olive);
+    outline-offset: 2px;
+  }
+
+  .music-button {
+    z-index: 7;
+    top: 14px;
+    right: calc(var(--sheet-edge) + 14px);
+    bottom: auto;
+    width: var(--control-top);
+    height: var(--control-top);
+    border: 0;
+    background: #e23a60;
+    box-shadow:
+      0 0 0 5px rgb(226 58 96 / 20%),
+      0 4px 12px rgb(120 30 50 / 25%);
+    color: #fff;
+  }
+
+  .split-music-hint {
+    position: fixed;
+    z-index: 6;
+    top: 14px;
+    right: calc(var(--sheet-edge) + 14px + var(--control-top) / 2);
+    display: flex;
+    height: var(--control-top);
+    box-sizing: border-box;
+    align-items: center;
+    margin: 0;
+    padding: 0 calc(var(--control-top) / 2 + 12px) 0 16px;
+    border: 1px solid rgb(255 255 255 / 75%);
+    border-radius: 999px;
+    background: rgb(255 249 240 / 88%);
+    box-shadow: 0 4px 12px rgb(90 65 30 / 15%);
+    color: #c22d50;
+    font-family: var(--font-body);
+    font-size: var(--fs-small);
+    backdrop-filter: blur(8px);
+  }
+
+  .split-nav {
+    position: fixed;
+    z-index: 6;
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    left: calc(var(--sheet-edge) + 14px);
+    display: flex;
+    // The sheet less 14px at each side, the 58px scroll button and a 14px gap before it.
+    width: calc(var(--sheet) - 28px - 58px - 14px);
+    height: 58px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: space-around;
+    padding: 0 6px;
+    border: 1px solid rgb(255 255 255 / 70%);
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgb(255 246 230 / 88%), rgb(240 214 170 / 88%));
+    box-shadow: 0 8px 24px rgb(90 65 30 / 20%);
+    backdrop-filter: blur(10px);
+  }
+
+  .split-nav a {
+    display: grid;
+    width: 44px;
+    aspect-ratio: 1;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--olive);
+    transition:
+      background 200ms ease,
+      color 200ms ease;
+  }
+
+  .split-nav a.is-active {
+    background: var(--olive);
+    box-shadow: 0 4px 10px rgb(60 60 20 / 30%);
+    color: #fff;
+  }
+
+  .split-nav a:focus-visible,
+  .split-scroll:focus-visible {
+    outline: 2px solid var(--olive);
+    outline-offset: 2px;
+  }
+
+  .split-nav svg,
+  .split-scroll svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.9;
+  }
+
+  .split-scroll {
+    position: fixed;
+    z-index: 6;
+    right: calc(var(--sheet-edge) + 14px);
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    display: grid;
+    width: 58px;
+    height: 58px;
+    box-sizing: border-box;
+    place-items: center;
+    border: 2px solid rgb(255 255 255 / 70%);
+    border-radius: 50%;
+    background: linear-gradient(180deg, #8f9248, #6f7234);
+    box-shadow: 0 8px 20px rgb(60 60 20 / 30%);
+    color: #fff;
+    cursor: pointer;
+  }
+
+  // After a few quiet seconds the controls fade away for a clean view; any touch, mouse move,
+  // scroll or key brings them back (see onActivity). A focused control always stays visible.
+  .invite-toolbar,
+  .music-button,
+  .split-music-hint,
+  .split-nav,
+  .split-scroll {
+    transition:
+      opacity 450ms ease,
+      translate 450ms ease;
+  }
+
+  &.controls-idle {
+    .invite-toolbar,
+    .music-button,
+    .split-music-hint {
+      opacity: 0;
+      pointer-events: none;
+      translate: 0 -10px;
+    }
+
+    .split-nav,
+    .split-scroll {
+      opacity: 0;
+      pointer-events: none;
+      translate: 0 10px;
+    }
+
+    .invite-toolbar:focus-within,
+    .music-button:focus-visible,
+    .split-nav:focus-within,
+    .split-scroll:focus-visible {
+      opacity: 1;
+      pointer-events: auto;
+      translate: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .invite-toolbar,
+    .music-button,
+    .split-music-hint,
+    .split-nav,
+    .split-scroll {
+      transition: opacity 200ms ease;
+      translate: none !important;
+    }
+  }
+
+  // The opening screen: the same cover, opened by a tap anywhere.
+  .opening {
+    padding: 0;
+    background:
+      radial-gradient(ellipse at 0% 0%, rgb(250 230 236 / 70%), transparent 45%),
+      radial-gradient(ellipse at 100% 100%, rgb(250 240 214 / 70%), transparent 45%),
+      #fbf6ef;
+    cursor: pointer;
+  }
+
+  .opening .opening-cover {
+    width: var(--sheet);
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+  }
+
+  .opening .opening-cover .hero-media::after {
+    background: linear-gradient(
+      180deg,
+      rgb(25 18 10 / 50%) 0%,
+      rgb(25 18 10 / 8%) 22%,
+      rgb(25 18 10 / 0%) 45%,
+      rgb(25 18 10 / 45%) 70%,
+      rgb(25 18 10 / 70%) 100%
+    );
+  }
+
+  .opening .opening-cover .hero-frame {
+    margin: 0;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 64px 14px 28px;
+  }
+
+  .opening .opening-cover .hero-bottom {
+    display: contents;
+  }
+
+  .opening .opening-cover .hero-top {
+    order: 1;
+  }
+
+  .opening .opening-cover .hero-title {
+    @include gold-glow-text;
+
+    margin: 0;
+    padding: 0.35em 0.15em 0.15em;
+    font-family: 'Moul', 'Moulpali', serif;
+    font-size: clamp(26px, 6.6vw, 46px);
+    line-height: 1.55;
+    text-shadow: none;
+  }
+
+  .opening .opening-cover .hero-names {
+    @include gold-glow-text;
+
+    order: 2;
+    display: block;
+    margin: 0;
+    padding: 0.3em 0.1em 0.15em;
+    font-family: 'Moul', 'Moulpali', serif;
+    font-size: clamp(17px, 4.4vw, 28px);
+    line-height: 1.6;
+    text-shadow: none;
+  }
+
+  .opening .opening-cover .hero-heart {
+    display: none;
+  }
+
+  .opening .opening-cover .hero-names span:first-child::after {
+    content: ' & ';
+  }
+
+  &.lang-km .opening .opening-cover .hero-names {
+    font-family: 'Moul', 'Moulpali', serif;
+    font-size: clamp(17px, 4.4vw, 28px);
+  }
+
+  &.lang-km .opening .opening-cover .hero-names span:first-child::after {
+    content: ' និង ';
+    font-size: 0.72em;
+  }
+
+  .opening .opening-cover .opening-invitation-line {
+    @include gold-glow-text;
+
+    order: 3;
+    margin: auto 0 0;
+    padding: 0.35em 0.1em 0.15em;
+    font-family: 'Moul', 'Moulpali', serif;
+    font-size: clamp(19px, 4.6vw, 30px);
+    line-height: 1.55;
+    text-shadow: none;
+  }
+
+  .opening .opening-cover .hero-date {
+    order: 5;
+    margin-top: 6px;
+  }
+
+  .opening .opening-cover .hero-time {
+    order: 6;
+  }
+
+  .opening .opening-cover .hero-place,
+  .opening .opening-cover .hero-numeric {
+    display: none;
+  }
+
+  .opening .opening-cover .opening-button {
+    order: 8;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 14px auto 0;
+    padding: 10px 22px;
+    border: 1px solid rgb(255 255 255 / 45%);
+    background: rgb(40 32 26 / 45%);
+    box-shadow: none;
+    color: #fff;
+    font-family: 'Battambang', 'Noto Sans Khmer', sans-serif;
+    font-size: 15px;
+    font-weight: 400;
+    backdrop-filter: blur(6px);
+    animation: split-nudge 2.4s ease-in-out infinite;
+  }
+
+  .opening .opening-cover .opening-tap-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  // Cover sizes follow the card, not the window: the title on one line, the names under it,
+  // and the welcome, the guest's plaque and the date together at the foot of the photo.
+  .invite-hero:not(.opening-cover) .hero-title,
+  .opening .opening-cover .hero-title {
+    padding: 0.4em 0.1em 0.1em;
+    font-size: calc(var(--sheet) * 0.066);
+    line-height: 1.6;
+    text-wrap: balance;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-names,
+  &.lang-km .invite-hero:not(.opening-cover) .hero-names,
+  .opening .opening-cover .hero-names,
+  &.lang-km .opening .opening-cover .hero-names {
+    padding: 0.35em 0.1em 0.1em;
+    font-size: calc(var(--sheet) * 0.05);
+    line-height: 1.7;
+  }
+
+  // "និង" between the names: smaller, in plain lettering.
+  &.lang-km .invite-hero:not(.opening-cover) .hero-names span:first-child::after,
+  &.lang-km .opening .opening-cover .hero-names span:first-child::after {
+    font-family: 'Battambang', 'Noto Sans Khmer', sans-serif;
+    font-size: 0.62em;
+    font-weight: 700;
+    vertical-align: 0.15em;
+  }
+
+  .hero-invite-line,
+  .opening .opening-cover .opening-invitation-line {
+    padding: 0.4em 0.1em 0.1em;
+    font-size: calc(var(--sheet) * 0.044);
+  }
+
+  .hero-guest,
+  .opening .opening-cover .opening-guest {
+    width: 76%;
+    margin: 8px auto 6px;
+    padding: calc(var(--sheet) * 0.042) 28px;
+    background:
+      radial-gradient(circle, rgb(255 250 225 / 90%) 1.1px, transparent 1.5px) 0 0 / 10px 10px,
+      linear-gradient(180deg, #f9e2a4, #e6bb63 45%, #c99642 55%, #f0d28a);
+    clip-path: polygon(5% 0, 95% 0, 100% 50%, 95% 100%, 5% 100%, 0 50%);
+    color: #2c3650;
+    font-family: 'Moul', 'Moulpali', serif;
+    font-size: calc(var(--sheet) * 0.037);
+    line-height: 1.5;
+  }
+
+  .hero-guest::before,
+  .opening .opening-cover .opening-guest::before {
+    inset: 6px 9px;
+    background: linear-gradient(180deg, #fbe7a9, #f7da8a 50%, #fbe9b4);
+    clip-path: polygon(4.5% 0, 95.5% 0, 100% 50%, 95.5% 100%, 4.5% 100%, 0 50%);
+  }
+
+  .invite-hero:not(.opening-cover) .hero-date,
+  .invite-hero:not(.opening-cover) .hero-time,
+  .opening .opening-cover .hero-date,
+  .opening .opening-cover .hero-time {
+    padding: 0.1em 0.1em;
+    font-size: calc(var(--sheet) * 0.034);
+    font-weight: 400;
+    line-height: 1.75;
+  }
+
+  .invite-hero:not(.opening-cover) .hero-date,
+  .opening .opening-cover .hero-date {
+    margin-top: 4px;
+  }
+
+  // The English cover, as printed English cards: a script title and invitation line, and the
+  // names in heavy capitals, all in the same peach-gold lettering as the Khmer cover.
+  &:not(.lang-km) {
+    .invite-hero:not(.opening-cover) .hero-title,
+    .opening .opening-cover .hero-title {
+      padding: 0.3em 0.25em 0.15em;
+      font-family: 'Lobster Two', 'Great Vibes', cursive;
+      font-size: calc(var(--sheet) * 0.076);
+      font-style: italic;
+      font-weight: 700;
+      letter-spacing: 0;
+      line-height: 1.4;
+      text-transform: none;
+    }
+
+    .invite-hero:not(.opening-cover) .hero-names,
+    .opening .opening-cover .hero-names {
+      padding: 0.4em 0.15em 0.15em;
+      font-family: 'Alfa Slab One', 'Moul', serif;
+      font-size: calc(var(--sheet) * 0.05);
+      letter-spacing: 0.02em;
+      line-height: 1.35;
+      text-transform: uppercase;
+      text-wrap: balance;
+    }
+
+    .invite-hero:not(.opening-cover) .hero-names span:first-child::after,
+    .opening .opening-cover .hero-names span:first-child::after {
+      font-family: var(--font-body);
+      font-size: 0.62em;
+      font-weight: 700;
+      vertical-align: 0.15em;
+    }
+
+    .hero-invite-line,
+    .opening .opening-cover .opening-invitation-line {
+      padding: 0.35em 0.25em 0.15em;
+      font-family: 'Lobster Two', 'Great Vibes', cursive;
+      font-size: calc(var(--sheet) * 0.05);
+      font-style: italic;
+      font-weight: 700;
+    }
+
+    .hero-invite-line::before,
+    .opening .opening-cover .opening-invitation-line::before {
+      margin-right: 0.35em;
+      content: '✦';
+      font-size: 0.7em;
+      font-style: normal;
+      vertical-align: 0.15em;
+    }
+  }
+
+  // A small live countdown under the date: glass tiles with peach numbers, like the lettering.
+  .cover-countdown {
+    order: 7;
+    display: flex;
+    justify-content: center;
+    gap: clamp(6px, calc(var(--sheet) * 0.022), 12px);
+    margin: 12px auto 0;
+  }
+
+  .cover-countdown-item {
+    display: grid;
+    width: clamp(58px, calc(var(--sheet) * 0.155), 84px);
+    aspect-ratio: 1;
+    box-sizing: border-box;
+    align-content: center;
+    gap: 2px;
+    border: 1px solid rgb(250 215 176 / 55%);
+    border-radius: 28%;
+    background: rgb(40 26 14 / 38%);
+    box-shadow: 0 6px 14px rgb(20 10 4 / 25%);
+    backdrop-filter: blur(6px);
+    text-align: center;
+  }
+
+  .cover-countdown-item strong {
+    color: #ffe6c7;
+    font-family: var(--font-body);
+    font-size: clamp(18px, calc(var(--sheet) * 0.052), 28px);
+    font-weight: 700;
+    line-height: 1.2;
+    text-shadow: 0 1px 2px rgb(30 15 5 / 60%);
+  }
+
+  .cover-countdown-item small {
+    color: #fbdcb8;
+    font-family: var(--font-body);
+    font-size: clamp(11px, calc(var(--sheet) * 0.029), 14px);
+    line-height: 1.3;
+  }
+
+  // The hint to tap, small and quiet under the date.
+  .opening .opening-cover .opening-button {
+    margin-top: 10px;
+    padding: 6px 16px;
+    font-size: 13px;
+  }
+
+  .opening .opening-cover .opening-tap-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .opening .opening-cover .hero-frame {
+    padding-top: calc(var(--sheet) * 0.12);
+    padding-bottom: 22px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-scroll-hint,
+    .opening .opening-cover .opening-button {
+      animation: none;
+    }
+  }
+}
+
+@keyframes split-nudge {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+
+  50% {
+    translate: 0 5px;
+  }
+}

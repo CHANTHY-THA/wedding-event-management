@@ -1,0 +1,207 @@
+<section class="stats-grid" aria-label="RSVP summary">
+  <article class="stat-card">
+    <span class="stat-label">{{ 'Invited' | t }}</span>
+    <strong class="stat-value">{{ invitedCount() }}</strong>
+    <span class="stat-note">{{ partyCounts().all }} {{ 'parties on the guest list' | t }}</span>
+  </article>
+  <article class="stat-card">
+    <span class="stat-label">{{ 'Attending' | t }}</span>
+    <strong class="stat-value">{{ attendingCount() }}</strong>
+    <span class="stat-note">
+      @if (attendingChildren()) {
+        {{ 'People coming, including' | t }} {{ attendingChildren() }} {{ 'children' | t }}
+      } @else {
+        {{ 'People coming' | t }}
+      }
+    </span>
+  </article>
+  <article class="stat-card">
+    <span class="stat-label">{{ 'Awaiting reply' | t }}</span>
+    <strong class="stat-value">{{ partyCounts().Pending }}</strong>
+    <span class="stat-note">{{ 'Parties' | t }} · {{ pendingCount() }} {{ 'people' | t }}</span>
+  </article>
+  <article class="stat-card">
+    <span class="stat-label">{{ 'Declined' | t }}</span>
+    <strong class="stat-value">{{ partyCounts().Declined }}</strong>
+    <span class="stat-note">{{ 'Parties that can’t come' | t }}</span>
+  </article>
+</section>
+
+<section class="panel reply-feed" aria-labelledby="reply-feed-title">
+  <div class="panel-heading">
+    <div>
+      <span class="eyebrow">{{ 'WHAT GUESTS SAID' | t }}</span>
+      <h2 id="reply-feed-title">{{ 'Latest replies' | t }}</h2>
+    </div>
+    <span class="live-rsvp-label"><span></span> {{ 'RSVP updates live' | t }}</span>
+  </div>
+  @if (replies().length) {
+    <ol class="reply-list">
+      @for (guest of visibleReplies(); track guest.id) {
+        <li class="reply-item">
+          <span [class]="'reply-avatar rsvp-' + guest.rsvp.toLowerCase()" aria-hidden="true">{{
+            guest.initials
+          }}</span>
+          <div class="reply-body">
+            <div class="reply-top">
+              <strong>{{ guest.name }}</strong>
+              <time [attr.datetime]="guest.respondedAt">{{ repliedAgo(guest.respondedAt) }}</time>
+            </div>
+            <span [class]="'reply-summary rsvp-text-' + guest.rsvp.toLowerCase()">{{
+              replySummary(guest)
+            }}</span>
+            @if (guest.wish) {
+              <blockquote class="reply-wish">“{{ guest.wish }}”</blockquote>
+            }
+          </div>
+        </li>
+      }
+    </ol>
+    @if (replies().length > visibleReplies().length || showAllReplies()) {
+      <button class="reply-more" type="button" (click)="showAllReplies.set(!showAllReplies())">
+        {{
+          showAllReplies()
+            ? ('Show fewer' | t)
+            : ('Show all replies' | t) + ' (' + replies().length + ')'
+        }}
+      </button>
+    }
+  } @else {
+    <p class="reply-empty">
+      {{
+        'No replies yet. When guests answer their invitation, their replies and wishes appear here.'
+          | t
+      }}
+    </p>
+  }
+</section>
+
+<section class="panel invitation-management-panel" aria-labelledby="follow-up-title">
+  <div class="panel-heading">
+    <div>
+      <span class="eyebrow">{{ 'INDIVIDUAL INVITATION LINKS' | t }}</span>
+      <h2 id="follow-up-title">{{ 'Share & follow up' | t }}</h2>
+    </div>
+  </div>
+  <p class="invitation-help">
+    {{
+      'Each link opens a private invitation and RSVP form. Reminder buttons open your email, SMS, WhatsApp, or Telegram app with a message in the guest’s language, so you can review and send it.'
+        | t
+    }}
+  </p>
+
+  <div class="invite-toolbar">
+    <label class="invite-search">
+      <span class="visually-hidden">{{ 'Search guests' | t }}</span>
+      <input
+        type="search"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+        [placeholder]="'Search by name, group or phone' | t"
+      />
+    </label>
+    <div class="invite-filters" role="group" [attr.aria-label]="'Filter by reply' | t">
+      @for (filter of replyFilters; track filter) {
+        <button
+          type="button"
+          class="invite-filter"
+          [class.active]="replyFilter() === filter"
+          [attr.aria-pressed]="replyFilter() === filter"
+          (click)="replyFilter.set(filter)"
+        >
+          {{ (filter === 'all' ? 'All' : filter) | t }}
+          <span class="invite-filter-count">{{ partyCounts()[filter] }}</span>
+        </button>
+      }
+    </div>
+    <label class="invite-select">
+      <span class="visually-hidden">{{ 'Side' | t }}</span>
+      <select [value]="sideFilter()" (change)="sideFilter.set($any($event.target).value)">
+        <option value="all">{{ 'Both sides' | t }}</option>
+        <option value="Bride">{{ 'Bride' | t }}</option>
+        <option value="Groom">{{ 'Groom' | t }}</option>
+        <option value="Shared">{{ 'Shared' | t }}</option>
+      </select>
+    </label>
+    <label class="invite-select">
+      <span class="visually-hidden">{{ 'Sort by' | t }}</span>
+      <select [value]="sort()" (change)="sort.set($any($event.target).value)">
+        <option value="status">{{ 'Awaiting reply first' | t }}</option>
+        <option value="recent">{{ 'Latest reply first' | t }}</option>
+        <option value="name">{{ 'Name A–Z' | t }}</option>
+      </select>
+    </label>
+  </div>
+
+  @if (filteredGuests().length) {
+    <div class="table-wrap">
+      <table class="data-table invitations-table">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'GUEST / PARTY' | t }}</th>
+            <th scope="col">{{ 'INVITATION LINK' | t }}</th>
+            <th scope="col">{{ 'RSVP' | t }}</th>
+            <th scope="col">{{ 'REMIND VIA' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (guest of filteredGuests(); track guest.id) {
+            <tr>
+              <td class="invite-guest">
+                <strong>{{ guest.name }}</strong
+                ><small>{{ guest.email || guest.phone || guest.group }}</small>
+              </td>
+              <td>
+                <div class="link-actions">
+                  <a
+                    class="open-invite-link"
+                    [routerLink]="invitePath(guest.invitationToken)"
+                    target="_blank"
+                    rel="noopener"
+                    >{{ 'Open invite' | t }} <span aria-hidden="true">↗</span></a
+                  ><button
+                    class="copy-link-button"
+                    type="button"
+                    (click)="copyInvite(guest.invitationToken)"
+                  >
+                    {{ 'Copy link' | t }}
+                  </button>
+                </div>
+              </td>
+              <td>
+                <span [class]="'rsvp-badge rsvp-' + guest.rsvp.toLowerCase()">{{
+                  guest.rsvp | t
+                }}</span>
+              </td>
+              <td>
+                <div class="reminder-actions">
+                  @for (reminder of reminders(guest); track reminder.channel) {
+                    <a
+                      [href]="reminder.href"
+                      [class]="'reminder-' + reminder.channel"
+                      [attr.target]="reminder.external ? '_blank' : null"
+                      [attr.rel]="reminder.external ? 'noopener' : null"
+                      [attr.aria-label]="(reminder.label | t) + ' · ' + guest.name"
+                      >{{ reminder.label | t }}</a
+                    >
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="reply-empty">
+      @if (isFiltered()) {
+        {{ 'No guests match these filters.' | t }}
+        <button class="warning-fix" type="button" (click)="clearFilters()">
+          {{ 'Clear filters' | t }}
+        </button>
+      } @else {
+        {{ 'Add guests on the Guest list tab to send their invitations.' | t }}
+      }
+    </p>
+  }
+</section>

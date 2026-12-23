@@ -49,3 +49,33 @@ export function englishTime(time: string): string {
   const [hours, minutes] = time.split(':').map(Number);
   return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`;
 }
+
+/** "សៅរ៍", the weekday of an ISO date (yyyy-mm-dd). */
+export function khmerWeekday(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return KHMER_WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+}
+
+/** "ធ្នូ", the month (1–12). */
+export function khmerMonth(month: number): string {
+  return KHMER_MONTHS[month - 1] ?? '';
+}
+
+/** "ម៉ោង ៥:០០ ល្ងាច", the time as printed on a card. */
+export function khmerClockTime(time: string): string {
+  const [hours, minutes] = time.split(':').map(Number);
+  const period =
+    hours < 12 ? 'ព្រឹក' : hours < 13 ? 'ថ្ងៃត្រង់' : hours < 17 ? 'រសៀល' : hours < 19 ? 'ល្ងាច' : 'យប់';
+  return `ម៉ោង ${toKhmerDigits(hours % 12 || 12)}:${toKhmerDigits(String(minutes).padStart(2, '0'))} ${period}`;
+}
+
+/** "ម៉ោង ៥ ល្ងាច" (or "ម៉ោង ៥:៣០ ល្ងាច"), a short time for small spaces. */
+export function khmerShortTime(time: string): string {
+  const [hours, minutes] = time.split(':').map(Number);
+  const period =
+    hours < 12 ? 'ព្រឹក' : hours < 13 ? 'ថ្ងៃត្រង់' : hours < 17 ? 'រសៀល' : hours < 19 ? 'ល្ងាច' : 'យប់';
+  const clock = minutes
+    ? `${toKhmerDigits(hours % 12 || 12)}:${toKhmerDigits(String(minutes).padStart(2, '0'))}`
+    : toKhmerDigits(hours % 12 || 12);
+  return `ម៉ោង ${clock} ${period}`;
+}

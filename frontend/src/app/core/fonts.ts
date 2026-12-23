@@ -1,9 +1,10 @@
 const INVITATION_FONTS_ID = 'invitation-fonts';
 const INVITATION_FONTS_URL =
-  'https://fonts.googleapis.com/css2?family=Moul&family=Moulpali&family=Battambang:wght@300;400;700&family=Great+Vibes&display=swap';
+  'https://fonts.googleapis.com/css2?family=Moul&family=Moulpali&family=Battambang:wght@300;400;700&family=Great+Vibes&family=Lobster+Two:ital,wght@1,700&family=Alfa+Slab+One&display=swap';
 
 /**
- * Adds the decorative invitation fonts (Moul, Moulpali, Battambang, Great Vibes) to the page,
+ * Adds the decorative invitation fonts (Moul, Moulpali, Battambang, Great Vibes, and Lobster Two
+ * and Alfa Slab One for the free design's English cover) to the page,
  * once. Only pages that show invitation designs call this, so the planner pages don't download
  * fonts they never use. Works during server rendering too (the link is part of the HTML).
  */

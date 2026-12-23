@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { LocaleService } from '../../core/locale.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
 import { WeddingEventRecord } from '../../core/wedding.models';
@@ -26,8 +27,16 @@ interface ChartBar {
 export class EventOverview {
   private readonly data = inject(WeddingDataService);
   private readonly locale = inject(LocaleService);
+  private readonly auth = inject(AuthService);
 
   protected readonly event = this.data.activeEvent;
+  /** The invitation template editor (names, date, venue), in the user's layout. */
+  protected readonly editInfoLink = computed(() => {
+    const event = this.event();
+    return this.auth.layoutMode() === 'workspace' && event
+      ? ['/event', event.id, 'templates']
+      : ['/templates'];
+  });
   protected readonly invitedCount = this.data.invitedCount;
   protected readonly confirmedCount = this.data.confirmedCount;
   protected readonly pendingCount = this.data.pendingCount;

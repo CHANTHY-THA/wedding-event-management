@@ -2793,3 +2793,159 @@ app-guest-invitation-page {
 html:has(app-guest-invitation-page .opening) {
   overflow: hidden;
 }
+
+// A small card in the template catalogue (`?thumb=1`): just the design, no controls.
+app-guest-invitation-page .invite.is-thumbnail .invite-toolbar,
+app-guest-invitation-page .invite.is-thumbnail[data-template='watercolor'] .watercolor-nav {
+  display: none;
+}
+
+// The opening card follows the chosen template, so the guest's first screen looks like the
+// design the couple picked in "Add Template". (Split has its own in _invitation-split.scss,
+// photo overlay keeps the shared photo cover, which is its own look, and blush watercolor has
+// its own above.)
+app-guest-invitation-page {
+  // Classic floral cream and Royal night gold: one centred column on the template's own paper,
+  // with the photo in its frame (an arch for floral, a circle for royal).
+  [data-template='floral'] .opening .opening-cover,
+  [data-template='royal'] .opening .opening-cover {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    overflow-y: auto;
+    padding: 34px 26px;
+
+    &::before {
+      position: absolute;
+      inset: 14px;
+      border: 1px solid rgb(197 160 101 / 70%);
+      border-radius: 18px;
+      outline: 1px solid rgb(197 160 101 / 35%);
+      outline-offset: -7px;
+      content: '';
+      pointer-events: none;
+    }
+
+    .hero-media {
+      flex: none;
+      width: clamp(120px, 34vw, 170px);
+      overflow: hidden;
+    }
+
+    .hero-media::after {
+      display: none;
+    }
+
+    .hero-top,
+    .hero-bottom {
+      width: 100%;
+      flex: none;
+    }
+
+    .hero-bottom {
+      gap: 6px;
+    }
+
+    .hero-title {
+      padding: 0.1em 0.2em;
+      background-clip: text;
+      color: transparent;
+      text-shadow: none;
+    }
+
+    .hero-names {
+      font-size: clamp(30px, 7vw, 42px);
+      text-shadow: none;
+    }
+
+    .opening-invitation-line,
+    .hero-date,
+    .hero-time,
+    .hero-numeric,
+    .hero-place {
+      text-shadow: none;
+    }
+  }
+
+  [data-template='floral'] .opening .opening-cover {
+    background:
+      leaf-branch('') top left / clamp(90px, 26vw, 150px) no-repeat,
+      leaf-branch('rotate(180 110 110)') bottom right / clamp(90px, 26vw, 150px) no-repeat,
+      radial-gradient(ellipse 60% 45% at 85% 15%, rgb(233 211 163 / 35%), transparent 70%),
+      radial-gradient(ellipse 60% 45% at 15% 85%, rgb(199 214 180 / 35%), transparent 70%),
+      #fbf5e8;
+
+    .hero-media {
+      aspect-ratio: 3 / 4;
+      border: 3px solid #d9bf86;
+      border-radius: 999px 999px 18px 18px;
+      box-shadow: 0 14px 30px rgb(63 90 58 / 22%);
+    }
+
+    .hero-title {
+      background-image: linear-gradient(180deg, #4f7a45, #2f5530);
+    }
+
+    .hero-names {
+      color: #3f5a3a;
+    }
+
+    .opening-invitation-line,
+    .hero-date,
+    .hero-time,
+    .hero-place {
+      color: #3f5a3a;
+    }
+
+    .hero-numeric,
+    .hero-place svg {
+      color: #b0823a;
+    }
+  }
+
+  [data-template='royal'] .opening .opening-cover {
+    background:
+      royal-corner('') top 18px left 18px / 52px no-repeat,
+      royal-corner('matrix(-1 0 0 1 90 0)') top 18px right 18px / 52px no-repeat,
+      royal-corner('matrix(1 0 0 -1 0 90)') bottom 18px left 18px / 52px no-repeat,
+      royal-corner('matrix(-1 0 0 -1 90 90)') bottom 18px right 18px / 52px no-repeat,
+      radial-gradient(ellipse at 50% 30%, #23335e, #0d1530 72%);
+
+    &::before {
+      inset: 22px;
+      border-color: rgb(217 180 106 / 80%);
+    }
+
+    .hero-media {
+      aspect-ratio: 1;
+      border: 3px solid #d9b46a;
+      border-radius: 50%;
+      box-shadow:
+        0 0 0 8px rgb(217 180 106 / 18%),
+        0 16px 36px rgb(0 0 0 / 45%);
+    }
+
+    .hero-title {
+      background-image: linear-gradient(180deg, #f6dc9c, #c9973f);
+    }
+
+    .hero-names {
+      color: #f0d494;
+    }
+
+    .opening-invitation-line,
+    .hero-date,
+    .hero-time,
+    .hero-place {
+      color: #fbeed0;
+    }
+
+    .hero-numeric,
+    .hero-place svg {
+      color: #e3c27c;
+    }
+  }
+}

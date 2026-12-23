@@ -38,6 +38,19 @@
       </button>
     </div>
 
+    <div class="invite-send" role="group" [attr.aria-label]="'Send the invitation' | t">
+      <span class="invite-send-label">{{ 'Send via' | t }}</span>
+      @for (link of sendLinks(); track link.channel) {
+        <a
+          [class]="'invite-send-link invite-send-' + link.channel"
+          [href]="link.href"
+          [attr.target]="link.external ? '_blank' : null"
+          [attr.rel]="link.external ? 'noopener' : null"
+          >{{ link.label | t }}</a
+        >
+      }
+    </div>
+
     @if (confirmingReset()) {
       <div class="invite-reset-confirm" role="alert">
         <p>{{ 'Resetting the invite invalidates the previous link.' | t }}</p>

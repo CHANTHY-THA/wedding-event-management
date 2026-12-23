@@ -79,6 +79,8 @@
   [class.has-custom-accent-color]="!!settings().accentColor"
   [class.has-custom-body-color]="!!settings().bodyColor"
   [class.has-text-shadow]="settings().textShadow"
+  [class.is-thumbnail]="isThumbnail"
+  [class.controls-idle]="controlsIdle()"
   [attr.data-template]="template()"
   [attr.data-title-font]="settings().titleFont"
   [attr.data-gallery-layout]="settings().galleryLayout"
@@ -125,7 +127,13 @@
   }
   @if (guest(); as openingGuest) {
     @if (!isOpened()) {
-      <section class="opening" role="dialog" aria-modal="true" aria-label="Invitation opening">
+      <section
+        class="opening"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Invitation opening"
+        (click)="isSplit() && openInvitation()"
+      >
         @if (template() === 'watercolor') {
           <div class="watercolor-opening">
             <div class="watercolor-language"><app-language-toggle /></div>
@@ -196,7 +204,7 @@
             </div>
             <div class="hero-frame">
               <div class="hero-top">
-                <p class="hero-title">{{ 'Wedding Celebration' | t }}</p>
+                <p class="hero-title">{{ (isSplit() ? 'Wedding Invitation' : 'Wedding Celebration') | t }}</p>
               </div>
               <div class="hero-bottom">
                 @if (settings().showNamesOnCover) {
@@ -218,17 +226,26 @@
                   </h2>
                 }
                 <p class="opening-invitation-line">
-                  {{ settings().invitationHeading || ('You are warmly invited' | t) }}
+                  {{
+                    isSplit()
+                      ? ('We cordially invite' | t)
+                      : settings().invitationHeading || ('You are warmly invited' | t)
+                  }}
                 </p>
                 <p class="opening-guest">{{ openingGuest.name }}</p>
                 <p class="hero-date">
-                  @if (isKhmer()) {
+                  @if (coverDateLines(); as lines) {
+                    {{ lines[0] }}
+                  } @else if (isKhmer()) {
                     {{ dateText() }}
                   } @else {
                     {{ details.date + 'T12:00:00Z' | date: 'EEEE, d MMMM y' : '+0000' }}
                   }
                 </p>
-                <p class="hero-time">{{ timeText() }}</p>
+                <p class="hero-time">{{ coverDateLines()?.[1] ?? timeText() }}</p>
+                @if (isSplit() && !isCountdownFinished()) {
+                  <ng-container [ngTemplateOutlet]="coverCountdown" />
+                }
                 <p class="hero-numeric">{{ numericDate() }}</p>
                 <p class="hero-place">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -238,10 +255,19 @@
                   {{ details.venue | t }}
                 </p>
                 <button class="gold-button opening-button" type="button" (click)="openInvitation()">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M3 7h18v12H3zM3 8l9 6 9-6" />
-                  </svg>
-                  {{ 'Open invitation' | t }}
+                  @if (isSplit()) {
+                    <svg class="opening-tap-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.8-2.4L4.3 15a1.6 1.6 0 0 1 2.4-2.1L9 15"
+                      />
+                    </svg>
+                    {{ 'Tap to open the invitation' | t }}
+                  } @else {
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M3 7h18v12H3zM3 8l9 6 9-6" />
+                    </svg>
+                    {{ 'Open invitation' | t }}
+                  }
                 </button>
               </div>
             </div>
@@ -262,6 +288,14 @@
           [style.animation-duration.s]="petal.duration"
           [style.--drift]="petal.drift + 'px'"
         ></span>
+      }
+    </div>
+  }
+
+  @if (isSplit()) {
+    <div class="split-backdrop" aria-hidden="true">
+      @if (backgroundImageUrl(); as backgroundUrl) {
+        <img [src]="backgroundUrl" alt="" (error)="onBackgroundImageError(backgroundUrl)" />
       }
     </div>
   }
@@ -293,7 +327,7 @@
       </div>
       <div class="hero-frame">
         <div class="hero-top">
-          <p class="hero-title">{{ 'Wedding Celebration' | t }}</p>
+          <p class="hero-title">{{ (isSplit() ? 'Wedding Invitation' : 'Wedding Celebration') | t }}</p>
           <p class="hero-script">The Wedding Day</p>
           <ng-container [ngTemplateOutlet]="ornament" />
         </div>
@@ -316,15 +350,24 @@
               <span>{{ nameTwo() }}</span>
             </h1>
           }
+          @if (isSplit()) {
+            <p class="hero-invite-line">{{ 'We cordially invite' | t }}</p>
+            <p class="hero-guest">{{ invitedGuest.name }}</p>
+          }
           <p class="hero-save">SAVE THE DATE</p>
           <p class="hero-date">
-            @if (isKhmer()) {
+            @if (coverDateLines(); as lines) {
+              {{ lines[0] }}
+            } @else if (isKhmer()) {
               {{ dateText() }}
             } @else {
               {{ details.date + 'T12:00:00Z' | date: 'EEEE, d MMMM y' : '+0000' }}
             }
           </p>
-          <p class="hero-time">{{ timeText() }}</p>
+          <p class="hero-time">{{ coverDateLines()?.[1] ?? timeText() }}</p>
+          @if (isSplit() && !isCountdownFinished()) {
+            <ng-container [ngTemplateOutlet]="coverCountdown" />
+          }
           <p class="hero-numeric">{{ numericDate() }}</p>
           <p class="hero-place">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -335,6 +378,27 @@
           </p>
         </div>
       </div>
+      @if (isSplit()) {
+        <button
+          class="hero-scroll-hint"
+          type="button"
+          [class.is-past]="showScrollToTop()"
+          [attr.tabindex]="showScrollToTop() ? -1 : null"
+          (click)="scrollToSection('couple-title')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.8-2.4L4.3 15a1.6 1.6 0 0 1 2.4-2.1L9 15"
+            />
+          </svg>
+          <span>
+            {{ 'Scroll down' | t }}
+            @if (isKhmer()) {
+              <small lang="en">Scroll down</small>
+            }
+          </span>
+        </button>
+      }
     </section>
 
     <!-- Everything below the cover sits on one continuous watercolour "paper". -->
@@ -359,6 +423,25 @@
         </div>
       }
 
+      @if (isSplit()) {
+        <section class="invite-section split-couple" aria-labelledby="couple-title">
+          <h2 id="couple-title" class="visually-hidden">{{ 'The couple' | t }}</h2>
+          <div class="split-couple-person">
+            <p class="split-couple-role">{{ 'The groom' | t }}</p>
+            <p class="split-couple-name">{{ nameOne() }}</p>
+          </div>
+          <svg class="split-couple-heart" viewBox="0 0 48 40" aria-hidden="true">
+            <path
+              d="M24 37C14 29 4 22 4 12.5 4 7 8.4 3 13.6 3c4.4 0 8 2.8 10.4 6.6C26.4 5.8 30 3 34.4 3 39.6 3 44 7 44 12.5 44 22 34 29 24 37z"
+            />
+          </svg>
+          <div class="split-couple-person">
+            <p class="split-couple-role">{{ 'The bride' | t }}</p>
+            <p class="split-couple-name">{{ nameTwo() }}</p>
+          </div>
+        </section>
+      }
+
       <!-- 2. Invitation wording and countdown -->
       <section class="invite-section invite-welcome" aria-labelledby="welcome-title">
         <h2 id="welcome-title" class="section-title">
@@ -374,6 +457,31 @@
           }}
         </p>
 
+        @if (isSplit()) {
+          <div class="split-date" role="group" [attr.aria-label]="'Wedding date' | t">
+            <p class="split-date-month">{{ dateCard().month }}</p>
+            <div class="split-date-row">
+              <span>{{ dateCard().weekday }}</span>
+              <strong>{{ dateCard().day }}</strong>
+              <span>{{ dateCard().time }}</span>
+            </div>
+            <p class="split-date-year">{{ dateCard().year }}</p>
+            @if (coverDateLines(); as lines) {
+              <p class="split-date-lunar">{{ lines[0] }}</p>
+            }
+          </div>
+          @if (!isCountdownFinished()) {
+            <h3 class="split-countdown-title">{{ 'Counting down the days' | t }}</h3>
+            <p class="split-countdown-date">
+              @if (coverDateLines(); as lines) {
+                <span>{{ lines[0] }}</span>
+                <span>{{ lines[1] }}</span>
+              } @else {
+                {{ dateTimeLine() }}
+              }
+            </p>
+          }
+        }
         <div class="wedding-calendar" [attr.aria-label]="'Wedding date calendar' | t">
           <h3>{{ weddingCalendar().title }}</h3>
           <div class="wedding-calendar-grid">
@@ -417,6 +525,11 @@
               </div>
             }
           </div>
+          @if (isSplit() && googleCalendarUrl()) {
+            <a class="split-plaque" [href]="googleCalendarUrl()" target="_blank" rel="noopener">
+              {{ 'Save it in your calendar' | t }}
+            </a>
+          }
         }
       </section>
 
@@ -442,7 +555,9 @@
       <!-- 3. Photos -->
       @if (photos().length) {
         <section class="invite-section" aria-labelledby="story-title">
-          <h2 id="story-title" class="section-title">{{ 'Our wedding album' | t }}</h2>
+          <h2 id="story-title" class="section-title">
+            {{ (isSplit() ? 'Photo album' : 'Our wedding album') | t }}
+          </h2>
           <ng-container [ngTemplateOutlet]="ornament" />
           <div class="invitation-gallery" [attr.data-layout]="settings().galleryLayout">
             @for (photo of visiblePhotos(); track photo.id; let photoIndex = $index) {
@@ -482,7 +597,7 @@
         <h2 id="program-title" class="section-title">
           {{
             (isKhmer() ? settings().programTitleKhmer : settings().programTitleEnglish) ||
-              ('Wedding programme' | t)
+              ((isSplit() ? 'Programme agenda' : 'Wedding programme') | t)
           }}
         </h2>
         @if (isKhmer() ? settings().programSubtitleKhmer : settings().programSubtitleEnglish) {
@@ -584,7 +699,7 @@
             <!-- ✏️ NEW: directions, travel info and call button -->
             @if (hasGettingThere()) {
               <div class="getting-there">
-                <h3>{{ 'Getting there' | t }}</h3>
+                <h3>{{ gettingThereTitle() | t }}</h3>
                 @if (directionsText()) {
                   <p class="getting-there-text">{{ directionsText() }}</p>
                 }
@@ -606,10 +721,23 @@
 
             @if (settings().dressCodeColors.length) {
               <div class="dress-code">
+                @if (isSplit() && hasGettingThere()) {
+                  <ng-container [ngTemplateOutlet]="splitDivider" />
+                }
                 <h3>{{ 'Dress code colours' | t }}</h3>
+                @if (isSplit()) {
+                  <p class="dress-code-note">{{ 'Please dress in one of these colours.' | t }}</p>
+                }
                 <ul [attr.aria-label]="'Dress code colours' | t">
                   @for (color of settings().dressCodeColors; track $index) {
-                    <li [style.background]="color" [attr.title]="color"></li>
+                    @if (isSplit()) {
+                      <li class="dress-code-item">
+                        <span class="dress-code-swatch" [style.background]="color"></span>
+                        <span class="dress-code-name">{{ dressColorName(color) || color }}</span>
+                      </li>
+                    } @else {
+                      <li [style.background]="color" [attr.title]="color"></li>
+                    }
                   }
                 </ul>
               </div>
@@ -617,6 +745,34 @@
           </div>
         </div>
 
+        @if (isSplit()) {
+          @for (day of scheduleDays(); track day.date) {
+            <div class="split-agenda">
+              <p class="split-agenda-day">{{ splitAgendaDay(day.date) }}</p>
+              @for (item of day.items; track item.id; let last = $last) {
+                <div class="split-agenda-item">
+                  <time [attr.datetime]="day.date + 'T' + item.time">{{ agendaTime(item.time) }}</time>
+                  <p>{{ item.title }}</p>
+                </div>
+                <!-- A small gold filigree under each item, as on printed Khmer programmes. -->
+                <svg class="split-agenda-flourish" viewBox="0 0 140 28" aria-hidden="true">
+                  <g>
+                    <path class="curl" d="M63 17c-5 0-8-5-14-5-5 0-7 4-11 4-3 0-4.5-2.5-3-4.4 1.4-1.6 3.8-.8 3.6 1M49 12c-3-4-9-5-13-2M38 16c-5 1-9-1-11-4" />
+        <path d="M55 11.5c1.5-3.5 4.5-5 7.5-4.5-1.2 3.3-4.2 5-7.5 4.5zM44 13.5c-1.5-3-1-6 1.5-7.5 1 3-.2 6-1.5 7.5zM29.5 13c-2.6-.6-4.2-2.6-4.3-5 2.6.4 4.2 2.4 4.3 5z" />
+                  </g>
+                  <g transform="matrix(-1 0 0 1 140 0)">
+                    <path class="curl" d="M63 17c-5 0-8-5-14-5-5 0-7 4-11 4-3 0-4.5-2.5-3-4.4 1.4-1.6 3.8-.8 3.6 1M49 12c-3-4-9-5-13-2M38 16c-5 1-9-1-11-4" />
+        <path d="M55 11.5c1.5-3.5 4.5-5 7.5-4.5-1.2 3.3-4.2 5-7.5 4.5zM44 13.5c-1.5-3-1-6 1.5-7.5 1 3-.2 6-1.5 7.5zM29.5 13c-2.6-.6-4.2-2.6-4.3-5 2.6.4 4.2 2.4 4.3 5z" />
+                  </g>
+                  <path
+                    d="M70 3c-3.2 4.2-3.2 9.6 0 14 3.2-4.4 3.2-9.8 0-14zM70 18c-4.2-.8-7.4-3.8-8.4-8 4.2.9 7.4 3.9 8.4 8zm0 0c4.2-.8 7.4-3.8 8.4-8-4.2.9-7.4 3.9-8.4 8z"
+                  />
+                  <circle cx="70" cy="22.5" r="1.8" />
+                </svg>
+              }
+            </div>
+          }
+        }
         @if (scheduleDays().length) {
           <div class="invite-timeline">
             @for (day of scheduleDays(); track day.date) {
@@ -635,11 +791,145 @@
         }
       </section>
 
+      @if (isSplit()) {
+        <section class="invite-section split-location" aria-labelledby="location-title">
+          <h2 id="location-title" class="section-title">{{ 'Venue' | t }}</h2>
+          @if (settings().venueAddress && details.venue && settings().venueAddress !== details.venue) {
+            <p class="split-location-name">{{ details.venue | t }}</p>
+          }
+          <p class="split-location-address">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+              <circle cx="12" cy="9.5" r="2.5" />
+            </svg>
+            <span>{{ settings().venueAddress || details.venue | t }}</span>
+          </p>
+          @if (mapEmbedUrl(); as embedUrl) {
+            <iframe
+              class="split-map"
+              [src]="embedUrl"
+              [title]="'Map of the venue' | t"
+              loading="lazy"
+              referrerpolicy="no-referrer-when-downgrade"
+            ></iframe>
+          }
+          @if (mapLink(); as link) {
+            <a class="split-plaque split-map-link" [href]="link" target="_blank" rel="noopener">
+              {{ 'View in Google Maps' | t }}
+            </a>
+          }
+        </section>
+      }
+
       <!-- 5. RSVP and menu -->
       <section class="invite-section" aria-labelledby="rsvp-title">
-        <h2 id="rsvp-title" class="section-title">{{ 'Will you join us?' | t }}</h2>
+        @if (isSplit()) {
+          <ng-container [ngTemplateOutlet]="splitDivider" />
+        }
+        <h2 id="rsvp-title" class="section-title">
+          {{ (isSplit() ? 'Wishes' : 'Will you join us?') | t }}
+        </h2>
         <ng-container [ngTemplateOutlet]="ornament" />
-        @if (submitted()) {
+        @if (isSplit() && !submitted()) {
+          <div class="rsvp-card split-rsvp">
+            <h3 class="split-rsvp-title" id="split-rsvp-choice">
+              {{ 'Confirm your attendance' | t }}
+            </h3>
+            <div class="split-rsvp-choices" role="radiogroup" aria-labelledby="split-rsvp-choice">
+              <button
+                type="button"
+                role="radio"
+                class="split-rsvp-choice is-yes"
+                [class.selected]="rsvpChoice() === 'Confirmed'"
+                [attr.aria-checked]="rsvpChoice() === 'Confirmed'"
+                (click)="rsvpChoice.set('Confirmed'); error.set('')"
+              >
+                <span aria-hidden="true">✓</span> {{ 'Attend' | t }}
+              </button>
+              <button
+                type="button"
+                role="radio"
+                class="split-rsvp-choice is-no"
+                [class.selected]="rsvpChoice() === 'Declined'"
+                [attr.aria-checked]="rsvpChoice() === 'Declined'"
+                (click)="rsvpChoice.set('Declined'); error.set('')"
+              >
+                <span aria-hidden="true">✗</span> {{ 'Decline' | t }}
+              </button>
+            </div>
+
+            @if (rsvpChoice() !== 'Declined') {
+              <!-- The count follows the invitation: from 1 up to the number of guests invited. -->
+              <div class="split-rsvp-count">
+                <span class="rsvp-label" id="split-attendees-label">
+                  {{ 'Number attending' | t }}
+                  <span>{{ 'Up to' | t }} {{ invitedGuest.partySize }}</span>
+                </span>
+                <div class="split-stepper" role="group" aria-labelledby="split-attendees-label">
+                  <button
+                    type="button"
+                    class="split-stepper-button"
+                    [disabled]="attendees() <= 1"
+                    [attr.aria-label]="'Fewer guests' | t"
+                    (click)="changeAttendees(-1)"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+                  </button>
+                  <output id="split-attendees" class="split-stepper-value" aria-live="polite">
+                    {{ attendees() }}
+                  </output>
+                  <button
+                    type="button"
+                    class="split-stepper-button"
+                    [disabled]="attendees() >= invitedGuest.partySize"
+                    [attr.aria-label]="'More guests' | t"
+                    (click)="changeAttendees(1)"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                  </button>
+                </div>
+              </div>
+            }
+
+            <label class="visually-hidden" for="split-wish">{{ 'Wishes' | t }}</label>
+            <textarea
+              id="split-wish"
+              class="rsvp-input rsvp-textarea"
+              name="split-wish"
+              rows="4"
+              [attr.maxlength]="wishMaxLength"
+              [placeholder]="'Wishes' | t"
+              [ngModel]="wish()"
+              (ngModelChange)="wish.set($event)"
+            ></textarea>
+
+            @if (error()) {
+              <p class="rsvp-error" role="alert">{{ error() | t }}</p>
+            }
+            @if (isRsvpClosed()) {
+              <p class="rsvp-error" role="status">
+                {{ 'RSVP is now closed. Please contact the couple.' | t }}
+              </p>
+            }
+
+            <button
+              class="split-plaque split-rsvp-send"
+              type="button"
+              [disabled]="submitting() || isRsvpClosed()"
+              (click)="
+                rsvpChoice()
+                  ? respond(rsvpChoice()!)
+                  : error.set('Please choose whether you will attend.')
+              "
+            >
+              {{ 'Send message' | t }}
+            </button>
+            <p class="rsvp-deadline">
+              {{ 'Kindly reply by' | t }}
+              {{ details.rsvpDeadline + 'T12:00:00Z' | date: 'd MMMM y' : '+0000' }}
+            </p>
+          </div>
+        } @else if (submitted()) {
           <div class="rsvp-card rsvp-success" role="status">
             <span class="rsvp-check" aria-hidden="true">✓</span>
             <h3>{{ 'Thank you' | t }}, {{ invitedGuest.name }}!</h3>
@@ -769,9 +1059,30 @@
           (error)="onGiftQrError(url)"
         />
       }
+      @if (isSplit()) {
+        <!-- After the album: the couple's thanks, and an apology for sending the invitation online. -->
+        <section class="invite-section split-thanks" aria-labelledby="split-thanks-title">
+          <ng-container [ngTemplateOutlet]="splitDivider" />
+          <h2 id="split-thanks-title" class="section-title">
+            {{ settings().thankYouHeading || ('Thank you, and our apologies' | t) }}
+          </h2>
+          <p class="invite-message">
+            {{
+              isKhmer()
+                ? settings().thankYouMessage
+                : settings().thankYouMessageEnglish ||
+                  ('Your presence is the greatest honour for our families.' | t)
+            }}
+            {{ 'Please forgive us for not delivering this invitation to you in person.' | t }}
+          </p>
+        </section>
+      }
+
       @if (activeGift(); as gift) {
         <section class="invite-section" aria-labelledby="gift-title">
-          <h2 id="gift-title" class="section-title">{{ 'Wedding gift' | t }}</h2>
+          <h2 id="gift-title" class="section-title">
+            {{ (isSplit() ? 'Wedding gift via KHQR' : 'Wedding gift') | t }}
+          </h2>
           <ng-container [ngTemplateOutlet]="ornament" />
           <div class="gift-card">
             @if (coverPhoto()) {
@@ -786,7 +1097,8 @@
                   [attr.aria-selected]="option.currency === gift.currency"
                   (click)="giftCurrency.set(option.currency)"
                 >
-                  <span class="tab-symbol">{{ option.symbol }}</span> {{ option.label | t }}
+                  <span class="tab-symbol">{{ option.symbol }}</span>
+                  {{ (isSplit() ? option.currency : option.label) | t }}
                 </button>
               }
             </div>
@@ -821,6 +1133,10 @@
 
       <!-- 7. Thank you -->
       <section class="invite-section invite-thanks" aria-labelledby="thanks-title">
+        @if (isSplit()) {
+          <!-- The free design ends with a signature: the couple's names under a gold divider. -->
+          <ng-container [ngTemplateOutlet]="splitDivider" />
+        }
         <h2 id="thanks-title" class="section-title">
           {{ settings().thankYouHeading || ('With heartfelt thanks' | t) }}
         </h2>
@@ -871,7 +1187,19 @@
             }
           </div>
         }
-        <p class="invite-signoff">{{ nameOne() }} &amp; {{ nameTwo() }}</p>
+        @if (isSplit()) {
+          <p class="split-signoff-line">{{ 'With respect and love' | t }}</p>
+        }
+        @if (isSplit()) {
+          <!-- Free design: one name per line, so a long pair never breaks mid-name. -->
+          <p class="invite-signoff split-signoff-names">
+            <span>{{ nameOne() }}</span>
+            <span class="split-signoff-and">{{ isKhmer() ? 'និង' : '&' }}</span>
+            <span>{{ nameTwo() }}</span>
+          </p>
+        } @else {
+          <p class="invite-signoff">{{ nameOne() }} & {{ nameTwo() }}</p>
+        }
       </section>
     </div>
 
@@ -917,6 +1245,65 @@
       </nav>
     }
 
+    @if (isSplit() && isOpened() && !isThumbnail) {
+      <nav class="split-nav" [attr.aria-label]="'Invitation sections' | t">
+        @for (item of splitNav(); track item.id) {
+          <a
+            [href]="'#' + item.id"
+            [class.is-active]="activeSection() === item.id"
+            [attr.aria-current]="activeSection() === item.id ? 'true' : null"
+            [attr.aria-label]="item.label | t"
+            [title]="item.label | t"
+            (click)="$event.preventDefault(); scrollToSection(item.id)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              @switch (item.icon) {
+                @case ('home') {
+                  <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
+                }
+                @case ('calendar') {
+                  <path d="M4 6h16v15H4zM4 10h16M8 3v4M16 3v4" />
+                }
+                @case ('pin') {
+                  <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+                  <circle cx="12" cy="9.5" r="2.5" />
+                }
+                @case ('camera') {
+                  <path d="M4 7h3l2-3h6l2 3h3v13H4z" />
+                  <circle cx="12" cy="13" r="3.5" />
+                }
+                @case ('qr') {
+                  <path
+                    d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2"
+                  />
+                }
+                @default {
+                  <path
+                    d="M21 11.5a8.4 8.4 0 0 1-8.8 8.4 9 9 0 0 1-4-.9L3 21l1.5-4.4a8 8 0 1 1 16.5-5.1z"
+                  />
+                }
+              }
+            </svg>
+          </a>
+        }
+      </nav>
+      <button
+        class="split-scroll"
+        type="button"
+        [attr.aria-label]="(showScrollToTop() ? 'Home' : 'Scroll down') | t"
+        [title]="(showScrollToTop() ? 'Home' : 'Scroll down') | t"
+        (click)="showScrollToTop() ? scrollToTop() : scrollToSection('couple-title')"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          @if (showScrollToTop()) {
+            <path d="m6 12 6-6 6 6M6 18l6-6 6 6" />
+          } @else {
+            <path d="m6 6 6 6 6-6M6 12l6 6 6-6" />
+          }
+        </svg>
+      </button>
+    }
+
     @if (settings().musicUrl) {
       <audio
         #music
@@ -926,7 +1313,7 @@
         (error)="onMusicError()"
       ></audio>
     }
-    @if (hasMusic() && isOpened()) {
+    @if (hasMusic() && isOpened() && !isThumbnail) {
       <button
         class="music-button"
         type="button"
@@ -935,14 +1322,26 @@
         [attr.aria-pressed]="isPlaying()"
         (click)="toggleMusic()"
       >
-        @if (isPlaying()) {
+        @if (isSplit()) {
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9h4l5-4v14l-5-4H4z" />
+            @if (isPlaying()) {
+              <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+            } @else {
+              <path d="m16 9.5 5 5m0-5-5 5" />
+            }
+          </svg>
+        } @else if (isPlaying()) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
         } @else {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
         }
       </button>
+      @if (isSplit() && !isPlaying()) {
+        <p class="split-music-hint" aria-hidden="true">{{ 'Tap to turn on the sound' | t }} ♪</p>
+      }
     }
-    @if (showScrollToTop()) {
+    @if (showScrollToTop() && !isSplit()) {
       <button
         class="back-to-top"
         type="button"
@@ -976,3 +1375,30 @@
     </section>
   }
 </main>
+
+<!-- The free design's gold divider: a line with diamonds, and a four-petal flower at its centre. -->
+<ng-template #splitDivider>
+  <svg class="split-divider" viewBox="0 0 240 28" aria-hidden="true">
+    <path class="split-divider-line" d="M14 14h82M144 14h82" />
+    <path d="m4 14 7-5 7 5-7 5zM222 14l7-5 7 5-7 5zM90 14l5-4 5 4-5 4zM140 14l5-4 5 4-5 4z" />
+    <g transform="translate(120 14)">
+      <ellipse rx="3.6" ry="12" transform="rotate(45)" />
+      <ellipse rx="3.6" ry="12" transform="rotate(-45)" />
+      <ellipse rx="2.4" ry="8" />
+      <ellipse rx="2.4" ry="8" transform="rotate(90)" />
+      <circle r="2.6" class="split-divider-heart" />
+    </g>
+  </svg>
+</ng-template>
+
+<!-- The free design's cover: a small live countdown under the date. -->
+<ng-template #coverCountdown>
+  <div class="cover-countdown" role="timer" aria-live="off" [attr.aria-label]="'Counting down the days' | t">
+    @for (part of countdown(); track part.label) {
+      <span class="cover-countdown-item">
+        <strong>{{ part.text }}</strong>
+        <small>{{ part.label | t }}</small>
+      </span>
+    }
+  </div>
+</ng-template>

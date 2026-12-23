@@ -27,8 +27,18 @@ import { LanguageToggle } from '../../shared/language-toggle/language-toggle';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { LightboxPhoto, PhotoLightbox } from '../../shared/photo-lightbox/photo-lightbox';
 import { QrCode } from '../../shared/qr-code/qr-code';
-import { englishTime, khmerDate, khmerTime, toKhmerDigits } from '../../shared/utils/khmer-date';
-import { Title } from '@angular/platform-browser';
+import { colorName } from '../../shared/utils/color-names';
+import {
+  englishTime,
+  khmerClockTime,
+  khmerDate,
+  khmerMonth,
+  khmerShortTime,
+  khmerTime,
+  khmerWeekday,
+  toKhmerDigits,
+} from '../../shared/utils/khmer-date';
+import { DomSanitizer, Title } from '@angular/platform-browser';
 
 interface Petal {
   left: number;
@@ -93,7 +103,11 @@ const safeLink = (url: string | undefined): string => {
   return /^(https?:\/\/|\/(?!\/))/i.test(value) ? value : '';
 };
 
+/** How long the free design waits, with no touch or movement, before hiding its controls. */
+const CONTROLS_IDLE_MS = 3000;
+
 /** Public, token-addressed invitation and RSVP form (`/invite/:token`). */
+
 @Component({
   selector: 'app-guest-invitation-page',
   imports: [
@@ -114,6 +128,7 @@ export class GuestInvitationPage {
   private readonly document = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly titleService = inject(Title);
+  private readonly sanitizer = inject(DomSanitizer);
 
   private readonly route = inject(ActivatedRoute);
 
@@ -146,11 +161,24 @@ export class GuestInvitationPage {
   protected readonly template = computed(() =>
     isTemplateId(this.previewTemplate) ? this.previewTemplate : this.chosenTemplate(),
   );
+  /**
+   * `?thumb=1`: drawn as a small card in the template catalogue. It starts opened, so the card
+   * shows the template's own cover, and has no "Preview" ribbon or music button.
+   */
+  protected readonly isThumbnail = this.route.snapshot.queryParamMap.get('thumb') === '1';
   /** Previewing a design guests do not see; marked so the link is not shared by mistake. */
   protected readonly isPreview = computed(
-    () => isTemplateId(this.previewTemplate) && this.previewTemplate !== this.chosenTemplate(),
+    () =>
+      !this.isThumbnail &&
+      isTemplateId(this.previewTemplate) &&
+      this.previewTemplate !== this.chosenTemplate(),
   );
   protected readonly guest = computed(() => this.invitationData()?.guest ?? null);
+  /**
+   * The free design ("Split photo & paper"): a full-photo cover in gold Khmer lettering, then
+   * one scrolling sheet on a fixed cream stage with its own sections and a bottom menu.
+   */
+  protected readonly isSplit = computed(() => this.template() === 'split');
   protected get details() {
     return this.invitationData()?.event?.details ?? this.wedding.details;
   }
@@ -239,11 +267,86 @@ export class GuestInvitationPage {
       ? khmerTime(this.settings().ceremonyTime)
       : englishTime(this.settings().ceremonyTime),
   );
+  /**
+   * The free design's cover in Khmer, when the couple set a lunar date: the lunar date, then
+   * "ត្រូវនឹងថ្ងៃទី៨ ខែមករា ឆ្នាំ២០២៨ វេលាម៉ោង ៥:០០ ល្ងាច". Otherwise null (the usual date and time).
+   */
+  protected readonly coverDateLines = computed(() => {
+    const lunar = this.settings().lunarDate?.trim();
+    if (!this.isSplit() || !this.isKhmer() || !lunar) {
+      return null;
+    }
+    const [year, month, day] = this.details.date.split('-').map(Number);
+    const solar = `ត្រូវនឹងថ្ងៃទី${toKhmerDigits(day)} ខែ${khmerMonth(month)} ឆ្នាំ${toKhmerDigits(year)}`;
+    return [lunar, `${solar} វេលា${khmerClockTime(this.settings().ceremonyTime)}`];
+  });
   /** "24 . 10 . 2026 | 9:00 AM", the numeric line under the date (Western digits, as printed cards do). */
   protected readonly numericDate = computed(() => {
     const [year, month, day] = this.details.date.split('-');
     return `${day} . ${month} . ${year} | ${englishTime(this.settings().ceremonyTime)}`;
   });
+  /** The free design's date card: the month, then weekday · day · time, then the year. */
+  protected readonly dateCard = computed(() => {
+    const date = this.details.date;
+    const [year, month, day] = date.split('-').map(Number);
+    if (this.isKhmer()) {
+      return {
+        month: `ខែ${khmerMonth(month)}`,
+        weekday: `ថ្ងៃ${khmerWeekday(date)}`,
+        day: toKhmerDigits(day),
+        time: khmerShortTime(this.settings().ceremonyTime),
+        year: toKhmerDigits(year),
+      };
+    }
+    const at = new Date(`${date}T12:00:00Z`);
+    const format = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(at);
+    return {
+      month: format({ month: 'long' }),
+      weekday: format({ weekday: 'long' }),
+      day: String(day),
+      time: englishTime(this.settings().ceremonyTime),
+      year: String(year),
+    };
+  });
+  /** "ថ្ងៃសៅរ៍ ទី១៤ ខែកុម្ភៈ ឆ្នាំ២០២៦ វេលាម៉ោង ៥ : ០០ ពេលល្ងាច", or the English equivalent. */
+  protected readonly dateTimeLine = computed(() =>
+    this.isKhmer()
+      ? `${this.dateText()} វេលា${this.timeText()}`
+      : `${this.agendaDay(this.details.date)}, ${this.timeText()}`,
+  );
+  /** A Google map of the venue, embedded without an API key (left out of catalogue previews). */
+  protected readonly mapEmbedUrl = computed(() => {
+    const place = (this.settings().venueAddress || this.details.venue || '').trim();
+    if (!place || this.isThumbnail) {
+      return null;
+    }
+    return this.sanitizer.bypassSecurityTrustResourceUrl(
+      `https://www.google.com/maps?q=${encodeURIComponent(place)}&output=embed`,
+    );
+  });
+  /** The couple's map link, or a Google Maps search for the venue. */
+  protected readonly mapLink = computed(() => {
+    const place = (this.settings().venueAddress || this.details.venue || '').trim();
+    return (
+      safeLink(this.settings().mapUrl) ||
+      (place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : '')
+    );
+  });
+  /** The free design's bottom menu: each item scrolls to its section. */
+  protected readonly splitNav = computed(() => [
+    { id: 'invitation-home', label: 'Home', icon: 'home' },
+    { id: 'welcome-title', label: 'Wedding date', icon: 'calendar' },
+    { id: 'location-title', label: 'Venue', icon: 'pin' },
+    ...(this.photos().length
+      ? [{ id: 'story-title', label: 'Our wedding album', icon: 'camera' }]
+      : []),
+    ...(this.activeGift() ? [{ id: 'gift-title', label: 'Wedding gift', icon: 'qr' }] : []),
+    { id: 'rsvp-title', label: 'Will you join us?', icon: 'chat' },
+  ]);
+  /** The menu item of the section in view. */
+  protected readonly activeSection = signal('invitation-home');
+
   protected readonly weddingCalendar = computed(() => {
     const [year, month, weddingDay] = this.details.date.split('-').map(Number);
     const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
@@ -330,6 +433,15 @@ export class GuestInvitationPage {
     const phone = this.settings().contactPhone.replace(/[^\d+]/g, '');
     return phone ? `tel:${phone}` : '';
   });
+  /** Free design: with no directions, the card only offers the call button, so say that. */
+  protected readonly gettingThereTitle = computed(() =>
+    this.isSplit() && !this.directionsText() && !this.travelText()
+      ? 'Contact the couple'
+      : 'Getting there',
+  );
+  protected dressColorName(color: string): string {
+    return colorName(color, this.isKhmer() ? 'km' : 'en');
+  }
   protected readonly hasGettingThere = computed(
     () => !!(this.directionsText() || this.travelText() || this.phoneHref()),
   );
@@ -382,7 +494,8 @@ export class GuestInvitationPage {
     return `https://calendar.google.com/calendar/render?${params.toString()}`;
   });
 
-  protected readonly giftCurrency = signal<Currency>('KHR');
+  /** The tab the guest picked; until then the free design opens on USD, the others on riel. */
+  protected readonly giftCurrency = signal<Currency | null>(null);
   /** QR image URLs that failed to load (file not added yet); their tabs are hidden. */
   private readonly failedGiftUrls = signal<ReadonlySet<string>>(new Set());
   /** QR images to check up front, so a missing file never shows as a broken image. */
@@ -400,7 +513,9 @@ export class GuestInvitationPage {
   /** The chosen tab, or the first one that has a QR image. */
   protected readonly activeGift = computed(
     () =>
-      this.giftOptions().find((option) => option.currency === this.giftCurrency()) ??
+      this.giftOptions().find(
+        (option) => option.currency === (this.giftCurrency() ?? (this.isSplit() ? 'USD' : 'KHR')),
+      ) ??
       this.giftOptions()[0] ??
       null,
   );
@@ -419,7 +534,7 @@ export class GuestInvitationPage {
     return !!url && url !== this.failedMusicUrl();
   });
   /** The opening screen; tapping it counts as the user gesture browsers need before playing sound. */
-  protected readonly isOpened = signal(false);
+  protected readonly isOpened = signal(this.isThumbnail);
   protected readonly showScrollToTop = signal(false);
 
   protected readonly lightboxIndex = signal<number | null>(null);
@@ -441,6 +556,8 @@ export class GuestInvitationPage {
   protected readonly attendees = signal(1);
   protected readonly mealChoice = signal(this.meals[0].name);
   protected readonly submitted = signal(false);
+  /** The free design asks for the answer first, then sends it with one button. */
+  protected readonly rsvpChoice = signal<GuestRsvp['status'] | null>(null);
   protected readonly repliedStatus = signal<GuestRsvp['status'] | null>(null);
   protected readonly error = signal('');
   protected readonly submitting = signal(false);
@@ -476,6 +593,44 @@ export class GuestInvitationPage {
       inject(DestroyRef).onDestroy(() => clearInterval(timer));
     }
     this.onWindowScroll();
+    if (this.isBrowser) {
+      // Start the idle timer once the free design is known (the template loads with the data).
+      effect(() => {
+        if (this.isSplit()) {
+          untracked(() => this.onActivity());
+        }
+      });
+      inject(DestroyRef).onDestroy(() => clearTimeout(this.idleTimer));
+    }
+  }
+
+  /** The free design's controls fade out after a few quiet seconds, for a clean view. */
+  protected readonly controlsIdle = signal(false);
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  private lastActivity = 0;
+
+  /** Mouse moves fire constantly: they restart the timer at most a few times a second. */
+  @HostListener('window:pointermove')
+  protected onPointerMove(): void {
+    if (this.controlsIdle() || Date.now() - this.lastActivity >= 200) {
+      this.onActivity();
+    }
+  }
+
+  /** Any touch, scroll or key brings the controls back and restarts the timer. */
+  @HostListener('window:pointerdown')
+  @HostListener('window:keydown')
+  @HostListener('window:wheel')
+  protected onActivity(): void {
+    if (!this.isBrowser || !this.isSplit() || this.isThumbnail) {
+      return;
+    }
+    if (this.controlsIdle()) {
+      this.controlsIdle.set(false);
+    }
+    this.lastActivity = Date.now();
+    clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => this.controlsIdle.set(true), CONTROLS_IDLE_MS);
   }
 
   /**
@@ -502,7 +657,63 @@ export class GuestInvitationPage {
 
   @HostListener('window:scroll')
   protected onWindowScroll(): void {
+    this.onActivity();
     this.showScrollToTop.set(this.isBrowser && (this.document.defaultView?.scrollY ?? 0) > 400);
+    if (this.isSplit() && this.isBrowser) {
+      // The last section whose heading has passed the upper part of the screen.
+      const line = (this.document.defaultView?.innerHeight ?? 800) * 0.45;
+      let active = 'invitation-home';
+      for (const item of this.splitNav()) {
+        const top = this.document.getElementById(item.id)?.getBoundingClientRect().top;
+        if (top !== undefined && top < line) {
+          active = item.id;
+        }
+      }
+      this.activeSection.set(active);
+    }
+  }
+
+  protected scrollToSection(id: string): void {
+    if (id === 'invitation-home') {
+      this.scrollToTop();
+      return;
+    }
+    this.document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** "ថ្ងៃសៅរ៍ ទី១៤ ខែកុម្ភៈ ឆ្នាំ២០២៦", or "Saturday, 14 February 2026". */
+  /** "ថ្ងៃសៅរ៍ ទី៨ ខែមករា ឆ្នាំ២០២៨" (the day without a leading zero), for the free design's agenda. */
+  protected splitAgendaDay(date: string): string {
+    if (!this.isKhmer()) {
+      return this.agendaDay(date);
+    }
+    const [year, month, day] = date.split('-').map(Number);
+    return `ថ្ងៃ${khmerWeekday(date)} ទី${toKhmerDigits(day)} ខែ${khmerMonth(month)} ឆ្នាំ${toKhmerDigits(year)}`;
+  }
+
+  protected agendaDay(date: string): string {
+    if (this.isKhmer()) {
+      return khmerDate(date);
+    }
+    return new Intl.DateTimeFormat('en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(`${date}T12:00:00Z`));
+  }
+
+  /** "វេលាម៉ោង ៤ : ០០ ពេលព្រឹក", or "4:00 AM". */
+  protected agendaTime(time: string): string {
+    if (!/^\d{1,2}:\d{2}/.test(time)) {
+      return time;
+    }
+    if (!this.isKhmer()) {
+      return englishTime(time);
+    }
+    // The free design writes times as on its cover: "វេលាម៉ោង ៥:០០ ល្ងាច".
+    return `វេលា${this.isSplit() ? khmerClockTime(time) : khmerTime(time)}`;
   }
 
   protected scrollToTop(): void {
@@ -515,6 +726,9 @@ export class GuestInvitationPage {
 
   /** Reveals the card and starts the music in the same tap, which browsers allow. */
   protected openInvitation(): void {
+    if (this.isOpened()) {
+      return;
+    }
     this.isOpened.set(true);
     if (this.template() === 'watercolor' && this.isBrowser) {
       requestAnimationFrame(() =>
@@ -622,6 +836,12 @@ export class GuestInvitationPage {
     URL.revokeObjectURL(objectUrl);
   }
 
+  /** One more or one fewer guest, kept between 1 and the number invited. */
+  protected changeAttendees(step: number): void {
+    const invited = this.guest()?.partySize ?? 1;
+    this.attendees.update((count) => Math.min(invited, Math.max(1, count + step)));
+  }
+
   protected async respond(status: GuestRsvp['status']): Promise<void> {
     const guest = this.guest();
     if (!guest || this.submitting()) {
@@ -629,7 +849,8 @@ export class GuestInvitationPage {
     }
 
     const attending = status === 'Confirmed';
-    const askMeal = this.settings().askMealPreference;
+    // The free design does not ask for a meal.
+    const askMeal = this.settings().askMealPreference && !this.isSplit();
     const response: GuestRsvp = {
       status,
       attendees: attending ? Number(this.attendees()) : 0,

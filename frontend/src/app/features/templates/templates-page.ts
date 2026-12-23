@@ -8,6 +8,7 @@ import { ToastService } from '../../core/toast.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { InvitationDesignDialog } from '../invitations/invitation-design-dialog';
+import { DesignFileWarnings } from './design-file-warnings';
 import { TemplateCheckoutDialog } from './template-checkout-dialog';
 
 @Component({
@@ -15,6 +16,7 @@ import { TemplateCheckoutDialog } from './template-checkout-dialog';
   imports: [
     CurrencyPipe,
     RouterLink,
+    DesignFileWarnings,
     InvitationDesignDialog,
     TemplateCheckoutDialog,
     TranslatePipe,
@@ -41,7 +43,11 @@ export class TemplatesPage {
     return new Map<InvitationTemplateId, SafeResourceUrl>(
       this.templates().map((template) => [
         template.id,
-        this.sanitizer.bypassSecurityTrustResourceUrl(`/invite/${token}?template=${template.id}`),
+        // `thumb=1` skips the opening screen (golden frame, curtain…) and the "Preview" ribbon,
+        // so each card shows its own design's cover instead of the same opening on every card.
+        this.sanitizer.bypassSecurityTrustResourceUrl(
+          `/invite/${token}?template=${template.id}&thumb=1`,
+        ),
       ]),
     );
   });
@@ -51,6 +57,20 @@ export class TemplatesPage {
   constructor() {
     void this.store.load();
     void this.data.ensureGuestsLoaded();
+  }
+
+  /** The promotion's discount as a whole percentage, or 0 when there is none. */
+  protected discountPercent(template: StoreTemplate): number {
+    const { priceCents, listPriceCents } = template;
+    if (!priceCents || listPriceCents <= priceCents) {
+      return 0;
+    }
+    return Math.round(((listPriceCents - priceCents) / listPriceCents) * 100);
+  }
+
+  /** What the promotion saves, in dollars. */
+  protected savings(template: StoreTemplate): number {
+    return Math.max(0, template.listPriceCents - template.priceCents) / 100;
   }
 
   protected reload(): void {

@@ -1,9 +1,12 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Component, PLATFORM_ID, computed, inject, input, output, signal } from '@angular/core';
+import { KM } from '../../core/i18n/km';
+import { LocaleService } from '../../core/locale.service';
 import { ToastService } from '../../core/toast.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
 import { Guest } from '../../core/wedding.models';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { reminderLinks, reminderMessage } from '../../shared/utils/invitation-reminders';
 
 @Component({
   selector: 'app-guest-invite-dialog',
@@ -14,6 +17,7 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 export class GuestInviteDialog {
   private readonly data = inject(WeddingDataService);
   private readonly toast = inject(ToastService);
+  private readonly locale = inject(LocaleService);
   private readonly document = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
@@ -28,6 +32,20 @@ export class GuestInviteDialog {
     const origin = this.document.location?.origin;
     return origin ? new URL(path, origin).toString() : path;
   });
+  /** The invitation message, in the guest's language, as sent by the buttons below. */
+  protected readonly message = computed(() =>
+    reminderMessage(
+      this.guest(),
+      this.invitationUrl(),
+      this.data.invitation(),
+      this.data.coupleNames,
+      this.locale.language(),
+    ),
+  );
+  /** Send the message by email, SMS, WhatsApp or Telegram (only what the guest can receive). */
+  protected readonly sendLinks = computed(() =>
+    reminderLinks(this.guest(), this.invitationUrl(), this.message()),
+  );
   protected readonly displayedUrl = computed(() => {
     const url = this.invitationUrl();
     return url.length > 39 ? `${url.slice(0, 36)}…` : url;
@@ -35,19 +53,20 @@ export class GuestInviteDialog {
 
   protected async copyLink(includeMessage: boolean): Promise<void> {
     if (!this.isBrowser || !navigator.clipboard) {
-      this.toast.show('Clipboard access is unavailable in this browser.', 'danger');
+      this.toast.show(this.translate('Clipboard access is unavailable in this browser.'), 'danger');
       return;
     }
 
-    const text = includeMessage
-      ? `You're invited to ${this.data.coupleNames}'s wedding. RSVP here: ${this.invitationUrl()}`
-      : this.invitationUrl();
+    const text = includeMessage ? this.message().text : this.invitationUrl();
     try {
       await navigator.clipboard.writeText(text);
-      this.toast.show(includeMessage ? 'Invitation message copied' : 'Invitation link copied', 'info');
+      this.toast.show(
+        this.translate(includeMessage ? 'Invitation message copied' : 'Invitation link copied'),
+        'info',
+      );
     } catch (error) {
       console.error('Could not copy the guest invitation.', error);
-      this.toast.show('Could not copy the invitation. Please try again.', 'danger');
+      this.toast.show(this.translate('Could not copy the invitation. Please try again.'), 'danger');
     }
   }
 
@@ -67,5 +86,9 @@ export class GuestInviteDialog {
       ...this.guest(),
       invitationToken: this.invitationToken() || this.guest().invitationToken,
     });
+  }
+
+  private translate(text: string): string {
+    return this.locale.language() === 'km' ? (KM[text] ?? text) : text;
   }
 }

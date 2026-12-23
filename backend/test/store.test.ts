@@ -158,6 +158,22 @@ describe('template store', () => {
     expect(paidEvents).toHaveLength(1);
   });
 
+  it('accepts and drops a retired invitation setting so older designs still save', async () => {
+    const admin = await api.signIn();
+    // A design saved while the opening-screen option existed still carries openingStyle.
+    await api.db.query(
+      `UPDATE weddings SET invitation_settings = invitation_settings || '{"openingStyle":"golden"}'::jsonb`,
+    );
+    const saved = await admin
+      .put('/api/weddings/current/invitation')
+      .send({ openingStyle: 'golden', invitationHeading: 'Welcome' })
+      .expect(200);
+    expect(saved.body).toMatchObject({ invitationHeading: 'Welcome' });
+    expect(saved.body).not.toHaveProperty('openingStyle');
+    // Other unknown settings are still refused.
+    await admin.put('/api/weddings/current/invitation').send({ madeUp: 'x' }).expect(400);
+  });
+
   it('answers guest pages publicly with invitation-safe data, and 404 for unknown links', async () => {
     await request(api.app).get('/api/weddings/current/invitation').expect(401);
     const response = await request(api.app).get('/api/public/invitations/a7d4e2c9f0614b83').expect(200);

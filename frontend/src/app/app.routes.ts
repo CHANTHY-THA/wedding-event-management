@@ -147,12 +147,9 @@ export const routes: Routes = [
         loadComponent: () => import('./features/guests/guests-page').then((m) => m.GuestsPage),
       },
       {
+        // The invitations page became the Guests & RSVP page's "Replies & reminders" tab.
         path: 'invitations',
-        title: 'Invitations & RSVP · Vows',
-        data: { page: 'invitations' },
-        canDeactivate: [unsavedChangesGuard],
-        loadComponent: () =>
-          import('./features/invitations/invitations-page').then((m) => m.InvitationsPage),
+        redirectTo: '/guests?tab=replies',
       },
       {
         path: 'templates',

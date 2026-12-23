@@ -200,14 +200,15 @@ describe('App', () => {
         tab.textContent?.includes('Guests'),
       )?.classList,
     ).toContain('active');
-    expect(root.querySelector('.guests-page h1')?.textContent).toContain('Guest Management');
+    expect(root.querySelector('.guests-page h1')?.textContent).toContain('Guests & RSVP');
     expect(root.querySelector('.summary-grid')).toBeNull();
     expect(root.querySelector('.sidebar')).toBeNull();
 
     const sections = [
       { label: 'Expenses', path: 'budget', heading: 'Wedding budget' },
       { label: 'Wedding Gift', path: 'gifts', heading: 'Wedding Gifts' },
-      { label: 'Template', path: 'templates', heading: 'Invitation templates' },
+      { label: 'Template', path: 'templates', heading: 'Edit invitation template' },
+      { label: 'Add Template', path: 'templates/add', heading: 'Invitation templates' },
     ];
     for (const section of sections) {
       const tab = [...root.querySelectorAll<HTMLAnchorElement>('.dashboard-tab')].find((item) =>
@@ -533,7 +534,10 @@ describe('App', () => {
   });
 
   it('should open a private invitation and update the live RSVP', async () => {
-    const { root, router, settle, dispatch } = await render('/invite/a7d4e2c9f0614b83');
+    // The classic reply form; the free design has its own (tested below).
+    const { root, router, settle, dispatch } = await render(
+      '/invite/a7d4e2c9f0614b83?template=floral',
+    );
     expect(root.querySelector('.sidebar')).toBeNull();
     expect(root.textContent).toContain('Emma & James');
     expect(root.querySelector('.wedding-calendar')).toBeTruthy();
@@ -580,7 +584,7 @@ describe('App', () => {
     await settle();
     expect(statValue(root, 2)).toBe('9');
 
-    await router.navigateByUrl('/invitations');
+    await router.navigateByUrl('/templates');
     await settle();
     expect(root.querySelector('.photo-manager-item img')?.getAttribute('src')).toBe(
       '/images/gallery/images1.jpg',
@@ -588,7 +592,8 @@ describe('App', () => {
   });
 
   it('should show a back-to-top button after scrolling down', async () => {
-    const { root, settle } = await render('/invite/a7d4e2c9f0614b83');
+    // The free design has its own scroll button in its bottom menu (tested below).
+    const { root, settle } = await render('/invite/a7d4e2c9f0614b83?template=floral');
     const previousScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY');
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 
@@ -612,6 +617,118 @@ describe('App', () => {
       } else {
         Reflect.deleteProperty(window, 'scrollY');
       }
+    }
+  });
+
+  it('should open the free design with a tap and show its sections and menu', async () => {
+    const { root, settle } = await render('/invite/a7d4e2c9f0614b83');
+    expect(root.querySelector('main.invite')?.getAttribute('data-template')).toBe('split');
+    expect(root.querySelector('.opening .opening-guest')?.textContent?.trim()).toBeTruthy();
+    expect(root.querySelector('.split-nav')).toBeNull();
+
+    // A tap anywhere on the cover opens the invitation.
+    (root.querySelector('.opening') as HTMLElement).click();
+    await settle();
+    expect(root.querySelector('.opening')).toBeNull();
+    expect(root.querySelector('.hero-guest')?.textContent?.trim()).toBeTruthy();
+    expect(root.querySelector('#couple-title')).toBeTruthy();
+    expect(root.querySelectorAll('.split-couple-name').length).toBe(2);
+    expect(root.querySelector('.split-date-row strong')?.textContent?.trim()).toBeTruthy();
+    expect(root.querySelector('.split-countdown-title')).toBeTruthy();
+    expect(root.querySelector('#location-title')).toBeTruthy();
+    expect(root.querySelector('.split-location .split-plaque')?.getAttribute('href')).toMatch(
+      /^https:\/\//,
+    );
+    const menu = [...root.querySelectorAll<HTMLAnchorElement>('.split-nav a')];
+    expect(menu.map((link) => link.getAttribute('href'))).toContain('#rsvp-title');
+    expect(root.querySelector('.split-nav a.is-active')?.getAttribute('href')).toBe(
+      '#invitation-home',
+    );
+    expect(root.querySelector('.split-scroll')).toBeTruthy();
+    expect(root.querySelector('.back-to-top')).toBeNull();
+  });
+
+  /** The sample guest has already replied: open the form again. */
+  async function reopenReply(root: HTMLElement, settle: () => Promise<void>): Promise<void> {
+    (root.querySelector('.rsvp-success .link-button') as HTMLButtonElement | null)?.click();
+    await settle();
+  }
+
+  it('should send wishes and the party size from the free design', async () => {
+    const { root, settle, dispatch } = await render('/invite/a7d4e2c9f0614b83');
+    await reopenReply(root, settle);
+    const send = root.querySelector('.split-rsvp-send') as HTMLButtonElement;
+
+    // Sending before choosing asks the guest to choose.
+    send.click();
+    await settle();
+    expect(root.querySelector('.split-rsvp .rsvp-error')).toBeTruthy();
+
+    (root.querySelector('.split-rsvp-choice.is-yes') as HTMLButtonElement).click();
+    await settle();
+    expect(root.querySelector('.split-rsvp .rsvp-error')).toBeNull();
+    // The stepper stays between 1 and the number invited.
+    const [fewer, more] = [...root.querySelectorAll<HTMLButtonElement>('.split-stepper-button')];
+    for (let i = 0; i < 10; i++) fewer.click();
+    await settle();
+    expect(root.querySelector('#split-attendees')?.textContent?.trim()).toBe('1');
+    expect(fewer.disabled).toBe(true);
+    more.click();
+    await settle();
+    expect(root.querySelector('#split-attendees')?.textContent?.trim()).toBe('2');
+    // The free design asks no meal question.
+    expect(root.querySelector('#split-meal')).toBeNull();
+    const wish = root.querySelector('#split-wish') as HTMLTextAreaElement;
+    wish.value = 'Wishing you joy';
+    dispatch(wish, 'input');
+    await settle();
+    send.click();
+    await settle();
+
+    expect(root.querySelector('.rsvp-success')).toBeTruthy();
+    const invitation = await firstValueFrom(
+      TestBed.inject(HttpClient).get<PublicInvitation>('/api/public/invitations/a7d4e2c9f0614b83'),
+    );
+    expect(invitation.guest).toMatchObject({
+      rsvp: 'Confirmed',
+      attendingCount: 2,
+    });
+  });
+
+  it('should hide the party size when a guest declines on the free design', async () => {
+    const { root, settle } = await render('/invite/a7d4e2c9f0614b83');
+    await reopenReply(root, settle);
+    expect(root.querySelector('#split-attendees')).toBeTruthy();
+    (root.querySelector('.split-rsvp-choice.is-no') as HTMLButtonElement).click();
+    await settle();
+    expect(root.querySelector('#split-attendees')).toBeNull();
+    expect(
+      root.querySelector('.split-rsvp-choice.is-no')?.getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
+  it('should hide the free design controls after a quiet moment and bring them back', async () => {
+    const { root, settle } = await render('/invite/a7d4e2c9f0614b83');
+    (root.querySelector('.opening') as HTMLElement).click();
+    await settle();
+    const invite = root.querySelector('main.invite')!;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      window.dispatchEvent(new Event('pointerdown'));
+      vi.advanceTimersByTime(2900);
+      await settle();
+      expect(invite.classList).not.toContain('controls-idle');
+
+      vi.advanceTimersByTime(200);
+      await settle();
+      expect(invite.classList).toContain('controls-idle');
+
+      // Any activity brings them back.
+      window.dispatchEvent(new Event('pointermove'));
+      await settle();
+      expect(invite.classList).not.toContain('controls-idle');
+    } finally {
+      vi.useRealTimers();
     }
   });
 
@@ -741,18 +858,21 @@ describe('App', () => {
 
     expect(root.querySelector('.hero-title')?.textContent).toContain('សិរីមង្គលអាពាហ៍ពិពាហ៍');
     expect(root.querySelector('.hero-names')?.textContent).toContain('ចាន់ធី');
-    expect(root.querySelector('.hero-date')?.textContent).toContain(
-      'ថ្ងៃសៅរ៍ ទី០៨ ខែមករា ឆ្នាំ២០២៨',
+    // The free design's cover: the lunar date, then the date and time it falls on.
+    expect(root.querySelector('.hero-date')?.textContent).toContain('ថ្ងៃសៅរ៍ ១២កើត');
+    expect(root.querySelector('.hero-time')?.textContent).toContain(
+      'ត្រូវនឹងថ្ងៃទី៨ ខែមករា ឆ្នាំ២០២៨ វេលាម៉ោង',
     );
     expect(root.querySelector('.event-details')?.textContent).toContain('ថ្ងៃសៅរ៍ ១២កើត');
-    expect(root.querySelector('.gift-qr img')?.getAttribute('src')).toBe('/khr-qr.png');
-
-    const dollarTab = [...root.querySelectorAll('.gift-tabs button')].find((tab) =>
-      tab.textContent?.includes('ប្រាក់ដុល្លារ'),
-    ) as HTMLButtonElement;
-    dollarTab.click();
-    await settle();
+    // The free design opens the gift on USD; the guest can switch to riel.
     expect(root.querySelector('.gift-qr img')?.getAttribute('src')).toBe('/usd-qr.png');
+
+    const rielTab = [...root.querySelectorAll('.gift-tabs button')].find((tab) =>
+      tab.textContent?.includes('រៀល'),
+    ) as HTMLButtonElement;
+    rielTab.click();
+    await settle();
+    expect(root.querySelector('.gift-qr img')?.getAttribute('src')).toBe('/khr-qr.png');
   });
 
   it("should show guests the couple's saved album", async () => {
@@ -797,7 +917,7 @@ describe('App', () => {
     const tabs = [...root.querySelectorAll('.gift-tabs button')].map((tab) =>
       tab.textContent?.trim(),
     );
-    expect(tabs).toEqual(['$ Dollar']);
+    expect(tabs).toEqual(['$ USD']);
     expect(root.querySelector('.gift-qr-frame img')?.getAttribute('src')).toBe(
       '/gifts/khqr-dollar.png',
     );
@@ -849,13 +969,8 @@ describe('App', () => {
     expect(root.querySelector('.lightbox')).toBeNull();
   });
 
-  it('should save the invitation design from the invitations page', async () => {
-    const { root, router, settle, dispatch } = await render('/invitations');
-    const editButton = [...root.querySelectorAll('.design-summary-actions .button')].find(
-      (button) => button.textContent?.includes('Edit invitation design'),
-    ) as HTMLButtonElement;
-    editButton.click();
-    await settle();
+  it('should save the invitation design from the Template page', async () => {
+    const { root, router, settle, dispatch } = await render('/templates');
 
     const nameOne = root.querySelector('#design-name-one') as HTMLInputElement;
     nameOne.value = 'ផា ចាន់ធី';
@@ -863,14 +978,16 @@ describe('App', () => {
     const time = root.querySelector('#design-time') as HTMLInputElement;
     time.value = '12:00';
     dispatch(time, 'input');
+    const date = root.querySelector('#design-date') as HTMLInputElement;
+    expect(date.value).toBe('2028-01-08');
+    date.value = '2028-02-14';
+    dispatch(date, 'input');
     const englishName = root.querySelector('#design-name-one-en') as HTMLInputElement;
     englishName.value = 'Chanthy';
     dispatch(englishName, 'input');
     const programTitle = root.querySelector('#design-program-en') as HTMLInputElement;
     programTitle.value = 'Wedding celebration';
     dispatch(programTitle, 'input');
-    (root.querySelector('#invitation-example-tab') as HTMLButtonElement).click();
-    await settle();
     const titleFont = root.querySelector('#design-title-font') as HTMLSelectElement;
     titleFont.value = 'script';
     dispatch(titleFont, 'change');
@@ -880,25 +997,26 @@ describe('App', () => {
     const titleColor = root.querySelector('#design-title-color') as HTMLInputElement;
     titleColor.value = '#123456';
     dispatch(titleColor, 'input');
-    const textShadow = root.querySelector('.design-toggle input') as HTMLInputElement;
+    const textShadow = [...root.querySelectorAll('.design-toggle')]
+      .find((toggle) => toggle.textContent?.includes('soft name shadow'))!
+      .querySelector('input') as HTMLInputElement;
     textShadow.checked = true;
     dispatch(textShadow, 'change');
     await settle();
-    (
-      root.querySelector('.design-panel .modal-actions .button-primary') as HTMLButtonElement
-    ).click();
+    root.querySelector('#invitation-design-form')!.dispatchEvent(new Event('submit'));
     await settle();
 
     const settings = TestBed.inject(WeddingDataService).invitation();
     expect(settings.nameOne).toBe('ផា ចាន់ធី');
     expect(settings.ceremonyTime).toBe('12:00');
+    // The date is saved to the event, which the invitation and every page read.
+    expect(TestBed.inject(WeddingDataService).activeEvent()?.details.date).toBe('2028-02-14');
     expect(settings.nameOneEnglish).toBe('Chanthy');
     expect(settings.programTitleEnglish).toBe('Wedding celebration');
     expect(settings.titleFont).toBe('script');
     expect(settings.galleryLayout).toBe('carousel');
     expect(settings.titleColor).toBe('#123456');
     expect(settings.textShadow).toBe(true);
-    expect(root.querySelector('.design-summary-cover')?.textContent).toContain('ផា ចាន់ធី');
 
     await router.navigateByUrl('/invite/a7d4e2c9f0614b83');
     await settle();
@@ -911,7 +1029,7 @@ describe('App', () => {
 
   it('should buy a template and show it on the guest invitation', async () => {
     await TestBed.inject(AuthService).login('planner@vows.local', 'vows-planner');
-    const { root, router, settle } = await render('/templates');
+    const { root, router, settle } = await render('/event/seed-wedding/templates/add');
     const card = (name: string) =>
       [...root.querySelectorAll('.template-card')].find((entry) =>
         entry.querySelector('h2')?.textContent?.includes(name),
@@ -980,6 +1098,51 @@ describe('App', () => {
     expect(root.querySelector('.design-page-preview')).toBeTruthy();
   });
 
+  it('should reorder agenda programs with the drag handle', async () => {
+    await TestBed.inject(AuthService).login('planner@vows.local', 'vows-planner');
+    const { root, settle, dispatch } = await render('/templates');
+    (root.querySelector('.design-agenda-add-day') as HTMLButtonElement).click();
+    await settle();
+    const day = () => [...root.querySelectorAll('.design-agenda-day')].at(-1)!;
+    (day().querySelector('.design-agenda-add:not(.design-agenda-add-day)') as HTMLButtonElement).click();
+    await settle();
+    const names = () =>
+      [...day().querySelectorAll<HTMLInputElement>('.design-agenda-program input[type="text"]')];
+    const times = () =>
+      [...day().querySelectorAll<HTMLInputElement>('.design-agenda-program input[type="time"]')];
+    for (const [index, [name, time]] of [['Ceremony', '15:00'], ['Dinner', '18:00']].entries()) {
+      names()[index].value = name;
+      dispatch(names()[index], 'input');
+      times()[index].value = time;
+      dispatch(times()[index], 'input');
+    }
+    await settle();
+    const grips = day().querySelectorAll<HTMLButtonElement>('.design-agenda-grip');
+    expect(grips.length).toBe(2);
+    grips[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    await settle();
+    expect(names().map((input) => input.value)).toEqual(['Dinner', 'Ceremony']);
+    expect(document.activeElement).toBe(day().querySelectorAll('.design-agenda-grip')[0]);
+
+    (
+      root.querySelector('.design-preview-actions button[type="submit"]') as HTMLButtonElement
+    ).click();
+    await settle();
+    await settle();
+    expect(TestBed.inject(WeddingDataService).activeEvent()?.programAgenda.at(-1)?.programs).toEqual([
+      { name: 'Dinner', time: '18:00' },
+      { name: 'Ceremony', time: '15:00' },
+    ]);
+
+    // Out of time order: the editor offers to sort the day.
+    const sort = day().querySelector<HTMLButtonElement>('.design-agenda-order button');
+    expect(sort).toBeTruthy();
+    sort!.click();
+    await settle();
+    expect(names().map((input) => input.value)).toEqual(['Ceremony', 'Dinner']);
+    expect(day().querySelector('.design-agenda-order')).toBeNull();
+  });
+
   it('should list available templates from the Add Template menu', async () => {
     await TestBed.inject(AuthService).login('planner@vows.local', 'vows-planner');
     const { root, router, settle } = await render('/event/seed-wedding');
@@ -1002,7 +1165,7 @@ describe('App', () => {
 
   it('should offer a new QR once an unpaid order expires', async () => {
     await TestBed.inject(AuthService).login('planner@vows.local', 'vows-planner');
-    const { root, settle } = await render('/templates');
+    const { root, settle } = await render('/event/seed-wedding/templates/add');
     const button = (label: string) =>
       [...root.querySelectorAll('.modal-actions button')].find(
         (entry) => entry.textContent?.trim() === label,
@@ -1031,7 +1194,7 @@ describe('App', () => {
   });
 
   it('should select the blush watercolor design and show its section navigation', async () => {
-    const { root, router, settle } = await render('/templates');
+    const { root, router, settle } = await render('/event/seed-wedding/templates/add');
     await settle();
     expect(root.querySelectorAll('.template-card').length).toBeGreaterThan(0);
     expect(root.querySelector('.template-preview iframe')).toBeTruthy();
@@ -1058,7 +1221,7 @@ describe('App', () => {
   });
 
   it('should let the admin use premium templates without purchasing them', async () => {
-    const { root, settle } = await render('/templates');
+    const { root, settle } = await render('/event/seed-wedding/templates/add');
     const royal = [...root.querySelectorAll('.template-card')].find((entry) =>
       entry.querySelector('h2')?.textContent?.includes('Royal night gold'),
     )!;

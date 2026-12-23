@@ -39,7 +39,7 @@ const CATALOGUE: Omit<StoreTemplate, 'owned'>[] = [
   {
     id: 'split',
     name: 'Split photo & paper',
-    description: 'Your photo beside a cream panel with gold lettering.',
+    description: 'Your photo fills the card, with glowing gold lettering and a gold name plaque.',
     priceCents: 0,
     listPriceCents: 0,
   },

@@ -191,6 +191,19 @@
 
           <h3 class="design-heading" id="design-section-place">{{ 'Date and place' | t }}</h3>
           <div class="form-grid">
+            @if (mode() === 'page') {
+              <div>
+                <label class="form-label" for="design-date">{{ 'Event date' | t }}</label
+                ><input
+                  id="design-date"
+                  class="form-input"
+                  type="date"
+                  required
+                  [value]="eventDate()"
+                  (input)="updateEventDate($event)"
+                />
+              </div>
+            }
             <div>
               <label class="form-label" for="design-time">{{ 'Ceremony time' | t }}</label
               ><input
@@ -283,7 +296,7 @@
             </div>
           </div>
           @if (mode() === 'page') {
-            <section class="design-agenda">
+            <section class="design-agenda" cdkDropListGroup>
               <header class="design-agenda-heading">
                 <div>
                   <h3>{{ 'Program Agenda' | t }}</h3>
@@ -294,7 +307,7 @@
               @for (agendaDay of agenda(); track $index; let dayIndex = $index) {
                 <article class="design-agenda-day">
                   <header class="design-agenda-day-heading">
-                    <h4>{{ 'Agenda for Day' | t }} {{ dayIndex + 1 }}</h4>
+                    <h4>{{ 'Agenda for Day' | t }} {{ dayNumber(dayIndex) }}</h4>
                     <button
                       type="button"
                       class="design-agenda-remove"
@@ -314,10 +327,53 @@
                       required
                     />
                   </label>
+                  @if (isOutOfOrder(agendaDay)) {
+                    <div class="design-agenda-order" role="status">
+                      <span>{{ 'The times are not in order.' | t }}</span>
+                      <button type="button" (click)="sortAgendaByTime(dayIndex)">
+                        {{ 'Sort by time' | t }}
+                      </button>
+                    </div>
+                  } @else if (agendaDay.programs.length > 1 || agenda().length > 1) {
+                    <p class="form-hint design-agenda-hint">
+                      {{ 'Drag the dots to change the order, or move a program to another day.' | t }}
+                    </p>
+                  }
+                  <div
+                    class="design-agenda-programs"
+                    cdkDropList
+                    [cdkDropListData]="dayIndex"
+                    [cdkDropListEnterPredicate]="canDropProgram"
+                    (cdkDropListDropped)="dropProgram($event)"
+                  >
                   @for (program of agendaDay.programs; track $index; let programIndex = $index) {
-                    <div class="design-agenda-program">
+                    <div
+                      class="design-agenda-program"
+                      cdkDrag
+                      [cdkDragData]="dayIndex"
+                      cdkDragLockAxis="y"
+                      cdkDragBoundary=".design-agenda"
+                    >
+                      <div class="design-agenda-placeholder" *cdkDragPlaceholder></div>
+                      <button
+                        type="button"
+                        class="design-agenda-grip"
+                        cdkDragHandle
+                        [attr.aria-label]="('Move program' | t) + ' ' + (programIndex + 1)"
+                        [title]="'Drag to reorder. Arrow keys move it up or down.' | t"
+                        (keydown.arrowup)="$event.preventDefault(); moveAgendaProgram(dayIndex, programIndex, -1)"
+                        (keydown.arrowdown)="$event.preventDefault(); moveAgendaProgram(dayIndex, programIndex, 1)"
+                      >
+                        <svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true">
+                          <circle cx="3" cy="3" r="1.6" /><circle cx="9" cy="3" r="1.6" />
+                          <circle cx="3" cy="9" r="1.6" /><circle cx="9" cy="9" r="1.6" />
+                          <circle cx="3" cy="15" r="1.6" /><circle cx="9" cy="15" r="1.6" />
+                        </svg>
+                      </button>
                       <label class="form-label">
-                        {{ 'Program name' | t }} <span class="required-mark">*</span>
+                        <span class="design-agenda-label" [class.is-hidden]="programIndex > 0">
+                          {{ 'Program name' | t }} <span class="required-mark">*</span>
+                        </span>
                         <input
                           class="form-input"
                           type="text"
@@ -329,7 +385,9 @@
                         />
                       </label>
                       <label class="form-label">
-                        {{ 'Time' | t }} <span class="required-mark">*</span>
+                        <span class="design-agenda-label" [class.is-hidden]="programIndex > 0">
+                          {{ 'Time' | t }} <span class="required-mark">*</span>
+                        </span>
                         <input
                           class="form-input"
                           type="time"
@@ -349,6 +407,7 @@
                       </button>
                     </div>
                   }
+                  </div>
                   <button
                     class="design-agenda-add"
                     type="button"
@@ -984,7 +1043,12 @@
                     </h1>
                   }
                   <strong>{{ previewProgramTitle() }}</strong>
-                  <span>{{ draft().ceremonyTime }}</span>
+                  <span>
+                    @if (previewDate()) {
+                      {{ previewDate() }} ·
+                    }
+                    {{ draft().ceremonyTime }}
+                  </span>
                 </div>
               </div>
               <div class="design-preview-paper">
@@ -997,6 +1061,10 @@
                   <div class="design-preview-details">
                     <span>{{ 'Venue' | t }}</span>
                     <strong>{{ draft().venueAddress || ('Venue address' | t) }}</strong>
+                    @if (previewDate()) {
+                      <span>{{ 'Event date' | t }}</span>
+                      <strong>{{ previewDate() }}</strong>
+                    }
                     <span>{{ 'Ceremony time' | t }}</span>
                     <strong>{{ draft().ceremonyTime }}</strong>
                   </div>

@@ -1,11 +1,15 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Component, OnInit, computed, inject, PLATFORM_ID, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { WeddingDataService } from '../../core/wedding-data.service';
 import { Guest } from '../../core/wedding.models';
 import { GuestFormDialog } from '../../shared/guest-form-dialog/guest-form-dialog';
 import { GuestInviteDialog } from './guest-invite-dialog';
+import { GuestReplies } from './guest-replies';
 import { GuestTicketDialog } from './guest-ticket-dialog';
 import { guestsToCsv, parseGuestCsv } from '../../shared/utils/guest-csv';
 import { filterGuests, RsvpFilter } from '../../shared/utils/guests';
@@ -15,18 +19,40 @@ const MAX_CSV_BYTES = 2_000_000;
 const MAX_GUESTS_PER_IMPORT = 200;
 const MAX_GUESTS_PER_DELETE = 500;
 type GuestListFilter = RsvpFilter | 'disabled';
+/** The page's tabs: `?tab=replies` opens "Replies & reminders", anything else the guest list. */
+export type GuestsTab = 'list' | 'replies';
+const tabFrom = (value: string | null): GuestsTab => (value === 'replies' ? 'replies' : 'list');
 
 @Component({
   selector: 'app-guests-page',
-  imports: [TranslatePipe, FormsModule, GuestFormDialog, GuestInviteDialog, GuestTicketDialog],
+  imports: [
+    TranslatePipe,
+    FormsModule,
+    GuestFormDialog,
+    GuestInviteDialog,
+    GuestReplies,
+    GuestTicketDialog,
+  ],
   templateUrl: './guests-page.html',
-  styleUrl: './guests-page.scss',
+  styleUrls: ['./guests-page.scss', './guests-tabs.scss'],
 })
 export class GuestsPage implements OnInit {
   private readonly data = inject(WeddingDataService);
   private readonly toast = inject(ToastService);
   private readonly document = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  /** The open tab, kept in the address so it survives a reload and can be linked to. */
+  protected readonly tab = toSignal(
+    this.route.queryParamMap.pipe(map((params) => tabFrom(params.get('tab')))),
+    { initialValue: tabFrom(this.route.snapshot.queryParamMap.get('tab')) },
+  );
+  /** Parties still to answer, shown on the "Replies & reminders" tab. */
+  protected readonly awaitingCount = computed(
+    () => this.data.guests().filter((guest) => !guest.disabledAt && guest.rsvp === 'Pending').length,
+  );
 
   protected readonly invitedCount = this.data.invitedCount;
   protected readonly guests = this.data.guests;
@@ -105,6 +131,26 @@ export class GuestsPage implements OnInit {
       // Already loaded (at sign-in or an earlier visit): show it at once and refresh quietly.
       void (this.guests().length ? this.data.loadGuests({ silent: true }) : this.data.loadGuests());
     }
+  }
+
+  protected selectTab(tab: GuestsTab): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: tab === 'replies' ? 'replies' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** Left and right arrow keys move between the tabs, as in any tab list. */
+  protected moveTab(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+      return;
+    }
+    event.preventDefault();
+    const next: GuestsTab = this.tab() === 'list' ? 'replies' : 'list';
+    this.selectTab(next);
+    this.document.getElementById(`guests-tab-${next}`)?.focus();
   }
 
   protected retryLoad(): void {

@@ -14,8 +14,9 @@ export const PAGE_ROLES = {
   dashboard: ['couple', 'planner'],
   schedule: ['couple', 'planner'],
   guests: ['couple', 'planner'],
-  invitations: ['couple', 'planner'],
   templates: ['couple', 'planner'],
+  /** The template catalogue (the workspace's "Add Template" tab). */
+  addTemplate: ['couple', 'planner'],
   seating: ['couple', 'planner'],
   gallery: ['couple', 'planner'],
   checkIn: ['couple', 'planner', 'staff'],
@@ -32,8 +33,8 @@ const PAGE_PATHS: Record<PageKey, string> = {
   dashboard: '/dashboard',
   schedule: '/schedule',
   guests: '/guests',
-  invitations: '/invitations',
   templates: '/templates',
+  addTemplate: '/templates',
   seating: '/seating',
   gallery: '/gallery',
   checkIn: '/check-in',
@@ -44,7 +45,8 @@ const PAGE_PATHS: Record<PageKey, string> = {
 };
 
 export function canOpen(role: UserRole, page: PageKey): boolean {
-  return (PAGE_ROLES[page] as UserRole[]).includes(role);
+  // A page missing from the list is closed rather than crashing the route guard.
+  return (PAGE_ROLES[page] as UserRole[] | undefined)?.includes(role) ?? false;
 }
 
 /**

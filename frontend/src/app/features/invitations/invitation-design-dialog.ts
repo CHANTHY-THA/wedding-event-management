@@ -1,3 +1,13 @@
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDragPlaceholder,
+  CdkDropList,
+  CdkDropListGroup,
+  moveItemInArray,
+  transferArrayItem,
+} from '@angular/cdk/drag-drop';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -15,11 +25,13 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { LocaleService } from '../../core/locale.service';
 import { ToastService } from '../../core/toast.service';
 import { UnsavedChanges } from '../../core/unsaved-changes';
 import { WeddingDataService } from '../../core/wedding-data.service';
 import { InvitationSettings, NewWeddingEvent, ProgramAgendaDay } from '../../core/wedding.models';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { toKhmerDigits } from '../../shared/utils/khmer-date';
 import { checkPhotoFiles, shrinkPhoto } from '../../shared/utils/photos';
 import { InvitationAlbum } from './invitation-album';
 
@@ -64,13 +76,25 @@ const MAX_AUDIO_BYTES = 15_000_000;
 @Component({
   selector: 'app-invitation-design-dialog',
   host: { '(document:keydown.escape)': 'previewFullscreen.set(false)' },
-  imports: [FormsModule, InvitationAlbum, NgTemplateOutlet, RouterLink, TranslatePipe],
+  imports: [
+    CdkDrag,
+    CdkDragHandle,
+    CdkDragPlaceholder,
+    CdkDropList,
+    CdkDropListGroup,
+    FormsModule,
+    InvitationAlbum,
+    NgTemplateOutlet,
+    RouterLink,
+    TranslatePipe,
+  ],
   templateUrl: './invitation-design-dialog.html',
   styleUrls: ['./invitation-design-dialog.scss', './invitation-design-page.scss'],
 })
 export class InvitationDesignDialog {
   private readonly data = inject(WeddingDataService);
   private readonly toast = inject(ToastService);
+  private readonly locale = inject(LocaleService);
 
   readonly closed = output<void>();
   readonly mode = input<'dialog' | 'page'>('dialog');
@@ -171,6 +195,12 @@ export class InvitationDesignDialog {
     measure();
     view.addEventListener('resize', measure, { passive: true });
     this.destroyRef.onDestroy(() => view.removeEventListener('resize', measure));
+    // Also when something above the editor appears later (a warning, a loading message).
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => measure());
+      observer.observe(document.body);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    }
   }
 
   /** What a path box shows: blank for a stored upload or an old blob: link, else the path. */
@@ -242,14 +272,17 @@ export class InvitationDesignDialog {
   protected readonly agenda = linkedSignal<ProgramAgendaDay[]>(() =>
     structuredClone(this.data.activeEvent()?.programAgenda ?? []),
   );
+  /** The wedding date, saved to the event (every page and the invitation read it from there). */
+  protected readonly eventDate = linkedSignal(() => this.data.activeEvent()?.details.date ?? '');
   protected readonly isSaving = signal(false);
   /** Changes not saved yet: shown by the Save buttons, and asked about before leaving. */
   protected readonly isDirty = computed(
     () =>
       JSON.stringify(this.draft()) !== JSON.stringify(this.data.invitation()) ||
       (this.mode() === 'page' &&
-        JSON.stringify(this.agenda()) !==
-          JSON.stringify(this.data.activeEvent()?.programAgenda ?? [])),
+        (JSON.stringify(this.agenda()) !==
+          JSON.stringify(this.data.activeEvent()?.programAgenda ?? []) ||
+          this.eventDate() !== (this.data.activeEvent()?.details.date ?? ''))),
   );
   private readonly unsavedChanges = inject(UnsavedChanges);
   protected readonly previewToken = computed(
@@ -310,6 +343,25 @@ export class InvitationDesignDialog {
   protected selectTab(tab: 'invitation' | 'example'): void {
     this.activeTab.set(tab);
   }
+
+  protected updateEventDate(event: Event): void {
+    this.eventDate.set((event.target as HTMLInputElement).value);
+  }
+
+  /** "Saturday, 8 January 2028" for the preview, or '' before a date is chosen. */
+  protected readonly previewDate = computed(() => {
+    const date = this.eventDate();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return '';
+    }
+    return new Intl.DateTimeFormat('en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(`${date}T12:00:00Z`));
+  });
 
   protected updateText(field: TextField, event: Event): void {
     const target = event.target;
@@ -501,12 +553,106 @@ export class InvitationDesignDialog {
     );
   }
 
+  /**
+   * Lets a program be dragged into another agenda day only when that day has
+   * room and the day it leaves keeps at least one program.
+   */
+  protected readonly canDropProgram = (drag: CdkDrag<number>, drop: CdkDropList<number>) => {
+    const fromDay = drag.data;
+    const toDay = drop.data;
+    if (fromDay === toDay) {
+      return true;
+    }
+    const days = this.agenda();
+    return (
+      (days[fromDay]?.programs.length ?? 0) > 1 &&
+      (days[toDay]?.programs.length ?? MAX_AGENDA_PROGRAMS_PER_DAY) < MAX_AGENDA_PROGRAMS_PER_DAY
+    );
+  };
+
+  /** Reorders a program within its day, or moves it to another day. */
+  protected dropProgram(event: CdkDragDrop<number, number>): void {
+    const fromDay = event.previousContainer.data;
+    const toDay = event.container.data;
+    if (fromDay === toDay && event.previousIndex === event.currentIndex) {
+      return;
+    }
+    this.agenda.update((days) => {
+      const next = days.map((day) => ({ ...day, programs: [...day.programs] }));
+      const from = next[fromDay];
+      const to = next[toDay];
+      if (!from || !to) {
+        return days;
+      }
+      if (fromDay === toDay) {
+        moveItemInArray(from.programs, event.previousIndex, event.currentIndex);
+      } else {
+        if (from.programs.length <= 1 || to.programs.length >= MAX_AGENDA_PROGRAMS_PER_DAY) {
+          return days;
+        }
+        transferArrayItem(from.programs, to.programs, event.previousIndex, event.currentIndex);
+      }
+      return next;
+    });
+  }
+
+  /** A day number in the editor's language (១, ២ … in Khmer). */
+  protected dayNumber(index: number): string {
+    return this.locale.language() === 'km' ? toKhmerDigits(index + 1) : String(index + 1);
+  }
+
+  /** True when a day's filled-in times do not run from earliest to latest. */
+  protected isOutOfOrder(day: ProgramAgendaDay): boolean {
+    const times = day.programs.map(({ time }) => time).filter(Boolean);
+    return times.some((time, index) => index > 0 && time < times[index - 1]);
+  }
+
+  /** Puts a day's programs in time order; programs without a time stay at the end. */
+  protected sortAgendaByTime(dayIndex: number): void {
+    this.agenda.update((days) =>
+      days.map((day, index) =>
+        index === dayIndex
+          ? {
+              ...day,
+              programs: [...day.programs].sort(
+                (a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'),
+              ),
+            }
+          : day,
+      ),
+    );
+  }
+
+  /** Keyboard-friendly alternative to dragging: moves a program one place up or down. */
+  protected moveAgendaProgram(dayIndex: number, programIndex: number, step: -1 | 1): void {
+    const target = programIndex + step;
+    this.agenda.update((days) =>
+      days.map((day, index) => {
+        if (index !== dayIndex || target < 0 || target >= day.programs.length) {
+          return day;
+        }
+        const programs = [...day.programs];
+        moveItemInArray(programs, programIndex, target);
+        return { ...day, programs };
+      }),
+    );
+    // Rows are tracked by position, so the handle at the new place keeps the focus.
+    this.host.nativeElement
+      .querySelectorAll<HTMLElement>('.design-agenda-day')
+      [dayIndex]?.querySelectorAll<HTMLElement>('.design-agenda-grip')
+      [target]?.focus();
+  }
+
   protected clear(field: ImageField | 'musicUrl'): void {
     this.draft.update((draft) => ({ ...draft, [field]: '' }));
   }
 
   protected async save(): Promise<void> {
     if (this.isSaving() || this.uploadingField()) {
+      return;
+    }
+    if (this.mode() === 'page' && !/^\d{4}-\d{2}-\d{2}$/.test(this.eventDate())) {
+      this.toast.show('Choose the wedding date.', 'danger');
       return;
     }
     this.isSaving.set(true);
@@ -528,7 +674,7 @@ export class InvitationDesignDialog {
           type: activeEvent.type,
           partnerOne: activeEvent.details.partnerOne,
           partnerTwo: activeEvent.details.partnerTwo,
-          date: activeEvent.details.date,
+          date: this.eventDate(),
           time: activeEvent.time,
           venue: activeEvent.details.venue,
           city: activeEvent.details.city,

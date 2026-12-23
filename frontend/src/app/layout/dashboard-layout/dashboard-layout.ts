@@ -33,7 +33,6 @@ const ICONS = {
   schedule: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   guests:
     'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14c2 .8 3 2.8 3 6',
-  invitations: 'M3 6h18v12H3zM3 7l9 6 9-6',
   templates: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z',
   checkIn: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6',
   budget: 'M4 7h15a1 1 0 0 1 1 1v11H5a1 1 0 0 1-1-1zM4 7l12-3v3M16 13h1',
@@ -117,17 +116,11 @@ export class DashboardLayout {
     //   count: computed(() => this.data.schedule().length),
     // },
     {
-      label: 'Guests',
+      label: 'Guests & RSVP',
       page: 'guests',
       icon: ICONS.guests,
       path: '/guests',
       count: this.data.invitedCount,
-    },
-    {
-      label: 'Invitations & RSVP',
-      page: 'invitations',
-      icon: ICONS.invitations,
-      path: '/invitations',
     },
     { label: 'Template', page: 'templates', icon: ICONS.templates, path: '/templates' },
     // { label: 'Seating', page: 'seating', icon: ICONS.seating, path: '/seating' },
