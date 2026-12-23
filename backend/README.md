@@ -98,6 +98,14 @@ npm run typecheck
   ```
 
   The bucket stays private: the API serves its files, so no public bucket address is needed.
+- To see where photos are saved, open `/api/status/storage` on the API:
+
+  ```json
+  { "photoStorage": "r2", "photosInDatabase": 12, "photosLeftToMove": 12 }
+  ```
+
+  `photoStorage` is `"r2"` once the bucket is connected, or `"database"` before. With R2,
+  `photosLeftToMove` drops to 0 as the cron moves older photos.
 
 ## How purchases work
 

@@ -43,6 +43,20 @@ export function createApp(
     res.send('ok');
   });
 
+  // Where uploaded photos are saved ("r2", or "database" when no bucket is connected), and how
+  // many older photos are still in the database waiting for the cron to move them to R2.
+  app.get('/api/status/storage', async (_req, res) => {
+    const [row] = await db.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM invitation_photos WHERE data IS NOT NULL',
+    );
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      photoStorage: files.name,
+      photosInDatabase: row?.count ?? 0,
+      photosLeftToMove: files.name === 'database' ? 0 : (row?.count ?? 0),
+    });
+  });
+
   app.use(loadSession(db));
   app.use('/api/events', requireUser('couple', 'planner'), express.json({ limit: '15mb' }));
   // Photo uploads are larger than other requests; only signed-in managers may send them.

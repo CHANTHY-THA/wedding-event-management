@@ -68,11 +68,19 @@ describe('photos kept in a file store (R2)', () => {
       );
     }
     await request(api.app).get('/api/public/invitation-photos/legacy-photo-0001').expect(200);
+    expect((await request(api.app).get('/api/status/storage').expect(200)).body).toEqual({
+      photoStorage: 'memory',
+      photosInDatabase: 2,
+      photosLeftToMove: 2,
+    });
 
     expect(await moveDatabasePhotos(api.db, files, 1)).toBe(1);
     expect(await moveDatabasePhotos(api.db, files)).toBe(1);
     expect(await moveDatabasePhotos(api.db, files)).toBe(0);
 
+    expect((await request(api.app).get('/api/status/storage').expect(200)).body).toMatchObject({
+      photosLeftToMove: 0,
+    });
     const left = await api.db.query(
       "SELECT 1 FROM invitation_photos WHERE key LIKE 'legacy-%' AND data IS NOT NULL",
     );
@@ -96,6 +104,24 @@ describe('photos kept in a file store (R2)', () => {
       expect((await broken.db.query('SELECT 1 FROM invitation_photos'))).toHaveLength(0);
     } finally {
       await broken.db.close();
+    }
+  });
+});
+
+describe('the storage status without a bucket', () => {
+  it('says photos are saved in the database, with none to move', async () => {
+    const api = await createTestApi();
+    try {
+      const admin = await api.signIn();
+      await admin
+        .post('/api/weddings/current/photos')
+        .send({ name: 'a.png', dataUrl: `data:image/png;base64,${PNG}` })
+        .expect(201);
+      const status = await request(api.app).get('/api/status/storage').expect(200);
+      expect(status.headers['cache-control']).toBe('no-store');
+      expect(status.body).toEqual({ photoStorage: 'database', photosInDatabase: 1, photosLeftToMove: 0 });
+    } finally {
+      await api.db.close();
     }
   });
 });
