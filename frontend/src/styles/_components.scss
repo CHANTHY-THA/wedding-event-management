@@ -645,22 +645,35 @@ button.text-link {
   color: #fff;
 }
 
-// Full-screen photo viewer (shared/photo-lightbox)
+// Full-screen photo viewer (shared/photo-lightbox): a modal <dialog> in the top layer.
 .lightbox {
   position: fixed;
-  z-index: 20;
   inset: 0;
-  display: grid;
-  grid-template-rows: 1fr auto;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  box-sizing: border-box;
+  margin: 0;
   padding: 56px 72px 16px;
+  border: 0;
   background: light-dark(rgb(18 18 20 / 96%), rgb(0 0 0 / 96%));
   color: #fff;
   animation: fade-in var(--duration-base) ease backwards;
 }
 
+.lightbox[open] {
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+
+.lightbox::backdrop {
+  background: transparent;
+}
+
 .lightbox-count {
   position: absolute;
-  top: 18px;
+  top: calc(18px + env(safe-area-inset-top));
   left: 22px;
   font-size: 15px;
   letter-spacing: 0.06em;
@@ -668,7 +681,7 @@ button.text-link {
 
 .lightbox-tools {
   position: absolute;
-  top: 12px;
+  top: calc(12px + env(safe-area-inset-top));
   right: 14px;
   display: flex;
   gap: 4px;
@@ -782,7 +795,7 @@ button.text-link {
 
 @media (max-width: 640px) {
   .lightbox {
-    padding: 60px 8px 12px;
+    padding: calc(64px + env(safe-area-inset-top)) 8px calc(12px + env(safe-area-inset-bottom));
   }
 
   .lightbox-nav {

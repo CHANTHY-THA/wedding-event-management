@@ -98,6 +98,24 @@ const WISH_MAX_LENGTH = 500;
 const LIVE_WINDOW_HOURS = 8;
 
 /** Only web links or site paths can become buttons; anything else is dropped. */
+/**
+ * The "lat,lng" in a Google Maps link (…/@11.05,103.2,15z, ?q=11.05,103.2 or !3d11.05!4d103.2),
+ * or '' when the link has none (such as a maps.app.goo.gl short link).
+ */
+export const mapCoordinates = (url: string | undefined): string => {
+  let text = url ?? '';
+  try {
+    text = decodeURIComponent(text);
+  } catch {
+    // A stray % in the link: read it as typed.
+  }
+  const pin = text.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  const pair =
+    pin ??
+    text.match(/(?:@|[?&](?:q|query|ll)=)(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)/);
+  return pair ? `${pair[1]},${pair[2]}` : '';
+};
+
 const safeLink = (url: string | undefined): string => {
   const value = (url ?? '').trim();
   return /^(https?:\/\/|\/(?!\/))/i.test(value) ? value : '';
@@ -317,12 +335,15 @@ export class GuestInvitationPage {
   );
   /** A Google map of the venue, embedded without an API key (left out of catalogue previews). */
   protected readonly mapEmbedUrl = computed(() => {
-    const place = (this.settings().venueAddress || this.details.venue || '').trim();
+    // A map link with coordinates puts the pin on the exact spot; otherwise search the address.
+    const place =
+      mapCoordinates(this.settings().mapUrl) ||
+      (this.settings().venueAddress || this.details.venue || '').trim();
     if (!place || this.isThumbnail) {
       return null;
     }
     return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `https://www.google.com/maps?q=${encodeURIComponent(place)}&output=embed`,
+      `https://www.google.com/maps?q=${encodeURIComponent(place)}&z=15&output=embed`,
     );
   });
   /** The couple's map link, or a Google Maps search for the venue. */
@@ -433,6 +454,15 @@ export class GuestInvitationPage {
     const phone = this.settings().contactPhone.replace(/[^\d+]/g, '');
     return phone ? `tel:${phone}` : '';
   });
+  /** Free design's thank-you: the couple's own message in the guest's language. */
+  protected readonly thanksMessage = computed(() =>
+    this.isKhmer() ? this.settings().thankYouMessage : this.settings().thankYouMessageEnglish,
+  );
+  /** True when that message already apologises, so the built-in apology is not said twice. */
+  protected readonly thanksMessageApologises = computed(() =>
+    /អភ័យទោស|ខន្តី|forgive|apolog/i.test(this.thanksMessage()),
+  );
+
   /** Free design: with no directions, the card only offers the call button, so say that. */
   protected readonly gettingThereTitle = computed(() =>
     this.isSplit() && !this.directionsText() && !this.travelText()
@@ -689,6 +719,20 @@ export class GuestInvitationPage {
     }
     const [year, month, day] = date.split('-').map(Number);
     return `ថ្ងៃ${khmerWeekday(date)} ទី${toKhmerDigits(day)} ខែ${khmerMonth(month)} ឆ្នាំ${toKhmerDigits(year)}`;
+  }
+
+  /** The RSVP deadline: "ទី១៥ ខែធ្នូ ឆ្នាំ២០២៧" in Khmer, or "15 December 2027". */
+  protected replyByDate(date: string): string {
+    const [year, month, day] = date.split('-').map(Number);
+    if (this.isKhmer()) {
+      return `ទី${toKhmerDigits(day)} ខែ${khmerMonth(month)} ឆ្នាំ${toKhmerDigits(year)}`;
+    }
+    return new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(Date.UTC(year, month - 1, day));
   }
 
   protected agendaDay(date: string): string {

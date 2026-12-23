@@ -11,6 +11,13 @@ import {
   updateWeddingEvent,
 } from '../events.js';
 import { currentUser, HttpError, requireUser } from '../http.js';
+import { expandMapLink } from '../map-links.js';
+
+/** The event from the request, with a short Google Maps link expanded to its exact pin. */
+async function readEvent(body: unknown) {
+  const input = parseWeddingEvent(body);
+  return { ...input, mapUrl: await expandMapLink(input.mapUrl) };
+}
 
 /** Wedding-scoped event CRUD and management for couples and planners. */
 export function eventRoutes(db: Db): Router {
@@ -25,7 +32,7 @@ export function eventRoutes(db: Db): Router {
     const event = await createWeddingEvent(
       db,
       currentUser(res)!.weddingId,
-      parseWeddingEvent(req.body),
+      await readEvent(req.body),
     );
     res.status(201).json(event);
   });
@@ -36,7 +43,7 @@ export function eventRoutes(db: Db): Router {
         db,
         currentUser(res)!.weddingId,
         eventId(req.params['id']),
-        parseWeddingEvent(req.body),
+        await readEvent(req.body),
       ),
     );
   });

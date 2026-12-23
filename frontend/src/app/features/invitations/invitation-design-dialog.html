@@ -203,6 +203,21 @@
                   (input)="updateEventDate($event)"
                 />
               </div>
+              <div>
+                <label class="form-label" for="design-reply-by">{{ 'Reply by (optional)' | t }}</label
+                ><input
+                  id="design-reply-by"
+                  class="form-input"
+                  type="date"
+                  aria-describedby="design-reply-by-hint"
+                  [max]="eventDate()"
+                  [value]="rsvpDeadline()"
+                  (input)="updateRsvpDeadline($event)"
+                />
+                <p class="form-hint" id="design-reply-by-hint">
+                  {{ 'Guests can reply until the end of this day. Leave it empty to use the wedding date.' | t }}
+                </p>
+              </div>
             }
             <div>
               <label class="form-label" for="design-time">{{ 'Ceremony time' | t }}</label
@@ -223,7 +238,11 @@
                 placeholder="https://maps.google.com/..."
                 [value]="draft().mapUrl"
                 (input)="updateText('mapUrl', $event)"
+                aria-describedby="design-map-hint"
               />
+              <p class="form-hint" id="design-map-hint">
+                {{ 'In Google Maps, drop a pin on the place, tap Share and paste the link here, so the map shows the exact spot.' | t }}
+              </p>
             </div>
           </div>
           <label class="form-label" for="design-lunar">{{ 'Lunar date (optional)' | t }}</label>

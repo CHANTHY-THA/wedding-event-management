@@ -274,6 +274,10 @@ export class InvitationDesignDialog {
   );
   /** The wedding date, saved to the event (every page and the invitation read it from there). */
   protected readonly eventDate = linkedSignal(() => this.data.activeEvent()?.details.date ?? '');
+  /** The last day guests can reply, also saved to the event; empty means the wedding date. */
+  protected readonly rsvpDeadline = linkedSignal(
+    () => this.data.activeEvent()?.details.rsvpDeadline ?? '',
+  );
   protected readonly isSaving = signal(false);
   /** Changes not saved yet: shown by the Save buttons, and asked about before leaving. */
   protected readonly isDirty = computed(
@@ -282,7 +286,8 @@ export class InvitationDesignDialog {
       (this.mode() === 'page' &&
         (JSON.stringify(this.agenda()) !==
           JSON.stringify(this.data.activeEvent()?.programAgenda ?? []) ||
-          this.eventDate() !== (this.data.activeEvent()?.details.date ?? ''))),
+          this.eventDate() !== (this.data.activeEvent()?.details.date ?? '') ||
+          this.rsvpDeadline() !== (this.data.activeEvent()?.details.rsvpDeadline ?? ''))),
   );
   private readonly unsavedChanges = inject(UnsavedChanges);
   protected readonly previewToken = computed(
@@ -346,6 +351,10 @@ export class InvitationDesignDialog {
 
   protected updateEventDate(event: Event): void {
     this.eventDate.set((event.target as HTMLInputElement).value);
+  }
+
+  protected updateRsvpDeadline(event: Event): void {
+    this.rsvpDeadline.set((event.target as HTMLInputElement).value);
   }
 
   /** "Saturday, 8 January 2028" for the preview, or '' before a date is chosen. */
@@ -655,6 +664,11 @@ export class InvitationDesignDialog {
       this.toast.show('Choose the wedding date.', 'danger');
       return;
     }
+    // ISO dates compare as text.
+    if (this.mode() === 'page' && this.rsvpDeadline() > this.eventDate()) {
+      this.toast.show('The reply-by date must be on or before the wedding date.', 'danger');
+      return;
+    }
     this.isSaving.set(true);
     const draft = this.draft();
     const trimmed = Object.fromEntries(
@@ -681,7 +695,7 @@ export class InvitationDesignDialog {
           venueAddress: activeEvent.venueAddress,
           mapUrl: activeEvent.mapUrl,
           coverPhotoUrl: activeEvent.coverPhotoUrl,
-          rsvpDeadline: activeEvent.details.rsvpDeadline,
+          rsvpDeadline: this.rsvpDeadline() || this.eventDate(),
           programAgenda: structuredClone(this.agenda()),
         };
         const updated = await this.data.updateEvent(activeEvent.id, eventDetails);

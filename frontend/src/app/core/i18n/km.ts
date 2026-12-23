@@ -27,6 +27,11 @@ export const KM: Record<string, string> = {
   'Venue address (optional)': 'អាសយដ្ឋានទីតាំង (ជាជម្រើស)',
   'Map link (optional)': 'តំណផែនទី (ជាជម្រើស)',
   'Additional dates': 'កាលបរិច្ឆេទបន្ថែម',
+  'Reply by (optional)': 'ឆ្លើយតបមុនថ្ងៃ (ជាជម្រើស)',
+  'Guests can reply until the end of this day. Leave it empty to use the wedding date.':
+    'ភ្ញៀវអាចឆ្លើយតបបានរហូតដល់ចុងថ្ងៃនេះ។ ទុកឲ្យនៅទទេ ដើម្បីប្រើថ្ងៃរៀបការ។',
+  'The reply-by date must be on or before the wedding date.':
+    'ថ្ងៃឆ្លើយតបត្រូវតែមុន ឬត្រូវនឹងថ្ងៃរៀបការ។',
   'RSVP deadline (optional)': 'ថ្ងៃផុតកំណត់ឆ្លើយតប (ជាជម្រើស)',
   'Program Agenda': 'របៀបវារៈកម្មវិធី',
   Agenda: 'របៀបវារៈ',
@@ -699,6 +704,9 @@ export const KM: Record<string, string> = {
   'Wedding programme': 'កម្មវិធីមង្គលអាពាហ៍ពិពាហ៍',
   'Which falls on': 'ត្រូវនឹង',
   Venue: 'ទីតាំងកម្មវិធី',
+  'Event location': 'ទីតាំងកម្មវិធី',
+  'In Google Maps, drop a pin on the place, tap Share and paste the link here, so the map shows the exact spot.':
+    'នៅក្នុង Google Maps សូមដាក់ចំណុចលើទីតាំង ចុច Share ហើយបិទភ្ជាប់តំណនៅទីនេះ ដើម្បីឱ្យផែនទីបង្ហាញចំណុចពិតប្រាកដ។',
   'QR code for the venue location': 'កូដ QR ទីតាំងកម្មវិធី',
   'Open the venue location': 'ចុចទៅកាន់ទីតាំងកម្មវិធី',
   'Wedding gift': 'ចំណងដៃ',
@@ -1251,8 +1259,8 @@ export const KM: Record<string, string> = {
   // Free template ("Split photo & paper") invitation page
   "Tap to open the invitation": "សូមចុចដើម្បីបើកលិខិតអញ្ជើញ",
   "The couple": "គូស្វាមីភរិយា",
-  "The groom": "កូនប្រុស",
-  "The bride": "កូនស្រី",
+  "The groom": "កូនប្រុសនាម",
+  "The bride": "កូនស្រីនាម",
   "Scroll down": "សូមអូសចុះក្រោម",
   "Counting down the days": "ចំនួនថ្ងៃរាប់ថយក្រោយ",
   "Save it in your calendar": "កត់ចូលក្នុងប្រតិទិនអ្នក",
@@ -1267,7 +1275,7 @@ export const KM: Record<string, string> = {
   "With respect and love": "ដោយក្តីគោរព និងស្រឡាញ់",
   "View in Google Maps": "មើលក្នុង Google Map",
   "Map of the venue": "ផែនទីទីតាំងកម្មវិធី",
-  "Tap to turn on the sound": "ចុចដើម្បីបើកសម្លេង",
+  "Tap to play music": "ចុចដើម្បីបើកសម្លេង",
   "Photo album": "កម្រងរូបភាព",
   "Thank you, and our apologies": "សូមអរគុណ និងសូមអភ័យទោស",
   "Please forgive us for not delivering this invitation to you in person.":

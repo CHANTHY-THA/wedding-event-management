@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -31,11 +32,13 @@ const SWIPE_PX = 50;
   },
   template: `
     @if (current(); as photo) {
-      <div
+      <!-- A modal <dialog> sits in the browser's top layer, above the app header and outside any
+           card that would otherwise trap a fixed element, so the close button is always shown. -->
+      <dialog
+        #viewer
         class="lightbox"
-        role="dialog"
-        aria-modal="true"
         aria-label="Photo viewer"
+        (cancel)="$event.preventDefault(); close()"
         (touchstart)="touchStart($event)"
         (touchend)="touchEnd($event)"
       >
@@ -92,7 +95,7 @@ const SWIPE_PX = 50;
             }
           </div>
         }
-      </div>
+      </dialog>
     }
   `,
 })
@@ -108,6 +111,7 @@ export class PhotoLightbox {
   });
   protected readonly playing = signal(false);
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
+  private readonly viewer = viewChild<ElementRef<HTMLDialogElement>>('viewer');
   private touchX: number | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
 
@@ -116,11 +120,22 @@ export class PhotoLightbox {
     effect(() => {
       const isOpen = this.current() !== null;
       this.document.body.style.overflow = isOpen ? 'hidden' : '';
-      if (isOpen) {
-        queueMicrotask(() => this.closeButton()?.nativeElement.focus());
-      } else {
+      if (!isOpen) {
         this.stopSlideshow();
       }
+    });
+    // Once drawn, open it as a modal so it covers the whole screen, then focus Close.
+    afterRenderEffect(() => {
+      const viewer = this.viewer()?.nativeElement;
+      if (!viewer || viewer.open) {
+        return;
+      }
+      if (typeof viewer.showModal === 'function') {
+        viewer.showModal();
+      } else {
+        viewer.setAttribute('open', '');
+      }
+      this.closeButton()?.nativeElement.focus();
     });
     inject(DestroyRef).onDestroy(() => {
       this.stopSlideshow();

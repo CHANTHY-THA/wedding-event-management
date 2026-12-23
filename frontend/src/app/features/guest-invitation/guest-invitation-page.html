@@ -447,7 +447,9 @@
         <h2 id="welcome-title" class="section-title">
           {{ settings().invitationHeading || ('We are honoured to invite you' | t) }}
         </h2>
-        <ng-container [ngTemplateOutlet]="ornament" />
+        @if (!isSplit()) {
+          <ng-container [ngTemplateOutlet]="ornament" />
+        }
         <p class="invite-message">
           {{
             isKhmer()
@@ -456,6 +458,10 @@
                 ('would love for you to join them as they celebrate their wedding' | t)
           }}
         </p>
+        @if (isSplit()) {
+          <!-- Free design: the gold divider closes the invitation text, as on printed cards. -->
+          <ng-container [ngTemplateOutlet]="splitDivider" />
+        }
 
         @if (isSplit()) {
           <div class="split-date" role="group" [attr.aria-label]="'Wedding date' | t">
@@ -526,7 +532,15 @@
             }
           </div>
           @if (isSplit() && googleCalendarUrl()) {
-            <a class="split-plaque" [href]="googleCalendarUrl()" target="_blank" rel="noopener">
+            <a
+              class="gold-button split-calendar-button"
+              [href]="googleCalendarUrl()"
+              target="_blank"
+              rel="noopener"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />
+              </svg>
               {{ 'Save it in your calendar' | t }}
             </a>
           }
@@ -793,17 +807,7 @@
 
       @if (isSplit()) {
         <section class="invite-section split-location" aria-labelledby="location-title">
-          <h2 id="location-title" class="section-title">{{ 'Venue' | t }}</h2>
-          @if (settings().venueAddress && details.venue && settings().venueAddress !== details.venue) {
-            <p class="split-location-name">{{ details.venue | t }}</p>
-          }
-          <p class="split-location-address">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
-              <circle cx="12" cy="9.5" r="2.5" />
-            </svg>
-            <span>{{ settings().venueAddress || details.venue | t }}</span>
-          </p>
+          <h2 id="location-title" class="section-title">{{ 'Event location' | t }}</h2>
           @if (mapEmbedUrl(); as embedUrl) {
             <iframe
               class="split-map"
@@ -814,7 +818,11 @@
             ></iframe>
           }
           @if (mapLink(); as link) {
-            <a class="split-plaque split-map-link" [href]="link" target="_blank" rel="noopener">
+            <a class="gold-button split-map-link" [href]="link" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+                <circle cx="12" cy="9.5" r="2.5" />
+              </svg>
               {{ 'View in Google Maps' | t }}
             </a>
           }
@@ -913,7 +921,7 @@
             }
 
             <button
-              class="split-plaque split-rsvp-send"
+              class="gold-button split-rsvp-send"
               type="button"
               [disabled]="submitting() || isRsvpClosed()"
               (click)="
@@ -922,11 +930,14 @@
                   : error.set('Please choose whether you will attend.')
               "
             >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" />
+              </svg>
               {{ 'Send message' | t }}
             </button>
             <p class="rsvp-deadline">
               {{ 'Kindly reply by' | t }}
-              {{ details.rsvpDeadline + 'T12:00:00Z' | date: 'd MMMM y' : '+0000' }}
+              {{ replyByDate(details.rsvpDeadline) }}
             </p>
           </div>
         } @else if (submitted()) {
@@ -1043,7 +1054,7 @@
             </div>
             <p class="rsvp-deadline">
               {{ 'Kindly reply by' | t }}
-              {{ details.rsvpDeadline + 'T12:00:00Z' | date: 'd MMMM y' : '+0000' }}
+              {{ replyByDate(details.rsvpDeadline) }}
             </p>
           </div>
         }
@@ -1067,19 +1078,19 @@
             {{ settings().thankYouHeading || ('Thank you, and our apologies' | t) }}
           </h2>
           <p class="invite-message">
-            {{
-              isKhmer()
-                ? settings().thankYouMessage
-                : settings().thankYouMessageEnglish ||
-                  ('Your presence is the greatest honour for our families.' | t)
-            }}
-            {{ 'Please forgive us for not delivering this invitation to you in person.' | t }}
+            {{ thanksMessage() || ('Your presence is the greatest honour for our families.' | t) }}
+            @if (!thanksMessageApologises()) {
+              {{ 'Please forgive us for not delivering this invitation to you in person.' | t }}
+            }
           </p>
         </section>
       }
 
       @if (activeGift(); as gift) {
         <section class="invite-section" aria-labelledby="gift-title">
+          @if (isSplit()) {
+            <ng-container [ngTemplateOutlet]="splitDivider" />
+          }
           <h2 id="gift-title" class="section-title">
             {{ (isSplit() ? 'Wedding gift via KHQR' : 'Wedding gift') | t }}
           </h2>
@@ -1338,7 +1349,9 @@
         }
       </button>
       @if (isSplit() && !isPlaying()) {
-        <p class="split-music-hint" aria-hidden="true">{{ 'Tap to turn on the sound' | t }} ♪</p>
+        <p class="split-music-hint" aria-hidden="true">
+          {{ 'Tap to play music' | t }}<span class="split-music-note">♪</span>
+        </p>
       }
     }
     @if (showScrollToTop() && !isSplit()) {

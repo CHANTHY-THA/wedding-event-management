@@ -423,7 +423,7 @@ h1 {
     z-index: 30;
     top: 56px;
     width: min(280px, calc(100vw - 48px));
-    padding: 12px;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
     box-shadow: var(--shadow-lg);
     transform: translateX(-100%);
     transition: transform var(--duration-base) var(--ease-out);
@@ -442,9 +442,12 @@ h1 {
     display: none;
   }
 
+  // The list fills the drawer so it can scroll, but its links stay packed at the top instead
+  // of stretching to share the drawer's height (tall, widely spaced rows on a tall phone).
   .main-nav {
     display: grid;
     flex: 1;
+    align-content: start;
     gap: 3px;
     margin: 0;
     overflow-y: auto;

@@ -9,6 +9,7 @@ import type {
   PaymentCheck,
   PaymentProvider,
 } from "./payments/provider.js";
+import { expandMapLink } from "./map-links.js";
 
 export type OrderStatus = "pending" | "paid" | "expired" | "failed" | "review";
 type InvitationSettingValue = string | boolean | string[];
@@ -289,6 +290,10 @@ export async function saveInvitationSettings(
   value: unknown,
 ): Promise<InvitationSettings> {
   const { settings, removed } = parseInvitationSettings(value);
+  // A short Google Maps link becomes the full one, so the invitation map shows the exact pin.
+  if (typeof settings.mapUrl === "string" && settings.mapUrl) {
+    settings.mapUrl = await expandMapLink(settings.mapUrl);
+  }
   const [row] = await db.query<{ settings: InvitationSettings }>(
     `UPDATE weddings
         SET invitation_settings = (invitation_settings - $3::text[]) || $2::jsonb

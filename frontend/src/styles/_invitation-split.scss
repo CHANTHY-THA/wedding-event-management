@@ -470,28 +470,63 @@ app-guest-invitation-page .invite[data-template='split'] {
     align-items: center;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: 8px;
+  }
+
+  .invite-paper .split-couple {
     padding-top: 12px;
     padding-bottom: 6px;
   }
 
-  // The invitation follows the names closely, under a smaller flourish like the other sections.
+  // The invitation follows the names closely, under the same small gold divider as the other
+  // sections, and its message keeps lines of even length (no word left alone on the last line).
   .invite-paper .invite-welcome {
-    padding-top: 22px;
+    padding-top: clamp(30px, calc(var(--sheet) * 0.068), 50px);
   }
 
-  .invite-welcome .ornament {
-    display: block;
-    width: clamp(150px, calc(var(--sheet) * 0.45), 230px);
-    height: auto;
-    margin: 4px auto 18px;
+  // The welcome and the thank-you read the same way: wide lines close to the frame.
+  .invite-paper .invite-welcome,
+  .invite-paper .split-thanks {
+    padding-inline: clamp(14px, 5%, 36px);
   }
 
+  .invite-welcome .split-divider {
+    width: min(200px, 55%);
+    margin: clamp(8px, calc(var(--sheet) * 0.014), 10px) auto 0;
+  }
+
+  // The invitation and the thank-you in the light Noto Serif Khmer face, like the programme.
+  .invite-welcome .invite-message,
+  &.lang-km .invite-welcome .invite-message,
+  .split-thanks .invite-message,
+  &.lang-km .split-thanks .invite-message {
+    max-width: none;
+    margin-inline: auto;
+    color: #96743a;
+    font-family: 'Noto Serif Khmer', var(--font-body);
+    font-size: clamp(16px, calc(var(--sheet) * 0.034), 24.5px);
+    font-weight: 300;
+    line-height: 1.75;
+    text-wrap: pretty;
+  }
+
+  // The welcome and thank-you titles on one line where they fit, a little smaller than the others.
+  &.lang-km #welcome-title,
+  #welcome-title,
+  &.lang-km #split-thanks-title,
+  #split-thanks-title {
+    margin-bottom: clamp(16px, calc(var(--sheet) * 0.035), 26px);
+    font-size: clamp(19px, calc(var(--sheet) * 0.04), 28.7px);
+    text-wrap: balance;
+  }
+
+  // "Groom" and "Bride" in the light serif, nearly as large as the names under them.
   .split-couple-role {
     margin: 0 0 4px;
-    color: var(--ink-soft);
-    font-family: var(--font-body);
-    font-size: var(--fs-lead);
-    font-weight: 400;
+    color: #96743a;
+    font-family: 'Noto Serif Khmer', var(--font-body);
+    font-size: clamp(18px, calc(var(--sheet) * 0.048), 34.5px);
+    font-weight: 300;
+    line-height: 1.6;
   }
 
   .split-couple-name {
@@ -500,7 +535,7 @@ app-guest-invitation-page .invite[data-template='split'] {
     margin: 0;
     padding: 0.3em 0 0.1em;
     font-family: var(--font-title);
-    font-size: var(--fs-h2);
+    font-size: clamp(19px, calc(var(--sheet) * 0.044), 31px);
     line-height: 1.6;
   }
 
@@ -517,8 +552,12 @@ app-guest-invitation-page .invite[data-template='split'] {
     display: none;
   }
 
+  // As on the printed card: the month in gold Moul, then the weekday and time in small gold
+  // Moul between thin gold rules either side of a large gold day, then the year.
   .split-date {
-    margin: 36px auto 10px;
+    // Kept inside the stage's thin gold frame lines on a phone.
+    width: min(560px, 88%);
+    margin: clamp(48px, calc(var(--sheet) * 0.12), 86px) auto 10px;
     color: var(--ink-soft);
     font-family: var(--font-body);
   }
@@ -530,16 +569,18 @@ app-guest-invitation-page .invite[data-template='split'] {
     margin: 0;
     padding: 0.3em 0 0.1em;
     font-family: var(--font-title);
-    font-size: var(--fs-h2);
+    font-size: clamp(18px, calc(var(--sheet) * 0.037), 26.5px);
     line-height: 1.6;
   }
 
   // The lunar date under the year, when the couple set one.
   .split-date-lunar {
     margin: 10px 0 0;
-    color: var(--ink-soft);
-    font-size: var(--fs-body);
-    line-height: 1.7;
+    color: #96743a;
+    font-family: 'Noto Serif Khmer', var(--font-body);
+    font-size: clamp(16px, calc(var(--sheet) * 0.03), 21px);
+    font-weight: 300;
+    line-height: 1.75;
     text-wrap: balance;
   }
 
@@ -547,123 +588,112 @@ app-guest-invitation-page .invite[data-template='split'] {
     display: grid;
     align-items: center;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: clamp(10px, 3vw, 20px);
+    gap: clamp(10px, calc(var(--sheet) * 0.03), 22px);
+    margin: clamp(8px, calc(var(--sheet) * 0.022), 16px) 0 4px;
   }
 
   .split-date-row span {
-    padding: 10px 4px;
-    border-top: 1.5px solid var(--gold);
-    border-bottom: 1.5px solid var(--gold);
-    font-size: var(--fs-body);
+    @include gold-paper-text;
+
+    padding: 0.55em 4px 0.4em;
+    border-top: 1px solid #c9a868;
+    border-bottom: 1px solid #c9a868;
+    font-family: var(--font-title);
+    font-size: clamp(14px, calc(var(--sheet) * 0.024), 17.5px);
+    line-height: 1.7;
   }
 
   .split-date-row strong {
-    color: var(--gold-strong);
-    font-size: clamp(56px, calc(var(--sheet) * 0.17), 96px);
-    font-weight: 700;
-    line-height: 1.1;
+    @include gold-paper-text;
+
+    padding: 0.15em 0.05em 0;
+    font-family: var(--font-title);
+    font-size: clamp(50px, calc(var(--sheet) * 0.09), 66px);
+    font-weight: 400;
+    line-height: 1.15;
   }
 
-  // Countdown: rounded gold tiles with the number above its label.
+  // Countdown, in the date card's style: a gold Moul title the size of the other section
+  // titles, the date in the light serif, then cream tiles with a thin gold ring, each number in
+  // the gold Moul of the card's day and its label in small gold Moul.
   .split-countdown-title {
     @include gold-paper-text;
 
-    margin: 48px 0 0;
+    margin: clamp(36px, calc(var(--sheet) * 0.07), 52px) 0 0;
     padding: 0.3em 0 0.1em;
     font-family: var(--font-title);
-    font-size: var(--fs-h1);
+    font-size: clamp(20px, calc(var(--sheet) * 0.036), 26px);
     font-weight: 400;
     line-height: 1.6;
   }
 
+  &:not(.lang-km) .split-countdown-title {
+    text-transform: uppercase;
+  }
+
   .split-countdown-date {
     display: grid;
-    margin: 10px 0 26px;
+    margin: 6px 0 clamp(18px, calc(var(--sheet) * 0.034), 26px);
     text-wrap: balance;
-    color: var(--ink-soft);
-    font-family: var(--font-body);
-    font-size: var(--fs-body);
-    font-weight: 700;
-    line-height: 1.8;
+    color: #96743a;
+    font-family: 'Noto Serif Khmer', var(--font-body);
+    font-size: clamp(16px, calc(var(--sheet) * 0.03), 21px);
+    font-weight: 300;
+    line-height: 1.75;
   }
 
   .countdown {
-    gap: clamp(8px, calc(var(--sheet) * 0.03), 18px);
+    width: min(520px, 88%);
+    gap: clamp(8px, calc(var(--sheet) * 0.022), 16px);
   }
 
   .countdown-item {
     aspect-ratio: 1;
     align-content: center;
-    gap: 2px;
-    border-radius: 28%;
-    background: linear-gradient(180deg, #bb9a5e, #a98a50);
+    gap: 0;
+    border: 1px solid #d9bd86;
+    border-radius: 22%;
+    background: linear-gradient(180deg, #fffaf0, #f8ecd3);
     box-shadow:
-      inset 0 0 0 4px #b39056,
-      inset 0 0 0 6px rgb(255 255 255 / 60%),
-      0 8px 18px rgb(150 116 60 / 22%);
+      inset 0 0 0 4px #fffaf0,
+      inset 0 0 0 5px rgb(201 168 104 / 55%),
+      0 8px 18px rgb(150 116 60 / 14%);
   }
 
   .countdown-tile {
+    @include gold-paper-text;
+
     width: auto;
     aspect-ratio: auto;
-    background: none;
+    padding: 0.2em 0.05em 0;
+    border-radius: 0;
     box-shadow: none;
-    font-family: var(--font-body);
-    font-size: clamp(24px, calc(var(--sheet) * 0.072), 40px);
-    font-weight: 700;
+    font-family: var(--font-title);
+    font-size: clamp(22px, calc(var(--sheet) * 0.054), 36px);
+    font-weight: 400;
     line-height: 1.2;
+    text-shadow: none;
   }
 
   .countdown-item span,
   &.lang-km .countdown-item span {
-    color: #fff;
+    color: #a9864a;
     font-family: var(--font-title);
-    font-size: clamp(12px, calc(var(--sheet) * 0.034), 17px);
+    font-size: clamp(10.5px, calc(var(--sheet) * 0.02), 14px);
     font-weight: 400;
     line-height: 1.7;
   }
 
-  // A six-sided gold plaque, for "Add to calendar" and "View in Google Maps".
-  .split-plaque {
-    position: relative;
-    isolation: isolate;
-    display: block;
-    width: min(100%, 400px);
-    min-height: 58px;
-    box-sizing: border-box;
-    margin: 32px auto 0;
-    padding: 14px 40px;
-    background: linear-gradient(180deg, #f7d39c, #dca363 55%, #e9b878);
-    clip-path: polygon(6% 0, 94% 0, 100% 50%, 94% 100%, 6% 100%, 0 50%);
-    color: #fff;
-    filter: drop-shadow(0 6px 10px rgb(150 100 40 / 30%));
-    font-family: var(--font-title);
-    font-size: var(--fs-h2);
-    line-height: 1.5;
-    text-align: center;
-    text-decoration: none;
-    text-shadow: 0 1px 0 #8a5a1c, 0 2px 6px rgb(90 55 15 / 45%);
-  }
-
-  .split-plaque::before {
-    position: absolute;
-    z-index: -1;
-    inset: 5px 8px;
-    border: 1.5px solid rgb(255 244 220 / 85%);
-    clip-path: polygon(5% 0, 95% 0, 100% 50%, 95% 100%, 5% 100%, 0 50%);
-    content: '';
-  }
-
-  .split-plaque:focus-visible {
-    outline: 2px solid var(--olive);
-    outline-offset: 4px;
-  }
-
-  // English: Moul's Latin letters are very heavy, so the plaques use the bold body face instead.
-  &:not(.lang-km) .split-plaque {
-    font-family: var(--font-body);
-    font-weight: 700;
+  &:not(.lang-km) .countdown-item span {
+    font-size: clamp(9px, calc(var(--sheet) * 0.017), 12px);
     letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  // "Save it in your calendar": a gold pill like "Call the couple", so it sits lightly under
+  // the cream countdown tiles instead of a heavy plaque that wraps onto two lines.
+  .split-calendar-button {
+    margin: clamp(22px, calc(var(--sheet) * 0.04), 30px) auto 0;
   }
 
   // 4. Programme: the agenda as centred lines with gold flourishes between.
@@ -701,6 +731,8 @@ app-guest-invitation-page .invite[data-template='split'] {
   .getting-there,
   .dress-code {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
     justify-items: center;
     gap: 14px;
     padding: 0;
@@ -720,19 +752,20 @@ app-guest-invitation-page .invite[data-template='split'] {
     line-height: 1.7;
   }
 
+  // The notes in the light serif, like the other messages.
   .getting-there-text,
   .dress-code-note {
     max-width: 34em;
     margin: 0;
-    color: var(--ink);
-    font-family: var(--font-body);
-    font-size: var(--fs-body);
-    line-height: 1.8;
+    color: #96743a;
+    font-family: 'Noto Serif Khmer', var(--font-body);
+    font-size: clamp(16px, calc(var(--sheet) * 0.03), 21px);
+    font-weight: 300;
+    line-height: 1.75;
   }
 
   .getting-there .gold-button {
     justify-self: center;
-    min-height: var(--control);
   }
 
   .dress-code .split-divider {
@@ -740,16 +773,21 @@ app-guest-invitation-page .invite[data-template='split'] {
     margin: 10px 0 4px;
   }
 
+  // One row: the editor allows at most six colours, and they shrink to share it on a phone,
+  // so no colour is ever left alone on a second line.
   .dress-code ul {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
-    gap: 14px 18px;
+    gap: 4px;
+    width: 100%;
     margin: 4px 0 0;
   }
 
   .dress-code .dress-code-item {
     display: grid;
+    flex: 0 1 clamp(60px, calc(var(--sheet) * 0.13), 84px);
+    min-width: 0;
     width: auto;
     height: auto;
     justify-items: center;
@@ -761,7 +799,7 @@ app-guest-invitation-page .invite[data-template='split'] {
 
   .dress-code-swatch {
     display: block;
-    width: clamp(40px, calc(var(--sheet) * 0.11), 52px);
+    width: clamp(40px, calc(var(--sheet) * 0.1), 50px);
     aspect-ratio: 1;
     border: 3px solid #fff;
     border-radius: 50%;
@@ -772,10 +810,12 @@ app-guest-invitation-page .invite[data-template='split'] {
   }
 
   .dress-code-name {
-    color: var(--ink-soft);
-    font-family: var(--font-body);
-    font-size: var(--fs-small);
-    line-height: 1.5;
+    color: #96743a;
+    font-family: 'Noto Serif Khmer', var(--font-body);
+    font-size: clamp(12.5px, calc(var(--sheet) * 0.021), 15px);
+    font-weight: 400;
+    line-height: 1.35;
+    text-align: center;
   }
 
   // The agenda first, then the card with directions and the dress code.
@@ -809,52 +849,88 @@ app-guest-invitation-page .invite[data-template='split'] {
   }
 
   .split-agenda {
-    margin-top: 18px;
+    margin-top: clamp(38px, calc(var(--sheet) * 0.071), 51px);
+  }
+
+  // The programme title a little smaller than the other titles, as on the printed card.
+  &.lang-km #program-title,
+  #program-title {
+    font-size: clamp(20px, calc(var(--sheet) * 0.036), 26px);
   }
 
   .split-agenda-day {
     @include gold-paper-text;
 
-    margin: 0 0 30px;
+    margin: 0 0 clamp(32px, calc(var(--sheet) * 0.057), 41px);
     padding: 0.3em 0 0.1em;
     font-family: var(--font-title);
-    font-size: var(--fs-h2);
+    font-size: clamp(16px, calc(var(--sheet) * 0.028), 20px);
     line-height: 1.6;
   }
 
+  // A gold timeline: a small diamond above each time, and a thin gold line that carries the
+  // eye down to the next item. Only the last flourish stays, to close the day.
   .split-agenda-item {
+    --timeline-gap: clamp(36px, calc(var(--sheet) * 0.075), 54px);
+
+    position: relative;
     display: grid;
-    gap: 4px;
+    gap: clamp(16px, calc(var(--sheet) * 0.036), 26px);
+    padding-top: 26px;
   }
 
+  .split-agenda-item::before {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 9px;
+    height: 9px;
+    background: linear-gradient(135deg, #e9c877, #b38a3e);
+    box-shadow:
+      0 0 0 3px rgb(255 250 240 / 90%),
+      0 0 0 4px rgb(201 168 104 / 45%),
+      0 0 10px rgb(217 176 79 / 55%);
+    content: '';
+    transform: translateX(-50%) rotate(45deg);
+  }
+
+  .split-agenda-item:not(:last-of-type) {
+    margin-bottom: var(--timeline-gap);
+  }
+
+  .split-agenda-item:not(:last-of-type)::after {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    width: 1.5px;
+    height: calc(var(--timeline-gap) - 8px);
+    background: linear-gradient(rgb(201 168 104 / 0%), #c9a868 35%, #c9a868 65%, rgb(201 168 104 / 0%));
+    content: '';
+    transform: translateX(-50%);
+  }
+
+  .split-agenda-flourish:not(:last-child) {
+    display: none;
+  }
+
+  // Time and name alike, as in the printed card: the same size, the same soft gold-brown,
+  // in the light Noto Serif Khmer face, one above the other.
   .split-agenda-item time,
   .split-agenda-item p {
     display: block;
     margin: 0;
-    color: var(--ink-soft);
-    font-family: var(--font-body);
-    font-size: clamp(18px, calc(var(--sheet) * 0.05), 26px);
-    font-weight: 400;
+    color: #96743a;
+    font-family: 'Noto Serif Khmer', var(--font-body);
+    font-size: clamp(18.5px, calc(var(--sheet) * 0.034), 22px);
+    font-weight: 300;
     letter-spacing: 0.01em;
-    line-height: 1.7;
-  }
-
-  // The time as a smaller gold line above, so the name of each part stands out.
-  .split-agenda-item time {
-    color: var(--gold-strong);
-    font-size: clamp(15px, calc(var(--sheet) * 0.04), 21px);
-    letter-spacing: 0.02em;
-  }
-
-  .split-agenda-item p {
-    color: var(--ink);
-    font-weight: 500;
+    line-height: 1.75;
   }
 
   .split-agenda-flourish {
     display: block;
-    width: clamp(90px, calc(var(--sheet) * 0.3), 140px);
-    margin: 12px auto 22px;
+    width: clamp(80px, calc(var(--sheet) * 0.15), 110px);
+    margin: 10px auto 30px;
     fill: #d9b04f;
     stroke: none;
   }
@@ -867,65 +943,34 @@ app-guest-invitation-page .invite[data-template='split'] {
   }
 
   // 5. Venue and map.
-  // The hall's name in gold, then the address with a small pin, then the map in a cream frame.
-  .split-location-name {
-    @include gold-paper-text;
-
-    margin: 0 0 6px;
-    padding: 0.2em 0 0.05em;
-    font-family: var(--font-title);
-    font-size: var(--fs-h2);
-    line-height: 1.6;
+  // The title, then a wide map with soft rounded corners, then the gold plaque.
+  &:not(.lang-km) #location-title {
+    text-transform: uppercase;
   }
 
-  &:not(.lang-km) .split-location-name {
-    font-family: var(--font-body);
-    font-weight: 700;
+  .split-location #location-title {
+    margin-bottom: clamp(28px, calc(var(--sheet) * 0.1), 52px);
   }
 
-  .split-location-address {
-    display: flex;
-    max-width: 30em;
-    justify-content: center;
-    align-items: flex-start;
-    gap: 6px;
-    margin: 0 auto 22px;
-    color: var(--ink);
-    font-family: var(--font-body);
-    font-size: var(--fs-body);
-    line-height: 1.7;
-    text-wrap: balance;
-  }
-
-  .split-location-address svg {
-    width: 1.1em;
-    height: 1.1em;
-    flex: 0 0 auto;
-    margin-top: 0.3em;
-    fill: none;
-    stroke: var(--gold-strong);
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 2;
+  .invite-paper .split-location {
+    padding-inline: clamp(12px, 4%, 24px);
   }
 
   .split-map {
     display: block;
     width: 100%;
-    box-sizing: border-box;
-    aspect-ratio: 4 / 3;
-    padding: 6px;
-    border: 1px solid #e3cf9f;
-    border-radius: 26px;
-    background: #fffaf1;
-    box-shadow: 0 12px 28px rgb(120 90 50 / 16%);
-    clip-path: inset(0 round 26px);
+    aspect-ratio: 4 / 2.9;
+    border: 0;
+    border-radius: clamp(22px, calc(var(--sheet) * 0.06), 32px);
+    background: #f3eee5;
+    box-shadow: 0 10px 26px rgb(120 90 50 / 14%);
+    // Some browsers draw an iframe's corners square despite the radius: clip them too.
+    clip-path: inset(0 round clamp(22px, calc(var(--sheet) * 0.06), 32px));
   }
 
+  // A gold pill with a pin, like the page's other buttons.
   .split-map-link {
-    width: min(100%, 340px);
-    margin-top: 26px;
-    font-size: var(--fs-lead);
+    margin-top: clamp(22px, calc(var(--sheet) * 0.05), 32px);
   }
 
   // 6. Album: tall photos with rounded corners, two by two.
@@ -975,9 +1020,6 @@ app-guest-invitation-page .invite[data-template='split'] {
     stroke-width: 2;
   }
 
-  .split-thanks .invite-message {
-    margin-top: 18px;
-  }
 
   // 10. The closing: no card, just the divider, a short line, the couple's names in gold and
   // their social links. (The thanks itself is in the section above.)
@@ -1092,26 +1134,37 @@ app-guest-invitation-page .invite[data-template='split'] {
     color: var(--ink);
   }
 
+  // The title at the size of the welcome and thank-you titles.
+  &.lang-km #gift-title,
+  #gift-title {
+    font-size: clamp(19px, calc(var(--sheet) * 0.04), 28.7px);
+    text-wrap: balance;
+  }
+
   .gift-tabs {
     display: inline-flex;
     flex-direction: row-reverse;
     gap: 4px;
-    padding: 5px;
+    padding: 4px;
     border-radius: 999px;
-    background: var(--field);
-    box-shadow: inset 0 0 0 1px rgb(201 168 104 / 35%);
+    background: rgb(255 250 240 / 92%);
+    box-shadow:
+      inset 0 0 0 1px rgb(201 168 104 / 45%),
+      0 4px 12px rgb(90 65 30 / 10%);
   }
 
   .gift-tabs button {
-    min-width: 96px;
-    min-height: calc(var(--control) - 10px);
-    padding: 0 24px;
+    min-width: 88px;
+    min-height: var(--control-top);
+    padding: 0 22px;
     border: 0;
     border-radius: 999px;
     background: none;
     color: var(--ink-soft);
     font-family: var(--font-body);
-    font-size: var(--fs-body);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
     backdrop-filter: none;
   }
 
@@ -1122,44 +1175,61 @@ app-guest-invitation-page .invite[data-template='split'] {
   }
 
   .gift-qr {
+    gap: 10px;
     padding: 0;
     border: 0;
     background: none;
     backdrop-filter: none;
   }
 
+  // The QR on a white card with a thin gold edge, like a printed gift card.
   .gift-qr-frame {
-    width: min(100%, 300px);
-    padding: 10px;
+    width: min(100%, 280px);
+    padding: 8px;
     border-radius: 22px;
-    box-shadow: 0 14px 30px rgb(120 90 50 / 20%);
+    background: #fff;
+    box-shadow:
+      0 0 0 1px #e3cf9f,
+      0 0 0 6px rgb(255 250 240 / 85%),
+      0 0 0 7px rgb(201 168 104 / 35%),
+      0 14px 30px rgb(120 90 50 / 18%);
   }
 
+  // The words under the QR in the light serif, like the messages.
+  .gift-account,
   .gift-hint,
   &.lang-km .gift-hint,
   .gift-khqr {
-    color: var(--ink-soft);
-    font-family: var(--font-body);
+    margin: 0;
+    color: #96743a;
+    font-family: 'Noto Serif Khmer', var(--font-body);
+    font-weight: 300;
     text-shadow: none;
+  }
+
+  .gift-account {
+    margin-top: 14px;
+    font-size: clamp(16px, calc(var(--sheet) * 0.03), 21px);
+    font-weight: 400;
+    letter-spacing: 0.03em;
   }
 
   .gift-hint,
   &.lang-km .gift-hint {
-    font-size: var(--fs-lead);
+    font-size: clamp(16px, calc(var(--sheet) * 0.034), 24px);
+    line-height: 1.75;
   }
 
   .gift-khqr {
-    font-size: var(--fs-small);
+    font-size: clamp(14px, calc(var(--sheet) * 0.024), 17px);
+  }
+
+  .gift-khqr svg {
+    stroke: var(--gold-strong);
   }
 
   .gift-qr .outline-button {
-    min-height: var(--control);
-    padding: 0 26px;
-    border-color: var(--gold);
-    background: rgb(255 255 255 / 55%);
-    color: var(--ink-soft);
-    font-family: var(--font-body);
-    font-size: var(--fs-body);
+    margin-top: 8px;
   }
 
   // 9. Wishes: the answer, the party size and a message, sent with the gold plaque.
@@ -1207,7 +1277,8 @@ app-guest-invitation-page .invite[data-template='split'] {
     background: var(--field);
     color: var(--ink-soft);
     font-family: var(--font-body);
-    font-size: var(--fs-body);
+    font-size: 15px;
+    font-weight: 700;
     cursor: pointer;
     transition:
       background 160ms ease,
@@ -1337,8 +1408,10 @@ app-guest-invitation-page .invite[data-template='split'] {
     color: #9a8a6e;
   }
 
+  // A gold pill with a send arrow, like the page's other buttons.
   .split-rsvp-send {
-    margin-top: 10px;
+    justify-self: center;
+    margin: 10px auto 0;
     border: 0;
     cursor: pointer;
   }
@@ -1430,15 +1503,26 @@ app-guest-invitation-page .invite[data-template='split'] {
     box-sizing: border-box;
     align-items: center;
     margin: 0;
-    padding: 0 calc(var(--control-top) / 2 + 12px) 0 16px;
+    gap: 6px;
+    padding: 0 calc(var(--control-top) / 2 + 14px) 0 16px;
     border: 1px solid rgb(255 255 255 / 75%);
     border-radius: 999px;
     background: rgb(255 249 240 / 88%);
     box-shadow: 0 4px 12px rgb(90 65 30 / 15%);
-    color: #c22d50;
+    color: #b8344f;
+    // The same face, size and weight as the language toggle beside it.
     font-family: var(--font-body);
-    font-size: var(--fs-small);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
     backdrop-filter: blur(8px);
+  }
+
+  .split-music-note {
+    color: var(--gold-strong);
+    font-size: 1.15em;
+    line-height: 1;
   }
 
   .split-nav {
@@ -1883,6 +1967,37 @@ app-guest-invitation-page .invite[data-template='split'] {
     .opening .opening-cover .opening-button {
       animation: none;
     }
+  }
+
+  // One button system for the whole page: gold pills for the main action of a section, cream
+  // pills with a gold border for the secondary ones, both in the body font at the same size
+  // and height.
+  .gold-button,
+  .outline-button {
+    display: inline-flex;
+    min-height: var(--control);
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 26px;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.3;
+  }
+
+  .outline-button,
+  .outline-button.light {
+    border: 1px solid rgb(201 168 104 / 70%);
+    background: rgb(255 250 240 / 92%);
+    box-shadow: 0 4px 12px rgb(90 65 30 / 10%);
+    color: var(--ink-soft);
+  }
+
+  .outline-button svg {
+    stroke: var(--gold-strong);
   }
 }
 

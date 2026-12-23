@@ -636,7 +636,7 @@ describe('App', () => {
     expect(root.querySelector('.split-date-row strong')?.textContent?.trim()).toBeTruthy();
     expect(root.querySelector('.split-countdown-title')).toBeTruthy();
     expect(root.querySelector('#location-title')).toBeTruthy();
-    expect(root.querySelector('.split-location .split-plaque')?.getAttribute('href')).toMatch(
+    expect(root.querySelector('.split-location .split-map-link')?.getAttribute('href')).toMatch(
       /^https:\/\//,
     );
     const menu = [...root.querySelectorAll<HTMLAnchorElement>('.split-nav a')];
@@ -844,6 +844,33 @@ describe('App', () => {
     await settle();
     expect(wedding.tasks().find((task) => task.id === added!.id)?.done).toBe(true);
     expect(root.querySelector('.checklist-row')?.classList).toContain('done');
+  });
+
+  it("should not repeat the apology when the couple's thank-you already gives one", async () => {
+    const wedding = TestBed.inject(WeddingDataService);
+    const apology = 'សូមអភ័យទោស ដែលពុំបានជូនលិខិតអញ្ជើញដោយផ្ទាល់។';
+    await wedding.updateInvitation({ thankYouMessage: `សូមអរគុណ។ ${apology}` });
+    TestBed.inject(LocaleService).language.set('km');
+    const { root } = await render('/invite/a7d4e2c9f0614b83');
+    const message = root.querySelector('.split-thanks .invite-message')?.textContent ?? '';
+    expect(message).toContain(apology);
+    expect(message.split('អភ័យទោស').length - 1).toBe(1);
+
+    // Without an apology of their own, the built-in one is added.
+    await wedding.updateInvitation({ thankYouMessage: 'សូមអរគុណ។' });
+    const again = await render('/invite/a7d4e2c9f0614b83');
+    expect(again.root.querySelector('.split-thanks .invite-message')?.textContent).toContain(
+      'អភ័យទោស',
+    );
+  });
+
+  it('should write the reply-by date in Khmer', async () => {
+    TestBed.inject(LocaleService).language.set('km');
+    const { root, settle } = await render('/invite/a7d4e2c9f0614b83');
+    await reopenReply(root, settle);
+    const deadline = root.querySelector('.split-rsvp .rsvp-deadline')?.textContent ?? '';
+    expect(deadline).toMatch(/ទី[០-៩]+ ខែ\S+ ឆ្នាំ[០-៩]{4}/);
+    expect(deadline).not.toMatch(/[0-9]|[A-Za-z]/);
   });
 
   it('should show the invitation card in Khmer with gift QR tabs', async () => {
@@ -1141,6 +1168,43 @@ describe('App', () => {
     await settle();
     expect(names().map((input) => input.value)).toEqual(['Ceremony', 'Dinner']);
     expect(day().querySelector('.design-agenda-order')).toBeNull();
+  });
+
+  it('should save the reply-by date from the template editor', async () => {
+    await TestBed.inject(AuthService).login('planner@vows.local', 'vows-planner');
+    const { root, settle, dispatch } = await render('/templates');
+    const data = TestBed.inject(WeddingDataService);
+    const weddingDate = data.activeEvent()!.details.date;
+    const replyBy = root.querySelector('#design-reply-by') as HTMLInputElement;
+    expect(replyBy.value).toBe(data.activeEvent()!.details.rsvpDeadline);
+    const submit = () =>
+      (root.querySelector('.design-preview-actions button[type="submit"]') as HTMLButtonElement).click();
+
+    // A date after the wedding is refused, and nothing is saved.
+    replyBy.value = '2999-01-01';
+    dispatch(replyBy, 'input');
+    submit();
+    await settle();
+    expect(data.activeEvent()!.details.rsvpDeadline).not.toBe('2999-01-01');
+
+    // A week before the wedding is saved to the event.
+    const weekBefore = new Date(`${weddingDate}T12:00:00Z`);
+    weekBefore.setUTCDate(weekBefore.getUTCDate() - 7);
+    const expected = weekBefore.toISOString().slice(0, 10);
+    replyBy.value = expected;
+    dispatch(replyBy, 'input');
+    submit();
+    await settle();
+    await settle();
+    expect(data.activeEvent()!.details.rsvpDeadline).toBe(expected);
+
+    // Left empty, it falls back to the wedding date.
+    replyBy.value = '';
+    dispatch(replyBy, 'input');
+    submit();
+    await settle();
+    await settle();
+    expect(data.activeEvent()!.details.rsvpDeadline).toBe(weddingDate);
   });
 
   it('should list available templates from the Add Template menu', async () => {
