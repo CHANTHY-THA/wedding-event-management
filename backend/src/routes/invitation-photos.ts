@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import type { Db } from '../db.js';
-import type { FileStore } from '../files/file-store.js';
 import { currentUser, HttpError, requireUser } from '../http.js';
 import {
   addDesignImage,
@@ -12,9 +11,9 @@ import {
 
 /**
  * The invitation album's photos and the design's images: managed by the couple and planner,
- * shown to every guest. The files themselves live in `files` (R2, or the database).
+ * shown to every guest.
  */
-export function invitationPhotoRoutes(db: Db, files: FileStore): Router {
+export function invitationPhotoRoutes(db: Db): Router {
   const router = Router();
   const manager = requireUser('couple', 'planner');
 
@@ -23,12 +22,12 @@ export function invitationPhotoRoutes(db: Db, files: FileStore): Router {
   });
 
   router.post('/weddings/current/photos', manager, async (req, res) => {
-    res.status(201).json(await addInvitationPhoto(db, files, currentUser(res)!.weddingId, req.body));
+    res.status(201).json(await addInvitationPhoto(db, currentUser(res)!.weddingId, req.body));
   });
 
   // An image for the invitation design (cover, background, location, gift QR codes).
   router.post('/weddings/current/design-images', manager, async (req, res) => {
-    res.status(201).json(await addDesignImage(db, files, currentUser(res)!.weddingId, req.body));
+    res.status(201).json(await addDesignImage(db, currentUser(res)!.weddingId, req.body));
   });
 
   router.delete('/weddings/current/photos/:id', manager, async (req, res) => {
@@ -36,7 +35,7 @@ export function invitationPhotoRoutes(db: Db, files: FileStore): Router {
     if (!Number.isInteger(id) || id <= 0) {
       throw new HttpError(404, 'Photo not found.');
     }
-    await removeInvitationPhoto(db, files, currentUser(res)!.weddingId, id);
+    await removeInvitationPhoto(db, currentUser(res)!.weddingId, id);
     res.status(204).end();
   });
 
@@ -47,7 +46,7 @@ export function invitationPhotoRoutes(db: Db, files: FileStore): Router {
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
       throw new HttpError(404, 'Photo not found.');
     }
-    const { contentType, bytes } = await getInvitationPhotoFile(db, files, key);
+    const { contentType, bytes } = await getInvitationPhotoFile(db, key);
     res
       .set({
         'Content-Type': contentType,

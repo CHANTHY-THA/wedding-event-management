@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 import type { Db } from "./db.js";
 import { HttpError } from "./http.js";
 import { listWeddingEvents } from "./events.js";
-import type { FileStore } from "./files/file-store.js";
 import { listInvitationPhotos, pruneDesignImages } from "./invitation-photos.js";
 import { createNotification, type NotificationData } from "./notifications.js";
 import type {
@@ -286,7 +285,6 @@ export async function getInvitationSettings(
  */
 export async function saveInvitationSettings(
   db: Db,
-  files: FileStore,
   weddingId: number,
   value: unknown,
 ): Promise<InvitationSettings> {
@@ -301,7 +299,7 @@ export async function saveInvitationSettings(
     throw new HttpError(404, "Wedding not found.");
   }
   // Images replaced or removed in this save are not needed any more.
-  await pruneDesignImages(db, files, weddingId, row.settings);
+  await pruneDesignImages(db, weddingId, row.settings);
   return withEventCover(db, weddingId, row.settings);
 }
 

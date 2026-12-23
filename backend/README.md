@@ -77,35 +77,14 @@ npm run typecheck
   and add `"EMAIL_FROM"` and `"APP_URL"` under `vars` in `wrangler.jsonc`. Run `npm run migrate`
   first so `015_password_resets.sql` is applied.
 
-## Photo storage (Cloudflare R2)
+## Photo storage
 
-- Album photos and design images (cover, background, map, gift QR) are uploaded to the API.
-  Their details (wedding, name, type) are stored in `invitation_photos`. The files themselves
-  go to a **file store**:
-  - On the Worker with the `FILES` R2 binding (`wrangler.jsonc`), files go to the R2 bucket
-    under `invitation-photos/<key>`.
-  - Without a bucket (local development, the Node server, a Worker with no binding), files stay
-    in the database (`invitation_photos.data`), as before.
-- Guests still load photos from `/api/public/invitation-photos/<key>`, so addresses never change.
-- Photos saved in the database before R2 was set up keep working. The Worker's cron copies them
-  to R2, 20 a minute, and then clears them from the database.
-- Removing a photo, or saving a design that no longer uses an image, deletes the file too.
-- First-time setup, before deploying:
-
-  ```sh
-  npx wrangler r2 bucket create wedding-files
-  npm run migrate   # against production: applies 019–021 (photos, design images, file store)
-  ```
-
-  The bucket stays private: the API serves its files, so no public bucket address is needed.
-- To see where photos are saved, open `/api/status/storage` on the API:
-
-  ```json
-  { "photoStorage": "r2", "photosInDatabase": 12, "photosLeftToMove": 12 }
-  ```
-
-  `photoStorage` is `"r2"` once the bucket is connected, or `"database"` before. With R2,
-  `photosLeftToMove` drops to 0 as the cron moves older photos.
+- Album photos and design images (cover, background, map, gift QR) are uploaded to the API and
+  saved in the database (`invitation_photos.data`). Guests load them from
+  `/api/public/invitation-photos/<key>`, cached for a year.
+- Removing a photo, or saving a design that no longer uses an image, deletes it.
+- Run `npm run migrate` against production first so `019_invitation_photos.sql` and
+  `020_invitation_design_images.sql` are applied.
 
 ## How purchases work
 

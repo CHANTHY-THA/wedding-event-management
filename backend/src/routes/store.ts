@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import type { Config } from '../config.js';
 import type { Db } from '../db.js';
-import type { FileStore } from '../files/file-store.js';
 import { currentUser, HttpError, requireUser } from '../http.js';
 import type { PaymentProvider } from '../payments/provider.js';
 import { SandboxProvider } from '../payments/sandbox.js';
@@ -19,12 +18,7 @@ import {
 } from '../store.js';
 
 /** Template catalogue, purchases and the wedding's chosen design. */
-export function storeRoutes(
-  db: Db,
-  config: Config,
-  provider: PaymentProvider,
-  files: FileStore,
-): Router {
+export function storeRoutes(db: Db, config: Config, provider: PaymentProvider): Router {
   const router = Router();
   // Only the couple and their planner manage the invitation and pay for it.
   const manager = requireUser('couple', 'planner');
@@ -82,7 +76,7 @@ export function storeRoutes(
   });
 
   router.put('/weddings/current/invitation', manager, async (req, res) => {
-    res.json(await saveInvitationSettings(db, files, currentUser(res)!.weddingId, req.body));
+    res.json(await saveInvitationSettings(db, currentUser(res)!.weddingId, req.body));
   });
 
   // Public: a guest's link grants access only to the fields needed by their invitation.

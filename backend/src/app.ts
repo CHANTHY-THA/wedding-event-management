@@ -9,7 +9,6 @@ import {
   requireJsonForWrites,
   requireUser,
 } from './http.js';
-import { databaseFileStore, type FileStore } from './files/file-store.js';
 import { INVITATION_PHOTO_BODY_LIMIT } from './invitation-photos.js';
 import type { PaymentProvider } from './payments/provider.js';
 import { authRoutes } from './routes/auth.js';
@@ -21,16 +20,12 @@ import { invitationPhotoRoutes } from './routes/invitation-photos.js';
 import { notificationRoutes } from './routes/notifications.js';
 import { storeRoutes } from './routes/store.js';
 
-/**
- * The API as an Express app, so tests can call it without opening a port. Uploaded files go to
- * `files`: Cloudflare R2 on the Worker, the database itself where no bucket is set up.
- */
+/** The API as an Express app, so tests can call it without opening a port. */
 export function createApp(
   db: Db,
   config: Config,
   provider: PaymentProvider,
   mailer: Mailer,
-  files: FileStore = databaseFileStore(db),
 ): express.Express {
   const app = express();
   app.disable('x-powered-by');
@@ -41,20 +36,6 @@ export function createApp(
   // so it never touches the database.
   app.get('/health', (_req, res) => {
     res.send('ok');
-  });
-
-  // Where uploaded photos are saved ("r2", or "database" when no bucket is connected), and how
-  // many older photos are still in the database waiting for the cron to move them to R2.
-  app.get('/api/status/storage', async (_req, res) => {
-    const [row] = await db.query<{ count: number }>(
-      'SELECT count(*)::int AS count FROM invitation_photos WHERE data IS NOT NULL',
-    );
-    res.set('Cache-Control', 'no-store');
-    res.json({
-      photoStorage: files.name,
-      photosInDatabase: row?.count ?? 0,
-      photosLeftToMove: files.name === 'database' ? 0 : (row?.count ?? 0),
-    });
   });
 
   app.use(loadSession(db));
@@ -73,8 +54,8 @@ export function createApp(
   app.use('/api', budgetRoutes(db));
   app.use('/api', guestRoutes(db));
   app.use('/api', giftRoutes(db));
-  app.use('/api', storeRoutes(db, config, provider, files));
-  app.use('/api', invitationPhotoRoutes(db, files));
+  app.use('/api', storeRoutes(db, config, provider));
+  app.use('/api', invitationPhotoRoutes(db));
   app.use('/api', notificationRoutes(db));
 
   app.use('/api', () => {
