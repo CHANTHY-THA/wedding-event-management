@@ -64,124 +64,6 @@
   gap: 4px;
 }
 
-.photo-manager {
-  margin-top: 15px;
-}
-
-.photo-manager .panel-heading {
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.photo-upload-button {
-  position: relative;
-  cursor: pointer;
-}
-
-.photo-empty-state {
-  margin: 14px 0 0;
-  color: var(--color-muted);
-  font-size: 13px;
-}
-
-.photo-preview-note {
-  margin: 7px 0 0;
-  color: var(--color-muted);
-  font-size: 12.5px;
-}
-
-.photo-manager-grid {
-  column-width: 150px;
-  column-gap: 12px;
-  margin-top: 14px;
-}
-
-.photo-manager-item {
-  display: inline-block;
-  width: 100%;
-  min-width: 0;
-  margin: 0 0 12px;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: 9px;
-  background: var(--color-surface-muted);
-  vertical-align: top;
-  break-inside: avoid;
-  animation: gallery-photo-enter 450ms ease both;
-}
-
-.photo-manager-item:nth-child(2) {
-  animation-delay: 50ms;
-}
-
-.photo-manager-item:nth-child(3) {
-  animation-delay: 100ms;
-}
-
-.photo-manager-item:nth-child(4) {
-  animation-delay: 150ms;
-}
-
-.photo-manager-item:nth-child(5) {
-  animation-delay: 200ms;
-}
-
-.photo-manager-item:nth-child(6) {
-  animation-delay: 250ms;
-}
-
-.photo-manager-item img {
-  display: block;
-  width: 100%;
-  height: auto;
-  transition: transform 350ms ease;
-}
-
-@media (hover: hover) {
-  .photo-manager-item {
-    transition:
-      transform 250ms ease,
-      box-shadow 250ms ease;
-  }
-
-  .photo-manager-item:hover {
-    z-index: 1;
-    transform: translateY(-4px);
-    box-shadow: 0 10px 22px rgb(29 38 35 / 12%);
-  }
-
-  .photo-manager-item:hover img {
-    transform: scale(1.035);
-  }
-}
-
-.photo-manager-item figcaption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px;
-}
-
-.photo-manager-item figcaption span {
-  overflow: hidden;
-  color: var(--color-ink-soft);
-  font-size: 12.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.photo-manager-item figcaption button {
-  flex: 0 0 auto;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--color-brand-soft);
-  color: var(--color-brand-ink);
-  cursor: pointer;
-  font-size: 11.5px;
-}
-
 .design-summary {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
@@ -198,7 +80,7 @@
   place-items: end center;
   padding: 14px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(160deg, #6b5a49, #2f2a26);
+  background: linear-gradient(160deg, light-dark(#6b5a49, #9b8977), light-dark(#2f2a26, #4c4742));
   color: #fff;
   font-family: 'Battambang', var(--font-serif);
   font-size: 18px;

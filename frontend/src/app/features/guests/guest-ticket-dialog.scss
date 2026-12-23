@@ -6,9 +6,9 @@
   place-items: center;
   overflow-y: auto;
   padding: 20px;
-  background: rgb(25 22 23 / 48%);
+  background: light-dark(rgb(25 22 23 / 48%), rgb(0 0 0 / 77%));
   backdrop-filter: blur(2px);
-  animation: fade-in var(--duration-base) ease both;
+  animation: fade-in var(--duration-base) ease backwards;
 }
 
 .ticket-dialog {
@@ -20,12 +20,12 @@
   align-items: center;
   overflow-y: auto;
   padding: 22px 22px 20px;
-  border: 1px solid #f0e5d7;
+  border: 1px solid light-dark(#f0e5d7, #362b1d);
   border-radius: 30px;
-  background: linear-gradient(145deg, #fffaf1, #fff 72%);
-  box-shadow: 0 22px 70px rgb(25 22 23 / 25%);
+  background: linear-gradient(145deg, light-dark(#fffaf1, #252018), light-dark(#fff, #1e1e1e) 72%);
+  box-shadow: 0 22px 70px light-dark(rgb(25 22 23 / 25%), rgb(0 0 0 / 70%));
   text-align: center;
-  animation: pop-in 320ms var(--ease-out) both;
+  animation: pop-in 320ms var(--ease-out) backwards;
 }
 
 .ticket-close {
@@ -36,10 +36,10 @@
   width: 38px;
   height: 38px;
   place-items: center;
-  border: 2px solid #e8a4b0;
+  border: 2px solid light-dark(#e8a4b0, #be7d89);
   border-radius: 50%;
-  background: #fff;
-  color: #a87839;
+  background: light-dark(#fff, #1e1e1e);
+  color: light-dark(#a87839, #cc9a5b);
   cursor: pointer;
   font-size: 24px;
   line-height: 1;
@@ -51,7 +51,7 @@
   justify-content: center;
   gap: 8px;
   margin: 0 0 9px;
-  color: #c29a62;
+  color: light-dark(#c29a62, #c59d65);
 }
 
 .ticket-kicker span {
@@ -76,7 +76,7 @@
 
 .ticket-dialog h2 {
   margin: 0;
-  color: #29251f;
+  color: light-dark(#29251f, #e0dbd3);
   font-family: var(--font-serif);
   font-size: 21px;
   font-weight: 700;
@@ -84,20 +84,22 @@
 
 .ticket-guest-name {
   margin: 5px 0 0;
-  color: #b9853e;
+  color: light-dark(#b9853e, #ce9953);
   font-size: 14px;
 }
 
 .ticket-card {
+  // A preview of the downloaded ticket, which is always light: keep it so in dark mode too.
+  color-scheme: light;
   position: relative;
   width: min(100%, 244px);
   flex: 0 0 auto;
   margin-top: 12px;
   overflow: hidden;
-  border: 2px solid #d7dce0;
+  border: 2px solid light-dark(#d7dce0, #31363a);
   border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 12px 26px rgb(51 42 27 / 9%);
+  background: light-dark(#fff, #1e1e1e);
+  box-shadow: 0 12px 26px light-dark(rgb(51 42 27 / 9%), rgb(0 0 0 / 33%));
 }
 
 .ticket-cover {
@@ -106,7 +108,7 @@
   height: 116px;
   object-fit: cover;
   object-position: center 45%;
-  mask-image: linear-gradient(#000 56%, transparent 100%);
+  mask-image: linear-gradient(light-dark(#000, #2e2e2e) 56%, transparent 100%);
 }
 
 .ticket-cover-placeholder {
@@ -114,8 +116,8 @@
   height: 116px;
   place-items: center;
   padding: 18px;
-  background: linear-gradient(135deg, #f8e9e3, #f4eddd);
-  color: #bd9258;
+  background: linear-gradient(135deg, light-dark(#f8e9e3, #342620), light-dark(#f4eddd, #2f2818));
+  color: light-dark(#bd9258, #c79c62);
   font-family: var(--font-serif);
   font-size: 21px;
   font-weight: 700;
@@ -135,7 +137,7 @@
 }
 
 .ticket-couple {
-  color: #bd9258;
+  color: light-dark(#bd9258, #c79c62);
   font-family: var(--font-serif);
   font-size: 14px;
   font-weight: 700;
@@ -144,20 +146,20 @@
 
 .ticket-event-name {
   margin-top: 5px !important;
-  color: #29251f;
+  color: light-dark(#29251f, #e0dbd3);
   font-family: var(--font-serif);
   font-size: 14px;
   font-weight: 700;
 }
 
 .ticket-time {
-  color: #b78a50;
+  color: light-dark(#b78a50, #c99b61);
   font-size: 10px;
   line-height: 1.4;
 }
 
 .ticket-date {
-  color: #858991;
+  color: light-dark(#858991, #7c8088);
   font-size: 8px;
   line-height: 1.4;
 }
@@ -165,14 +167,14 @@
 .ticket-recipient {
   flex: 0 0 auto;
   margin: 9px 0 2px;
-  color: #a79b88;
+  color: light-dark(#a79b88, #8a7f6c);
   font-size: 8px;
 }
 
 .ticket-card-guest {
   flex: 0 0 auto;
   margin: 0;
-  color: #bd9258;
+  color: light-dark(#bd9258, #c79c62);
   font-family: var(--font-serif);
   font-size: 14px;
   font-weight: 700;
@@ -185,7 +187,7 @@
   bottom: 0;
   left: 0;
   height: 1px;
-  border-top: 1px dashed #d7dce0;
+  border-top: 1px dashed light-dark(#d7dce0, #31363a);
   content: '';
 }
 
@@ -212,7 +214,7 @@
 .ticket-qr::before {
   position: absolute;
   inset: 0;
-  border: 3px solid #c5a06b;
+  border: 3px solid light-dark(#c5a06b, #af8b57);
   clip-path: polygon(
     0 0,
     14% 0,
@@ -260,14 +262,14 @@
 .ticket-hint {
   flex: 0 0 auto;
   margin: 6px 0 4px;
-  color: #a79b88;
+  color: light-dark(#a79b88, #8a7f6c);
   font-size: 8px;
 }
 
 .ticket-footer {
   flex: 0 0 auto;
   margin: 0 0 9px;
-  color: #99969a;
+  color: light-dark(#99969a, #827f83);
   font-size: 8px;
 }
 
@@ -287,10 +289,10 @@
   justify-content: center;
   gap: 6px;
   padding: 0 10px;
-  border: 1px solid #e3cda9;
+  border: 1px solid light-dark(#e3cda9, #493a21);
   border-radius: 999px;
-  background: #fff;
-  color: #a87839;
+  background: light-dark(#fff, #1e1e1e);
+  color: light-dark(#a87839, #cc9a5b);
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
@@ -300,8 +302,8 @@
 }
 
 .ticket-download {
-  border-color: #c29a62;
-  background: #c29a62;
+  border-color: light-dark(#c29a62, #b28a53);
+  background: light-dark(#c29a62, #b28a53);
   box-shadow: 0 7px 16px rgb(134 93 41 / 20%);
   color: #fff;
 }
@@ -316,7 +318,7 @@
 }
 
 .ticket-share:hover {
-  background: #f9f0e2;
+  background: light-dark(#f9f0e2, #2e2517);
 }
 
 .ticket-download svg,

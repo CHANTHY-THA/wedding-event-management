@@ -50,6 +50,7 @@ describe('budget utils', () => {
   it('filters by search, category and status', () => {
     const expenses = [
       { ...expense(1, 'Photo & video', 1000, 0), vendorId: 5 },
+      { ...expense(4, 'Decoration & flowers', 200, 0), vendorName: 'Lotus Flowers' },
       expense(2, 'Photo & video', 1000, 1000),
       expense(3, 'Transport', 300, 0),
     ];
@@ -58,5 +59,6 @@ describe('budget utils', () => {
       filterExpenses(expenses, 'lens', 'all', 'all', vendorName).map((entry) => entry.id),
     ).toEqual([1]);
     expect(filterExpenses(expenses, '', 'Photo & video', 'Unpaid').map((e) => e.id)).toEqual([1]);
+    expect(filterExpenses(expenses, 'lotus', 'all', 'all').map((entry) => entry.id)).toEqual([4]);
   });
 });

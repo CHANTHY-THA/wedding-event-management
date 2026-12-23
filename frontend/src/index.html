@@ -7,13 +7,28 @@
     <meta name="google" content="notranslate" />
     <title>E-Planner</title>
     <base href="/" />
+    <!-- Applies the saved colour theme before the first paint, so dark mode does not flash
+         white while the app loads. ThemeService (core/theme.service.ts) keeps it up to date. -->
+    <script>
+      try {
+        // Guest pages (invitation, photo sharing) always use the couple's light design.
+        var theme = /^\/(invite|share)\//.test(location.pathname)
+          ? 'light'
+          : localStorage.getItem('vows.theme');
+        if (theme === 'light' || theme === 'dark' || theme === 'system') {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch (e) {}
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fonts every page uses. The decorative invitation fonts (Moul, Moulpali, Battambang,
+         Great Vibes) load only on the pages that show invitations: see core/fonts.ts. -->
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&family=Noto+Serif+Khmer:wght@500;600&family=Moul&family=Moulpali&family=Battambang:wght@300;400;700&family=Great+Vibes&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Serif+Khmer:wght@500;600&display=swap"
     />
   </head>
   <body>

@@ -1,0 +1,1115 @@
+// Guest form: matches the guests page (red accent, soft grey pill-shaped controls).
+
+// ---- Tokens: one scale for every control and every piece of text ---------------
+$accent: var(--gf-a);
+$accent-hover: var(--gf-ah);
+$accent-soft: rgb(201 20 53 / 12%);
+$field-bg: var(--gf-bg);
+$field-border: var(--gf-b);
+$field-border-hover: var(--gf-bh);
+$placeholder: var(--gf-ph);
+
+// Same scale as the guests page behind it (14px text, compact controls).
+$control: 42px; // fields and main buttons
+$control-sm: 30px; // Manage buttons, tag chips, small icon buttons
+$radius-card: 24px;
+
+$text-title: 20px;
+$text-body: 14px; // labels, inputs, buttons
+$text-small: 13px; // hints, Manage buttons, chips, errors
+
+$ease: var(--ease-out);
+$fast: 150ms;
+
+// Above the sidebar (z 2) and the mobile top bar / drawer (z 30–40).
+.modal-backdrop.guest-form-backdrop {
+  z-index: 60;
+}
+
+.guest-form-panel {
+  display: flex;
+  width: min(100%, 760px);
+  max-height: calc(100dvh - 40px);
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: $radius-card;
+  background: var(--color-surface);
+  box-shadow:
+    0 24px 60px light-dark(rgb(18 30 26 / 22%), rgb(0 0 0 / 70%)),
+    0 2px 8px light-dark(rgb(18 30 26 / 8%), rgb(0 0 0 / 30%));
+  animation: guest-form-in 320ms $ease both;
+}
+
+// ---- Header -----------------------------------------------------------------
+.guest-form-header {
+  position: relative;
+  flex: none;
+  padding: 28px 76px 4px 36px;
+
+  h2 {
+    margin: 0;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: $text-title;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+  }
+}
+
+.guest-form-copy {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: $text-small;
+}
+
+.guest-form-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  transition:
+    background $fast ease,
+    transform var(--duration-base) $ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-surface-muted);
+    transform: rotate(90deg);
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.sheet-handle {
+  display: none;
+}
+
+// ---- Body -------------------------------------------------------------------
+.guest-form {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+// The scrolling area. A plain div: a <fieldset> won't shrink inside a flex column, so it
+// would overflow under the footer instead of scrolling.
+.guest-form-body {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 36px 24px;
+  scroll-padding-block: 16px;
+  scrollbar-width: thin;
+}
+
+.guest-form-fields {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  align-items: start;
+  gap: 20px 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  transition: opacity var(--duration-base) ease;
+
+  // Saving: fields fade back while the button shows the spinner.
+  &.is-saving {
+    opacity: 0.6;
+  }
+}
+
+.field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  // `backwards`, not `both`: once in place a field keeps no transform, so it never paints
+  // over the footer while scrolling.
+  animation: field-in 360ms $ease backwards;
+}
+
+// Fields rise in one after another when the dialog opens.
+@for $i from 1 through 6 {
+  .field:nth-child(#{$i}) {
+    animation-delay: #{60ms + $i * 35ms};
+  }
+}
+
+// Label (+ optional Manage button). Same height in every field so the rows line up.
+.field-label-row,
+.field > .field-label {
+  min-height: $control-sm;
+}
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+
+  .field-label {
+    min-height: 0;
+    margin: 0;
+  }
+}
+
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px;
+  color: var(--color-ink);
+  font-size: $text-body;
+  font-weight: 600;
+}
+
+.required-mark {
+  color: $accent;
+}
+
+.optional-mark {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+// ---- Inputs -------------------------------------------------------------------
+.field-input {
+  width: 100%;
+  min-width: 0;
+  height: $control;
+  padding: 0 20px;
+  border: 1px solid $field-border;
+  border-radius: 999px;
+  background: $field-bg;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: $text-body;
+  transition:
+    border-color $fast ease,
+    box-shadow $fast ease,
+    background $fast ease;
+
+  &::placeholder {
+    color: $placeholder;
+  }
+
+  &:hover:not(:focus) {
+    border-color: $field-border-hover;
+  }
+
+  &:focus {
+    border-color: $accent;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 3px $accent-soft;
+    outline: 0;
+  }
+
+  &.is-invalid {
+    border-color: var(--color-danger);
+    background: light-dark(#fff8f8, #261f1f);
+  }
+
+  &.shake {
+    animation: field-shake 360ms ease;
+  }
+}
+
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 8px 0;
+  color: var(--color-danger);
+  font-size: $text-small;
+  animation: swap-in 200ms $ease both;
+}
+
+$chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%238b878e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5.25 7 8.75l3.5-3.5'/%3E%3C/svg%3E");
+
+// Colours with a dark-mode value, declared once under short names (the build limits
+// this file's size); use the Sass names above. See styles/_base.scss.
+:host {
+  --gf-a: light-dark(#c91435, #d2233c);
+  --gf-ah: light-dark(#aa102d, #c93745);
+  --gf-bg: light-dark(#f6f5f6, #242324);
+  --gf-b: light-dark(#e7e4e6, #302d2f);
+  --gf-bh: light-dark(#d6d1d4, #3f393d);
+  --gf-ph: light-dark(#8b878e, #827e85);
+}
+
+.field-select {
+  padding-right: 46px;
+  appearance: none;
+  background-image: $chevron;
+  background-position: right 18px center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  text-overflow: ellipsis;
+
+  &:focus {
+    background-color: var(--color-surface);
+  }
+
+  &.is-placeholder {
+    color: $placeholder;
+  }
+
+  option {
+    color: var(--color-ink);
+  }
+}
+
+.field-textarea {
+  height: auto;
+  min-height: 92px;
+  padding: 13px 20px;
+  border-radius: 22px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.field-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 8px 0;
+  color: var(--color-muted);
+  font-size: $text-small;
+
+  svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+}
+
+// Language: three pills in one track, one tap each.
+.segmented {
+  display: grid;
+  min-height: $control;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid $field-border;
+  border-radius: 999px;
+  background: $field-bg;
+}
+
+.segmented-option {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  font-size: $text-small;
+  font-weight: 600;
+  text-align: center;
+  transition:
+    background var(--duration-base) $ease,
+    color $fast ease,
+    box-shadow var(--duration-base) $ease;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover:not(.is-active) {
+    color: var(--color-ink);
+  }
+
+  &.is-active {
+    background: var(--color-surface);
+    box-shadow:
+      0 1px 3px light-dark(rgb(35 25 30 / 12%), rgb(0 0 0 / 42%)),
+      0 0 0 1px rgb(201 20 53 / 18%);
+    color: $accent;
+  }
+
+  &:has(input:focus-visible) {
+    box-shadow: 0 0 0 3px $accent-soft;
+  }
+}
+
+// Invited guests: [ − ]  3  [ + ] in one pill, same height as the other fields.
+.stepper {
+  display: flex;
+  height: $control;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid $field-border;
+  border-radius: 999px;
+  background: $field-bg;
+  transition:
+    border-color $fast ease,
+    box-shadow $fast ease,
+    background $fast ease;
+
+  &:hover:not(:focus-within) {
+    border-color: $field-border-hover;
+  }
+
+  &:focus-within {
+    border-color: $accent;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 3px $accent-soft;
+  }
+}
+
+.stepper-button {
+  display: grid;
+  width: $control-sm;
+  height: $control-sm;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px light-dark(rgb(35 25 30 / 10%), rgb(0 0 0 / 36%));
+  color: var(--color-ink);
+  cursor: pointer;
+  transition:
+    background $fast ease,
+    transform $fast $ease,
+    opacity $fast ease;
+
+  &:hover:not(:disabled) {
+    background: light-dark(#fff5f7, #292022);
+    color: $accent;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 3px $accent-soft;
+    outline: 0;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2;
+  }
+}
+
+.stepper-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: $text-body;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+  -moz-appearance: textfield;
+
+  &::-webkit-inner-spin-button,
+  &::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+  }
+
+  &:focus {
+    outline: 0;
+  }
+}
+
+// Text field with a small round action inside its right edge (new group entry).
+.field-with-action {
+  position: relative;
+
+  .field-input {
+    padding-right: 56px;
+  }
+
+  .field-action {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+  }
+}
+
+// ---- Small controls (all $control-sm) -----------------------------------------
+.manage-button {
+  display: inline-flex;
+  height: $control-sm;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid light-dark(#f0c4cc, #513239);
+  border-radius: 999px;
+  background: light-dark(#fff7f8, #271f20);
+  color: $accent;
+  cursor: pointer;
+  font: inherit;
+  font-size: $text-small;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background $fast ease,
+    border-color $fast ease,
+    transform $fast $ease;
+
+  &:hover {
+    border-color: $accent;
+    background: light-dark(#ffeef1, #302024);
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  svg {
+    width: 15px;
+    height: 15px;
+    transition: transform 400ms $ease;
+  }
+
+  &:hover svg {
+    transform: rotate(60deg);
+  }
+}
+
+.icon-button {
+  display: grid;
+  width: $control-sm;
+  height: $control-sm;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: light-dark(#ebe8ea, #2e2b2d);
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  transition:
+    background $fast ease,
+    transform $fast $ease,
+    opacity $fast ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-neutral-soft);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+// The positioned one keeps its vertical centring when pressed.
+.field-action:active:not(:disabled) {
+  transform: translateY(-50%) scale(0.92);
+}
+
+.icon-button-primary {
+  background: $accent;
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: $accent-hover;
+  }
+}
+
+// ---- Tags: chips and the picker share one box ---------------------------------
+.tag-box {
+  display: flex;
+  min-height: $control;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 8px;
+  border: 1px solid $field-border;
+  border-radius: 24px;
+  background: $field-bg;
+  transition:
+    border-color $fast ease,
+    box-shadow $fast ease,
+    background $fast ease;
+
+  &:hover:not(:focus-within) {
+    border-color: $field-border-hover;
+  }
+
+  &:focus-within {
+    border-color: $accent;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 3px $accent-soft;
+  }
+}
+
+.tag-box-control {
+  min-width: 120px;
+  height: $control-sm;
+  flex: 1;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: $text-body;
+
+  &::placeholder {
+    color: $placeholder;
+  }
+
+  &:focus {
+    outline: 0;
+  }
+}
+
+.tag-box-select {
+  padding-right: 36px;
+  appearance: none;
+  background-image: $chevron;
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  color: $placeholder;
+  cursor: pointer;
+
+  option {
+    color: var(--color-ink);
+  }
+}
+
+.tag-chip {
+  display: inline-flex;
+  max-width: 100%;
+  height: $control-sm;
+  align-items: center;
+  gap: 2px;
+  padding: 0 3px 0 12px;
+  border-radius: 999px;
+  background: light-dark(#e9f0ff, #212735);
+  color: light-dark(#2f57c9, #79a1fe);
+  font-size: $text-small;
+  font-weight: 500;
+  animation: chip-in 220ms $ease both;
+}
+
+.tag-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-chip-remove {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background $fast ease;
+
+  &:hover {
+    background: rgb(47 87 201 / 14%);
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.tag-entry {
+  display: flex;
+  min-width: 180px;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+}
+
+// Shared icon stroke style.
+.guest-form-close svg,
+.manage-button svg,
+.icon-button svg,
+.tag-chip-remove svg,
+.field-hint svg,
+.action-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+// ---- Footer -----------------------------------------------------------------
+.guest-form-actions {
+  position: relative;
+  z-index: 1; // always above the scrolling fields
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  margin: 0;
+  padding: 16px 36px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+// Both buttons share one width (the wider of the two), whatever the language:
+// a shrink-to-fit grid sizes equal `1fr` columns to the widest button.
+.action-group {
+  display: inline-grid;
+  grid-auto-columns: minmax(168px, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+}
+
+.action-button {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  height: $control;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 24px;
+  border: 1px solid $field-border;
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: $text-body;
+  font-weight: 600;
+  // A label on two lines looks broken; keep it on one.
+  white-space: nowrap;
+  transition:
+    background $fast ease,
+    border-color $fast ease,
+    box-shadow $fast ease,
+    transform $fast $ease;
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0) scale(0.98);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.action-secondary {
+  background: var(--color-surface);
+  color: var(--color-ink);
+
+  &:hover:not(:disabled) {
+    background: var(--color-surface-muted);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+  }
+}
+
+.action-button.action-primary {
+  border-color: $accent;
+  background: $accent;
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: $accent-hover;
+    box-shadow: 0 6px 16px rgb(201 20 53 / 25%);
+  }
+
+  // Saving: keep the full colour (it's busy, not unavailable) and show the spinner.
+  &.is-loading {
+    cursor: progress;
+    opacity: 0.92;
+  }
+
+  .loading-spinner {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+// Keyboard focus ring, the same on every control.
+.guest-form-close,
+.manage-button,
+.icon-button,
+.tag-chip-remove,
+.action-button {
+  &:focus-visible {
+    box-shadow: 0 0 0 3px $accent-soft;
+    outline: 0;
+  }
+}
+
+// ---- Motion -------------------------------------------------------------------
+@keyframes guest-form-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+
+@keyframes guest-form-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes field-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes field-shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes guest-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes guest-sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+.swap-in {
+  animation: swap-in 200ms $ease both;
+}
+
+// Closing (180ms, see EXIT_DURATION_MS): backdrop fades, card drops away.
+.modal-backdrop.guest-form-backdrop.is-closing {
+  animation: fade-out 180ms ease both;
+
+  .guest-form-panel {
+    animation: guest-form-out 180ms ease both;
+  }
+}
+
+// ---- Responsive ---------------------------------------------------------------
+
+// Touch devices: 16px text stops iOS zooming; small controls get a bigger target.
+@media (pointer: coarse) {
+  .field-input,
+  .tag-box-control {
+    font-size: 16px;
+  }
+
+  .manage-button,
+  .icon-button {
+    min-height: 36px;
+  }
+
+  // Keep the two-column rows level with the taller Manage button.
+  .field-label-row,
+  .field > .field-label {
+    min-height: 36px;
+  }
+
+  .icon-button {
+    width: 36px;
+  }
+}
+
+// Tablet: two columns, tighter spacing.
+@media (max-width: 860px) {
+  .modal-backdrop.guest-form-backdrop {
+    padding: 16px;
+  }
+
+  .guest-form-panel {
+    max-height: calc(100dvh - 32px);
+    border-radius: 24px;
+  }
+
+  .guest-form-header {
+    padding: 24px 64px 2px 28px;
+  }
+
+  .guest-form-body {
+    padding: 18px 28px 22px;
+  }
+
+  .guest-form-fields {
+    gap: 18px;
+  }
+
+  .guest-form-actions {
+    padding: 14px 28px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+// Small tablet / large phone: one column; the panel is still a centred card.
+@media (max-width: 680px) {
+  .guest-form-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .field-label-row,
+  .field > .field-label {
+    min-height: 0;
+  }
+
+  // In one column the Manage action reads as a link next to its label, not a second button.
+  .manage-button {
+    height: auto;
+    min-height: 32px;
+    padding: 0 4px;
+    border-color: transparent;
+    background: transparent;
+
+    &:hover {
+      border-color: transparent;
+      background: transparent;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+}
+
+// Phone: bottom sheet with full-width buttons.
+@media (max-width: 560px) {
+  .modal-backdrop.guest-form-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .guest-form-panel {
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+    border-radius: 24px 24px 0 0;
+    animation: guest-sheet-up 340ms $ease both;
+  }
+
+  .modal-backdrop.guest-form-backdrop.is-closing .guest-form-panel {
+    animation: guest-sheet-down 180ms ease-in both;
+  }
+
+  .sheet-handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 12px;
+    border-radius: 999px;
+    background: var(--color-border-strong);
+  }
+
+  .guest-form-header {
+    padding: 10px 56px 0 20px;
+
+    h2 {
+      font-size: 20px;
+    }
+  }
+
+  .guest-form-close {
+    top: 16px;
+    right: 10px;
+    width: 44px;
+    height: 44px;
+  }
+
+  // The subtitle repeats the title; on a phone that space is better spent on the form.
+  .guest-form-copy {
+    display: none;
+  }
+
+  .guest-form-header {
+    padding-bottom: 6px;
+  }
+
+  .guest-form-body {
+    padding: 14px 20px 20px;
+  }
+
+  .guest-form-fields {
+    gap: 16px;
+  }
+
+  .field-textarea {
+    min-height: 80px;
+  }
+
+  .guest-form-actions {
+    padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -6px 16px light-dark(rgb(18 30 26 / 6%), rgb(0 0 0 / 25%));
+  }
+
+  // Phone: the pair fills the width, each button half.
+  .action-group {
+    display: grid;
+    width: 100%;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  // Half the screen each: tighter padding leaves room for the label.
+  .action-button {
+    gap: 6px;
+    padding: 0 12px;
+  }
+}
+
+// Narrow phones (≤ 420px): drop the ✓ / × icons so "Save changes" / "រក្សាទុកការកែប្រែ"
+// fit on one line. The red and white buttons are still easy to tell apart.
+@media (max-width: 420px) {
+  .action-button svg {
+    display: none;
+  }
+}
+
+// Narrow phones (≤ 380px).
+@media (max-width: 380px) {
+  .guest-form-body {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .field-input {
+    padding: 0 16px;
+  }
+
+  .manage-button svg {
+    display: none;
+  }
+}
+
+// Landscape phones / short screens: full screen, compact header.
+@media (max-height: 520px) {
+  .modal-backdrop.guest-form-backdrop {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .guest-form-panel {
+    width: 100%;
+    max-height: none;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .sheet-handle,
+  .guest-form-copy {
+    display: none;
+  }
+
+  .guest-form-header {
+    padding: 12px 56px 0 20px;
+
+    h2 {
+      font-size: 19px;
+    }
+  }
+
+  .guest-form-close {
+    top: 4px;
+  }
+
+  .guest-form-body {
+    padding-top: 12px;
+  }
+
+  .guest-form-actions {
+    padding-top: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guest-form-panel,
+  .field,
+  .field-input.shake,
+  .field-error,
+  .swap-in,
+  .tag-chip,
+  .modal-backdrop.guest-form-backdrop.is-closing,
+  .modal-backdrop.guest-form-backdrop.is-closing .guest-form-panel {
+    animation: none !important;
+  }
+}

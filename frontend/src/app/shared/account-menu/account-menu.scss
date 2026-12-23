@@ -1,0 +1,260 @@
+:host {
+  display: block;
+  flex: none;
+  margin-left: auto;
+}
+
+.profile-menu-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// One click between light and dark, left of the profile; the menu also offers System.
+.theme-toggle {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid light-dark(#d5d4d7, #3a393c);
+  border-radius: 50%;
+  background: light-dark(#f4f4f5, #242425);
+  color: light-dark(#51505a, #f0c86a);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+
+  &:hover {
+    border-color: light-dark(#c9a953, #ae8e36);
+    color: light-dark(#242328, #ffd987);
+  }
+
+  &:disabled {
+    cursor: wait;
+  }
+
+  svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+    animation: pop-in var(--duration-base) var(--ease-out) backwards;
+  }
+}
+
+.profile-avatar {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid light-dark(#d5d4d7, #3a393c);
+  border-radius: 50%;
+  background: light-dark(#f4f4f5, #242425);
+  color: light-dark(#51505a, #adacb8);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.profile-avatar[aria-expanded='true'] {
+  border-color: light-dark(#c9a953, #ae8e36);
+  box-shadow: 0 0 0 3px light-dark(#f4e7c2, #352c10);
+}
+
+.account-menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(260px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid light-dark(#e8e2e4, #332d2f);
+  border-radius: 17px;
+  background: light-dark(#fff, #1e1e1e);
+  box-shadow: 0 6px 20px light-dark(rgb(39 25 29 / 18%), rgb(0 0 0 / 58%));
+  color: light-dark(#242328, #dedde4);
+  transform-origin: top right;
+  animation: pop-in var(--duration-base) var(--ease-out) backwards;
+}
+
+.account-menu-identity,
+.account-menu-language,
+.account-menu-currency,
+.account-menu-theme,
+.account-menu-sound,
+.account-menu-layout,
+.account-menu-logout {
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+}
+
+.account-menu-identity {
+  border-bottom: 1px solid light-dark(#e8e2e4, #332d2f);
+
+  > div {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  strong,
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    color: light-dark(#262329, #dfdbe3);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  small {
+    color: light-dark(#77727a, #908b94);
+    font-size: 11px;
+  }
+}
+
+.account-menu-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: light-dark(#f0edef, #2a2729);
+  color: light-dark(#55505a, #b0aab5);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.account-menu-language {
+  justify-content: space-between;
+  border-bottom: 1px solid light-dark(#e8e2e4, #332d2f);
+}
+
+.account-menu-currency,
+.account-menu-theme,
+.account-menu-sound,
+.account-menu-layout {
+  justify-content: space-between;
+  border-bottom: 1px solid light-dark(#e8e2e4, #332d2f);
+}
+
+.language-menu-label,
+.currency-menu-label,
+.theme-menu-label,
+.sound-menu-label,
+.layout-menu-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: light-dark(#454149, #bfbac3);
+  font-size: 13px;
+
+  svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.6;
+  }
+}
+
+.language-menu-options,
+.currency-menu-options,
+.theme-menu-options,
+.sound-menu-options,
+.layout-menu-options {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+
+  button {
+    min-width: 36px;
+    min-height: 30px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: light-dark(#67616a, #a09aa4);
+    cursor: pointer;
+    font-size: 12px;
+
+    &.selected {
+      background: #c91435;
+      color: #fff;
+    }
+
+    &:disabled {
+      cursor: wait;
+    }
+  }
+}
+
+/* System, light and dark are shown as icons; their names are in aria-label and title. */
+.theme-menu-options button {
+  display: grid;
+  min-width: 32px;
+  place-items: center;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+  }
+}
+
+/* "Top tabs" and "Sidebar" are longer than EN/USD; keep each on one line. */
+.sound-menu-options button,
+.layout-menu-options button {
+  white-space: nowrap;
+}
+
+.account-menu-logout {
+  width: 100%;
+  border: 0;
+  background: light-dark(#fff, #1e1e1e);
+  color: light-dark(#454149, #bfbac3);
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+
+  &:hover {
+    background: light-dark(#fcf1f3, #2c2124);
+    color: light-dark(#c41634, #fe7175);
+  }
+
+  svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+}
+
+@media (max-width: 640px) {
+  .theme-toggle,
+  .profile-avatar {
+    width: 36px;
+    height: 36px;
+  }
+}

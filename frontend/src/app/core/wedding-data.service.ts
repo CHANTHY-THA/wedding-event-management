@@ -1,11 +1,8 @@
-import { isPlatformBrowser } from '@angular/common';
-import { Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import {
-  BUDGET_TOTAL,
   GALLERY_SHARE_CODE,
-  SEED_EXPENSES,
-  SEED_GIFTS,
-  SEED_GUESTS,
   SEED_INVITATION,
   SEED_PHOTOS,
   SEED_SCHEDULE,
@@ -18,10 +15,13 @@ import {
 } from './wedding-seed-data';
 import { amountDue, summarizeByCategory, upcomingPayments } from '../shared/utils/budget';
 import {
+  BudgetData,
   BudgetExpense,
   GiftRecord,
   Guest,
+  GuestLabelKind,
   GuestRsvp,
+  GiftGuestOption,
   InvitationSettings,
   NewBudgetExpense,
   NewGiftRecord,
@@ -40,16 +40,13 @@ import {
   WeddingTask,
 } from './wedding.models';
 
+/** Data kept per event while switching between events. */
 interface WeddingWorkspace {
   guests: Guest[];
+  disabledGuests: Guest[];
   schedule: ScheduleItem[];
-  photos: WeddingPhoto[];
-  invitation: InvitationSettings;
-  budgetTotal: number;
-  expenses: BudgetExpense[];
   vendors: Vendor[];
   tables: SeatingTable[];
-  gifts: GiftRecord[];
   galleryOpen: boolean;
   sharedPhotos: SharedPhoto[];
   tasks: WeddingTask[];
@@ -61,11 +58,21 @@ function nextId(records: { id: number }[]): number {
 }
 
 export const MAX_GALLERY_PHOTOS = 6;
+/** The invitation design's images, stored on the server (see `uploadDesignImage`). */
+export const DESIGN_IMAGE_FIELDS = [
+  'coverPhotoUrl',
+  'backgroundImageUrl',
+  'locationImageUrl',
+  'giftQrKhr',
+  'giftQrUsd',
+] as const;
 /** Most photos one guest can add in a single upload from their phone. */
 export const MAX_SHARED_UPLOAD = 10;
 
 @Injectable({ providedIn: 'root' })
 export class WeddingDataService {
+  private readonly http = inject(HttpClient);
+
   readonly events = signal<WeddingEventRecord[]>([
     {
       id: 'seed-wedding',
@@ -76,6 +83,7 @@ export class WeddingDataService {
       coverPhotoUrl: '/images/cover.jpg',
       venueAddress: WEDDING_DETAILS.venue,
       mapUrl: '',
+      programAgenda: [],
       archived: false,
       managers: [],
     },
@@ -85,16 +93,34 @@ export class WeddingDataService {
     () => this.events().find((event) => event.id === this.activeEventId()) ?? null,
   );
   private readonly workspaceStates = new Map<string, WeddingWorkspace>();
+  readonly eventsLoading = signal(false);
+  readonly eventsError = signal('');
+  readonly eventsLoaded = signal(false);
+  private eventsLoadPromise: Promise<void> | null = null;
+  private eventsLoadGeneration = 0;
 
-  readonly guests = signal<Guest[]>(structuredClone(SEED_GUESTS));
+  /** Guests come from the API; the list starts empty until loadGuests() finishes. */
+  readonly guests = signal<Guest[]>([]);
+  readonly disabledGuests = signal<Guest[]>([]);
+  readonly allGuests = computed(() => [...this.guests(), ...this.disabledGuests()]);
+  readonly guestsLoading = signal(false);
+  readonly guestsError = signal('');
+  private guestsLoaded = false;
+  private guestsLoadPromise: Promise<void> | null = null;
+
   readonly schedule = signal<ScheduleItem[]>(structuredClone(SEED_SCHEDULE));
-  readonly photos = signal<WeddingPhoto[]>(structuredClone(SEED_PHOTOS));
-  /** Photo files that failed to load (not added to the folder yet). */
-  private readonly missingPhotoUrls = signal<ReadonlySet<string>>(new Set());
-  /** Photos that actually exist; guests and the album only ever see these. */
-  readonly availablePhotos = computed(() =>
-    this.photos().filter((photo) => !this.missingPhotoUrls().has(photo.url)),
-  );
+  /**
+   * The invitation album, saved on the server for the whole wedding (like the invitation
+   * design), so it stays the same when switching events. Guests see these photos too.
+   */
+  readonly photos = signal<WeddingPhoto[]>([]);
+  readonly photosError = signal('');
+  private photosLoadPromise: Promise<void> | null = null;
+  private readonly photosLoaded = signal(false);
+  /** No photos uploaded yet: the album shows the sample photos instead. */
+  readonly usingSamplePhotos = computed(() => this.photosLoaded() && !this.photos().length);
+  /** What the album shows: the couple's photos, or the samples until they add some. */
+  readonly albumPhotos = computed(() => (this.usingSamplePhotos() ? SEED_PHOTOS : this.photos()));
   readonly meals = WEDDING_MEALS;
   get details(): WeddingDetails {
     return this.activeEvent()?.details ?? WEDDING_DETAILS;
@@ -103,9 +129,19 @@ export class WeddingDataService {
     return `${this.details.partnerOne} & ${this.details.partnerTwo}`;
   }
   readonly invitation = signal<InvitationSettings>(structuredClone(SEED_INVITATION));
+  readonly invitationLoading = signal(false);
+  readonly invitationError = signal('');
+  private invitationLoaded = false;
+  private invitationLoadPromise: Promise<void> | null = null;
+  private invitationLoadGeneration = 0;
 
-  readonly budgetTotal = signal(BUDGET_TOTAL);
-  readonly expenses = signal<BudgetExpense[]>(structuredClone(SEED_EXPENSES));
+  readonly budgetTotal = signal(0);
+  readonly expenses = signal<BudgetExpense[]>([]);
+  readonly budgetLoading = signal(false);
+  readonly budgetError = signal('');
+  readonly budgetLoaded = signal(false);
+  private budgetLoadPromise: Promise<void> | null = null;
+  private budgetLoadGeneration = 0;
   readonly budgetCategories = computed(() => summarizeByCategory(this.expenses()));
   readonly budgetPlanned = computed(() =>
     this.expenses().reduce((total, expense) => total + expense.estimated, 0),
@@ -123,7 +159,13 @@ export class WeddingDataService {
 
   readonly vendors = signal<Vendor[]>(structuredClone(SEED_VENDORS));
   readonly tables = signal<SeatingTable[]>(structuredClone(SEED_TABLES));
-  readonly gifts = signal<GiftRecord[]>(structuredClone(SEED_GIFTS));
+  readonly gifts = signal<GiftRecord[]>([]);
+  readonly giftGuests = signal<GiftGuestOption[]>([]);
+  readonly giftsLoading = signal(false);
+  readonly giftsError = signal('');
+  private giftsLoaded = false;
+  private giftsLoadPromise: Promise<void> | null = null;
+  private giftsLoadGeneration = 0;
 
   readonly galleryShareCode = GALLERY_SHARE_CODE;
   readonly galleryOpen = signal(true);
@@ -168,127 +210,135 @@ export class WeddingDataService {
 
   constructor() {
     this.workspaceStates.set(this.activeEventId(), this.captureWorkspace());
-    if (!isPlatformBrowser(inject(PLATFORM_ID))) {
-      return;
-    }
-    // Check each photo file once, up front, so a missing file never shows as a broken image.
-    const checked = new Set<string>();
-    effect(() => {
-      for (const { url } of this.photos()) {
-        if (checked.has(url) || url.startsWith('blob:')) {
-          continue;
-        }
-        checked.add(url);
-        const probe = new Image();
-        probe.onerror = () => this.markPhotoMissing(url);
-        probe.src = url;
-      }
-    });
   }
 
-  createEvent(details: NewWeddingEvent): WeddingEventRecord {
-    const name = details.name.trim();
-    const type = details.type.trim();
-    const partnerOne = details.partnerOne.trim();
-    const partnerTwo = details.partnerTwo.trim();
-    const venue = details.venue.trim();
-    const city = details.city.trim();
-    if (
-      !name ||
-      !type ||
-      !partnerOne ||
-      !partnerTwo ||
-      !venue ||
-      !city ||
-      !details.date ||
-      !details.time
-    ) {
-      throw new Error('All event fields are required.');
+  ensureEventsLoaded(): Promise<void> {
+    if (this.eventsLoaded()) {
+      return Promise.resolve();
     }
+    if (!this.eventsLoadPromise) {
+      const request = this.fetchEvents(this.eventsLoadGeneration);
+      this.eventsLoadPromise = request;
+      void request.finally(() => {
+        if (this.eventsLoadPromise === request) {
+          this.eventsLoadPromise = null;
+        }
+      });
+    }
+    return this.eventsLoadPromise;
+  }
 
-    const event: WeddingEventRecord = {
-      id: crypto.randomUUID(),
-      name,
-      type,
-      time: details.time,
-      details: {
-        partnerOne,
-        partnerTwo,
-        date: details.date,
-        venue,
-        city,
-        rsvpDeadline: details.rsvpDeadline || details.date,
-      },
-      coverPhotoUrl: details.coverPhotoUrl,
-      venueAddress: details.venueAddress.trim(),
-      mapUrl: details.mapUrl.trim(),
-      archived: false,
-      managers: [],
-    };
+  async loadEvents(): Promise<void> {
+    this.eventsLoadGeneration += 1;
+    this.eventsLoaded.set(false);
+    this.eventsLoadPromise = null;
+    await this.ensureEventsLoaded();
+  }
+
+  private async fetchEvents(generation: number): Promise<void> {
+    this.eventsLoading.set(true);
+    this.eventsError.set('');
+    try {
+      const events = await firstValueFrom(this.http.get<WeddingEventRecord[]>('/api/events'));
+      if (generation !== this.eventsLoadGeneration) {
+        return;
+      }
+
+      const activeId = this.activeEventId();
+      // Captured even when no event is selected yet (after signing out and in again): guests
+      // that arrived before the events belong to the event opened below.
+      const currentWorkspace = this.captureWorkspace();
+      this.events.set(events);
+      if (activeId && events.some((event) => event.id === activeId && !event.archived)) {
+        this.workspaceStates.set(activeId, currentWorkspace);
+        this.activeEventId.set('');
+        this.activateEvent(activeId);
+      } else {
+        const firstActiveEvent = events.find((event) => !event.archived);
+        this.activeEventId.set('');
+        if (firstActiveEvent) {
+          // First load: the data already on screen (e.g. guests that arrived before the
+          // events did) belongs to this event. Without this it was swapped for an empty
+          // workspace, and the dashboard showed 0 guests until the Guests page re-fetched.
+          if (!this.workspaceStates.has(firstActiveEvent.id)) {
+            this.workspaceStates.set(firstActiveEvent.id, currentWorkspace);
+          }
+          this.activateEvent(firstActiveEvent.id);
+        } else {
+          this.resetEventWorkspace();
+        }
+      }
+      this.eventsLoaded.set(true);
+    } catch {
+      if (generation === this.eventsLoadGeneration) {
+        this.eventsError.set('Could not load events. Please try again.');
+        this.events.set([]);
+        this.resetEventWorkspace();
+      }
+    } finally {
+      if (generation === this.eventsLoadGeneration) {
+        this.eventsLoading.set(false);
+      }
+    }
+  }
+
+  clearEvents(): void {
+    this.eventsLoadGeneration += 1;
+    this.events.set([]);
+    this.eventsLoaded.set(false);
+    this.eventsLoading.set(false);
+    this.eventsError.set('');
+    this.eventsLoadPromise = null;
+    this.resetEventWorkspace();
+  }
+
+  private resetEventWorkspace(): void {
+    this.workspaceStates.clear();
+    this.activeEventId.set('');
+    this.applyWorkspace(this.emptyWorkspace());
+  }
+
+  async createEvent(details: NewWeddingEvent): Promise<WeddingEventRecord> {
+    await this.ensureEventsLoaded();
+    if (!this.eventsLoaded()) {
+      throw new Error('Events could not be loaded. Please try again.');
+    }
+    const input = this.normalizeEventDetails(details);
+    const event = await firstValueFrom(this.http.post<WeddingEventRecord>('/api/events', input));
     this.events.update((events) => [...events, event]);
-    this.workspaceStates.set(event.id, this.emptyWorkspace(event.details));
+    this.workspaceStates.set(event.id, this.emptyWorkspace());
     this.activateEvent(event.id);
     return event;
   }
 
-  updateEvent(id: string, details: NewWeddingEvent): boolean {
+  async updateEvent(id: string, details: NewWeddingEvent): Promise<boolean> {
     const current = this.events().find((event) => event.id === id);
     if (!current) {
       return false;
     }
 
-    const name = details.name.trim();
-    const type = details.type.trim();
-    const partnerOne = details.partnerOne.trim();
-    const partnerTwo = details.partnerTwo.trim();
-    const venue = details.venue.trim();
-    const city = details.city.trim();
-    if (
-      !name ||
-      !type ||
-      !partnerOne ||
-      !partnerTwo ||
-      !venue ||
-      !city ||
-      !details.date ||
-      !details.time
-    ) {
-      throw new Error('All event fields are required.');
-    }
-
-    const updated: WeddingEventRecord = {
-      ...current,
-      name,
-      type,
-      time: details.time,
-      details: {
-        partnerOne,
-        partnerTwo,
-        date: details.date,
-        venue,
-        city,
-        rsvpDeadline: details.rsvpDeadline || details.date,
-      },
-      coverPhotoUrl: details.coverPhotoUrl,
-      venueAddress: details.venueAddress.trim(),
-      mapUrl: details.mapUrl.trim(),
-    };
+    const updated = await firstValueFrom(
+      this.http.put<WeddingEventRecord>(
+        `/api/events/${encodeURIComponent(id)}`,
+        this.normalizeEventDetails(details),
+      ),
+    );
     this.events.update((events) => events.map((event) => (event.id === id ? updated : event)));
     if (id === this.activeEventId()) {
       this.invitation.update((invitation) => ({
         ...invitation,
-        nameOne: partnerOne,
-        nameTwo: partnerTwo,
+        nameOne: updated.details.partnerOne,
+        nameTwo: updated.details.partnerTwo,
         coverPhotoUrl: details.coverPhotoUrl,
-        ceremonyTime: details.time,
-        venueAddress: details.venueAddress.trim(),
-        mapUrl: details.mapUrl.trim(),
+        ceremonyTime: updated.time,
+        venueAddress: updated.venueAddress,
+        mapUrl: updated.mapUrl,
       }));
     }
     return true;
   }
 
-  addEventManager(id: string, email: string): boolean {
+  async addEventManager(id: string, email: string): Promise<boolean> {
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       return false;
@@ -297,27 +347,75 @@ export class WeddingDataService {
     if (!event || event.managers.includes(normalizedEmail)) {
       return false;
     }
-    this.events.update((events) =>
-      events.map((entry) =>
-        entry.id === id ? { ...entry, managers: [...entry.managers, normalizedEmail] } : entry,
-      ),
+    const updated = await firstValueFrom(
+      this.http.post<WeddingEventRecord>(`/api/events/${encodeURIComponent(id)}/managers`, {
+        email: normalizedEmail,
+      }),
     );
+    this.replaceEvent(updated);
     return true;
   }
 
-  removeEventManager(id: string, email: string): boolean {
+  async removeEventManager(id: string, email: string): Promise<boolean> {
     const event = this.events().find((entry) => entry.id === id);
     if (!event?.managers.includes(email)) {
       return false;
     }
-    this.events.update((events) =>
-      events.map((entry) =>
-        entry.id === id
-          ? { ...entry, managers: entry.managers.filter((manager) => manager !== email) }
-          : entry,
+    const updated = await firstValueFrom(
+      this.http.request<WeddingEventRecord>(
+        'DELETE',
+        `/api/events/${encodeURIComponent(id)}/managers`,
+        { body: { email } },
       ),
     );
+    this.replaceEvent(updated);
     return true;
+  }
+
+  private replaceEvent(updated: WeddingEventRecord): void {
+    this.events.update((events) =>
+      events.map((event) => (event.id === updated.id ? updated : event)),
+    );
+  }
+
+  private normalizeEventDetails(details: NewWeddingEvent): NewWeddingEvent {
+    const name = details.name.trim();
+    const type = details.type.trim();
+    const partnerOne = details.partnerOne.trim();
+    const partnerTwo = details.partnerTwo.trim();
+    const venue = details.venue.trim();
+    const city = details.city.trim();
+    if (
+      !name ||
+      !type ||
+      !partnerOne ||
+      !partnerTwo ||
+      !venue ||
+      !city ||
+      !details.date ||
+      !details.time
+    ) {
+      throw new Error('All event fields are required.');
+    }
+    return {
+      ...details,
+      name,
+      type,
+      partnerOne,
+      partnerTwo,
+      venue,
+      city,
+      venueAddress: details.venueAddress.trim(),
+      mapUrl: details.mapUrl.trim(),
+      programAgenda: details.programAgenda.map((day) => ({
+        date: day.date,
+        programs: day.programs.map((program) => ({
+          name: program.name.trim(),
+          time: program.time,
+        })),
+      })),
+      rsvpDeadline: details.rsvpDeadline || details.date,
+    };
   }
 
   activateEvent(id: string): boolean {
@@ -331,19 +429,22 @@ export class WeddingDataService {
 
     this.workspaceStates.set(this.activeEventId(), this.captureWorkspace());
     this.activeEventId.set(id);
-    this.applyWorkspace(this.workspaceStates.get(id) ?? this.emptyWorkspace(event.details));
+    this.applyWorkspace(this.workspaceStates.get(id) ?? this.emptyWorkspace());
     return true;
   }
 
-  archiveEvent(id: string): boolean {
+  async archiveEvent(id: string): Promise<boolean> {
     const openEvents = this.events().filter((event) => !event.archived);
     if (openEvents.length <= 1 || !openEvents.some((event) => event.id === id)) {
       return false;
     }
 
-    this.events.update((events) =>
-      events.map((event) => (event.id === id ? { ...event, archived: true } : event)),
+    const updated = await firstValueFrom(
+      this.http.patch<WeddingEventRecord>(`/api/events/${encodeURIComponent(id)}/archive`, {
+        archived: true,
+      }),
     );
+    this.replaceEvent(updated);
     if (id === this.activeEventId()) {
       const nextEvent = openEvents.find((event) => event.id !== id);
       if (nextEvent) {
@@ -353,34 +454,43 @@ export class WeddingDataService {
     return true;
   }
 
-  restoreEvent(id: string): boolean {
+  async restoreEvent(id: string): Promise<boolean> {
     if (!this.events().some((event) => event.id === id && event.archived)) {
       return false;
     }
-    this.events.update((events) =>
-      events.map((event) => (event.id === id ? { ...event, archived: false } : event)),
+    const updated = await firstValueFrom(
+      this.http.patch<WeddingEventRecord>(`/api/events/${encodeURIComponent(id)}/archive`, {
+        archived: false,
+      }),
     );
+    this.replaceEvent(updated);
+    if (!this.activeEventId()) {
+      this.activateEvent(id);
+    }
     return true;
   }
 
-  deleteEvent(id: string): boolean {
+  async deleteEvent(id: string): Promise<boolean> {
     const event = this.events().find((entry) => entry.id === id);
     if (!event) {
       return false;
     }
     const remainingActive = this.events().filter((entry) => !entry.archived && entry.id !== id);
+    // The API only accepts changes sent as JSON (requireJsonForWrites), so send an empty JSON
+    // body; without it the browser sends no Content-Type and the server answers 415.
+    await firstValueFrom(
+      this.http.delete<void>(`/api/events/${encodeURIComponent(id)}`, { body: {} }),
+    );
 
     if (id === this.activeEventId()) {
       const nextEvent = remainingActive[0];
       this.workspaceStates.set(id, this.captureWorkspace());
       if (nextEvent) {
         this.activeEventId.set(nextEvent.id);
-        this.applyWorkspace(
-          this.workspaceStates.get(nextEvent.id) ?? this.emptyWorkspace(nextEvent.details),
-        );
+        this.applyWorkspace(this.workspaceStates.get(nextEvent.id) ?? this.emptyWorkspace());
       } else {
         this.activeEventId.set('');
-        this.applyWorkspace(this.emptyWorkspace(WEDDING_DETAILS));
+        this.applyWorkspace(this.emptyWorkspace());
       }
     }
     this.events.update((events) => events.filter((entry) => entry.id !== id));
@@ -391,36 +501,23 @@ export class WeddingDataService {
   private captureWorkspace(): WeddingWorkspace {
     return {
       guests: this.guests(),
+      disabledGuests: this.disabledGuests(),
       schedule: this.schedule(),
-      photos: this.photos(),
-      invitation: this.invitation(),
-      budgetTotal: this.budgetTotal(),
-      expenses: this.expenses(),
       vendors: this.vendors(),
       tables: this.tables(),
-      gifts: this.gifts(),
       galleryOpen: this.galleryOpen(),
       sharedPhotos: this.sharedPhotos(),
       tasks: this.tasks(),
     };
   }
 
-  private emptyWorkspace(details: WeddingDetails): WeddingWorkspace {
+  private emptyWorkspace(): WeddingWorkspace {
     return {
       guests: [],
+      disabledGuests: [],
       schedule: [],
-      photos: [],
-      invitation: {
-        ...structuredClone(SEED_INVITATION),
-        nameOne: details.partnerOne,
-        nameTwo: details.partnerTwo,
-        coverPhotoUrl: '/images/cover.jpg',
-      },
-      budgetTotal: 0,
-      expenses: [],
       vendors: [],
       tables: [],
-      gifts: [],
       galleryOpen: true,
       sharedPhotos: [],
       tasks: [],
@@ -429,65 +526,327 @@ export class WeddingDataService {
 
   private applyWorkspace(workspace: WeddingWorkspace): void {
     this.guests.set(workspace.guests);
+    this.disabledGuests.set(workspace.disabledGuests);
     this.schedule.set(workspace.schedule);
-    this.photos.set(workspace.photos);
-    this.invitation.set(workspace.invitation);
-    this.budgetTotal.set(workspace.budgetTotal);
-    this.expenses.set(workspace.expenses);
     this.vendors.set(workspace.vendors);
     this.tables.set(workspace.tables);
-    this.gifts.set(workspace.gifts);
     this.galleryOpen.set(workspace.galleryOpen);
     this.sharedPhotos.set(workspace.sharedPhotos);
     this.tasks.set(workspace.tasks);
   }
 
-  /** Hides a photo whose file could not be loaded. */
-  markPhotoMissing(url: string): void {
-    this.missingPhotoUrls.update((urls) => new Set(urls).add(url));
+  async ensureInvitationLoaded(): Promise<void> {
+    if (this.invitationLoaded) {
+      return;
+    }
+    if (!this.invitationLoadPromise) {
+      const request = this.fetchInvitationSettings(this.invitationLoadGeneration);
+      this.invitationLoadPromise = request;
+      void request.finally(() => {
+        if (this.invitationLoadPromise === request) {
+          this.invitationLoadPromise = null;
+        }
+      });
+    }
+    await this.invitationLoadPromise;
   }
 
-  addGuest(details: NewGuest): Guest {
-    const guest: Guest = {
-      ...details,
-      id: Math.max(0, ...this.guests().map((entry) => entry.id)) + 1,
-      invitationToken: crypto.randomUUID().replaceAll('-', ''),
-      nickname: details.nickname?.trim() ?? '',
-      initials: details.name
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => part[0])
-        .join('')
-        .toUpperCase(),
-      rsvp: 'Pending',
-      attendingCount: 0,
-      checkedIn: false,
-      mealChoice: '',
-      wish: details.wish?.trim() ?? '',
-      note: details.note?.trim() ?? '',
-      tableId: null,
-    };
-    this.guests.update((guests) => [guest, ...guests]);
-    return guest;
-  }
-
-  addGuests(guests: NewGuest[]): void {
-    for (const guest of guests) {
-      this.addGuest(guest);
+  private async fetchInvitationSettings(generation: number): Promise<void> {
+    this.invitationLoading.set(true);
+    this.invitationError.set('');
+    try {
+      const saved = await firstValueFrom(
+        this.http.get<Partial<InvitationSettings>>('/api/weddings/current/invitation'),
+      );
+      if (generation !== this.invitationLoadGeneration) {
+        return;
+      }
+      this.invitation.set({
+        ...structuredClone(SEED_INVITATION),
+        ...saved,
+        dressCodeColors: [...(saved.dressCodeColors ?? SEED_INVITATION.dressCodeColors)],
+      });
+      this.invitationLoaded = true;
+    } catch {
+      if (generation === this.invitationLoadGeneration) {
+        this.invitationError.set('Could not load invitation design. Please try again.');
+      }
+    } finally {
+      if (generation === this.invitationLoadGeneration) {
+        this.invitationLoading.set(false);
+      }
     }
   }
 
-  updateGuest(updated: Guest): void {
-    this.guests.update((guests) =>
-      guests.map((guest) => (guest.id === updated.id ? { ...updated } : guest)),
+  clearInvitation(): void {
+    this.invitationLoadGeneration += 1;
+    this.invitation.set(structuredClone(SEED_INVITATION));
+    this.invitationLoaded = false;
+    this.invitationLoadPromise = null;
+    this.invitationLoading.set(false);
+    this.invitationError.set('');
+  }
+
+  // ---- Guests (backed by the API) -------------------------------------------------------
+
+  /** Loads the guest list once; pages that show guest numbers call this. */
+  async ensureGuestsLoaded(): Promise<void> {
+    if (!this.guestsLoaded) {
+      await this.loadGuests();
+    }
+  }
+
+  /**
+   * Fetches the active guest list. Callers at the same moment share one request.
+   * `silent` refreshes data that is already on screen without showing a loading state
+   * (used when re-opening a page). Disabled guests are fetched only when someone opens
+   * that list (`loadDisabledGuests`).
+   */
+  loadGuests(options: { silent?: boolean } = {}): Promise<void> {
+    if (this.guestsLoadPromise) {
+      return this.guestsLoadPromise;
+    }
+    const request = this.fetchGuests(options.silent ?? false);
+    this.guestsLoadPromise = request;
+    void request.finally(() => {
+      if (this.guestsLoadPromise === request) {
+        this.guestsLoadPromise = null;
+      }
+    });
+    return request;
+  }
+
+  private async fetchGuests(silent: boolean): Promise<void> {
+    if (!silent) {
+      this.guestsLoading.set(true);
+    }
+    this.guestsError.set('');
+    try {
+      this.guests.set(await firstValueFrom(this.http.get<Guest[]>('/api/guests')));
+      this.guestsLoaded = true;
+    } catch {
+      // A failed background refresh keeps the list on screen; only report a real load failure.
+      if (!silent || !this.guestsLoaded) {
+        this.guestsError.set('Could not load guests. Please try again.');
+      }
+    } finally {
+      if (!silent) {
+        this.guestsLoading.set(false);
+      }
+    }
+  }
+
+  async loadDisabledGuests(): Promise<void> {
+    this.guestsLoading.set(true);
+    this.guestsError.set('');
+    this.disabledGuests.set([]);
+    try {
+      this.disabledGuests.set(
+        await firstValueFrom(this.http.get<Guest[]>('/api/guests?disabled=true')),
+      );
+    } catch {
+      this.guestsError.set('Could not load guests. Please try again.');
+    } finally {
+      this.guestsLoading.set(false);
+    }
+  }
+
+  /** Call on logout so the next account never sees this one's guests. */
+  clearGuests(): void {
+    this.guests.set([]);
+    this.disabledGuests.set([]);
+    this.guestsLoaded = false;
+    this.guestsLoadPromise = null;
+    this.guestsError.set('');
+  }
+
+  ensureGiftsLoaded(): Promise<void> {
+    if (this.giftsLoaded) {
+      return Promise.resolve();
+    }
+    if (!this.giftsLoadPromise) {
+      const request = this.fetchGifts(this.giftsLoadGeneration);
+      this.giftsLoadPromise = request;
+      void request.finally(() => {
+        if (this.giftsLoadPromise === request) {
+          this.giftsLoadPromise = null;
+        }
+      });
+    }
+    return this.giftsLoadPromise!;
+  }
+
+  async loadGifts(): Promise<void> {
+    this.giftsLoadGeneration += 1;
+    this.giftsLoaded = false;
+    this.giftsLoadPromise = null;
+    await this.ensureGiftsLoaded();
+  }
+
+  private async fetchGifts(generation: number): Promise<void> {
+    this.giftsLoading.set(true);
+    this.giftsError.set('');
+    try {
+      const [gifts, giftGuests] = await Promise.all([
+        firstValueFrom(this.http.get<GiftRecord[]>('/api/gifts')),
+        firstValueFrom(this.http.get<GiftGuestOption[]>('/api/gifts/guests')),
+      ]);
+      if (generation !== this.giftsLoadGeneration) {
+        return;
+      }
+      this.gifts.set(gifts);
+      this.giftGuests.set(giftGuests);
+      this.giftsLoaded = true;
+    } catch {
+      if (generation === this.giftsLoadGeneration) {
+        this.giftsError.set('Could not load gifts. Please try again.');
+      }
+    } finally {
+      if (generation === this.giftsLoadGeneration) {
+        this.giftsLoading.set(false);
+      }
+    }
+  }
+
+  clearGifts(): void {
+    this.giftsLoadGeneration += 1;
+    this.gifts.set([]);
+    this.giftGuests.set([]);
+    this.giftsLoaded = false;
+    this.giftsError.set('');
+    this.giftsLoading.set(false);
+    this.giftsLoadPromise = null;
+  }
+
+  ensureBudgetLoaded(): Promise<void> {
+    if (this.budgetLoaded()) {
+      return Promise.resolve();
+    }
+    if (!this.budgetLoadPromise) {
+      const request = this.fetchBudget(this.budgetLoadGeneration);
+      this.budgetLoadPromise = request;
+      void request.finally(() => {
+        if (this.budgetLoadPromise === request) {
+          this.budgetLoadPromise = null;
+        }
+      });
+    }
+    return this.budgetLoadPromise!;
+  }
+
+  async loadBudget(): Promise<void> {
+    this.budgetLoadGeneration += 1;
+    this.budgetLoaded.set(false);
+    this.budgetLoadPromise = null;
+    await this.ensureBudgetLoaded();
+  }
+
+  private async fetchBudget(generation: number): Promise<void> {
+    this.budgetLoading.set(true);
+    this.budgetError.set('');
+    try {
+      const budget = await firstValueFrom(this.http.get<BudgetData>('/api/budget'));
+      if (generation !== this.budgetLoadGeneration) {
+        return;
+      }
+      this.budgetTotal.set(budget.total);
+      this.expenses.set(budget.expenses);
+      this.budgetLoaded.set(true);
+    } catch {
+      if (generation === this.budgetLoadGeneration) {
+        this.budgetError.set('Could not load budget. Please try again.');
+      }
+    } finally {
+      if (generation === this.budgetLoadGeneration) {
+        this.budgetLoading.set(false);
+      }
+    }
+  }
+
+  clearBudget(): void {
+    this.budgetLoadGeneration += 1;
+    this.budgetTotal.set(0);
+    this.expenses.set([]);
+    this.budgetLoaded.set(false);
+    this.budgetLoading.set(false);
+    this.budgetError.set('');
+    this.budgetLoadPromise = null;
+  }
+
+  async addGuest(details: NewGuest): Promise<Guest> {
+    const created = await firstValueFrom(this.http.post<Guest>('/api/guests', details));
+    this.guests.update((guests) => [created, ...guests]);
+    return created;
+  }
+
+  async addGuests(details: NewGuest[]): Promise<void> {
+    if (!details.length) {
+      return;
+    }
+    const created = await firstValueFrom(
+      this.http.post<Guest[]>('/api/guests/import', { guests: details }),
     );
-    this.gifts.update((gifts) =>
-      gifts.map((gift) =>
-        gift.guestId === updated.id ? { ...gift, giverName: updated.name } : gift,
-      ),
+    this.guests.update((guests) =>
+      [...created, ...guests].sort((left, right) => right.id - left.id),
     );
   }
 
+  async updateGuest(updated: Guest): Promise<void> {
+    const saved = await firstValueFrom(this.http.put<Guest>(`/api/guests/${updated.id}`, updated));
+    this.guests.update((guests) => guests.map((guest) => (guest.id === saved.id ? saved : guest)));
+    this.gifts.update((gifts) =>
+      gifts.map((gift) => (gift.guestId === saved.id ? { ...gift, giverName: saved.name } : gift)),
+    );
+  }
+
+  /** Renames a group or tag on every guest (active and disabled); an empty `to` removes it. */
+  async renameGuestLabel(kind: GuestLabelKind, from: string, to: string): Promise<void> {
+    const changed = await firstValueFrom(
+      this.http.post<Guest[]>('/api/guests/labels', { kind, from, to }),
+    );
+    const byId = new Map(changed.map((guest) => [guest.id, guest]));
+    const merge = (guests: Guest[]) => guests.map((guest) => byId.get(guest.id) ?? guest);
+    this.guests.update(merge);
+    this.disabledGuests.update(merge);
+  }
+
+  async disableGuests(ids: ReadonlySet<number>): Promise<void> {
+    if (!ids.size) {
+      return;
+    }
+    await firstValueFrom(
+      this.http.post<{ disabled: number }>('/api/guests/bulk-delete', { ids: [...ids] }),
+    );
+    const disabledAt = new Date().toISOString();
+    const disabledGuests = this.guests()
+      .filter((guest) => ids.has(guest.id))
+      .map((guest) => ({ ...guest, disabledAt }));
+    this.disabledGuests.update((guests) => [
+      ...disabledGuests.filter((disabled) => !guests.some((guest) => guest.id === disabled.id)),
+      ...guests,
+    ]);
+    this.guests.update((guests) => guests.filter((guest) => !ids.has(guest.id)));
+  }
+
+  async restoreGuest(id: number): Promise<void> {
+    const restored = await firstValueFrom(this.http.post<Guest>(`/api/guests/${id}/restore`, {}));
+    this.guests.update((guests) =>
+      [...guests.filter((guest) => guest.id !== id), restored].sort(
+        (left, right) => right.id - left.id,
+      ),
+    );
+    this.disabledGuests.update((guests) => guests.filter((guest) => guest.id !== id));
+  }
+
+  async toggleCheckIn(id: number): Promise<void> {
+    const saved = await firstValueFrom(this.http.post<Guest>(`/api/guests/${id}/check-in`, {}));
+    this.guests.update((guests) => guests.map((guest) => (guest.id === saved.id ? saved : guest)));
+  }
+
+  /**
+   * Still local only: a new token is not saved to the server yet, so a reset here is lost on
+   * reload. Convert it together with the public invitation page.
+   */
   resetInvitationToken(id: number): string | null {
     const guest = this.guests().find((entry) => entry.id === id);
     if (!guest) {
@@ -501,18 +860,7 @@ export class WeddingDataService {
     return invitationToken;
   }
 
-  removeGuests(ids: ReadonlySet<number>): void {
-    if (!ids.size) {
-      return;
-    }
-    this.guests.update((guests) => guests.filter((guest) => !ids.has(guest.id)));
-    this.gifts.update((gifts) =>
-      gifts.map((gift) =>
-        gift.guestId !== null && ids.has(gift.guestId) ? { ...gift, guestId: null } : gift,
-      ),
-    );
-  }
-
+  /** Still local only: converted together with the public invitation page. */
   updateRsvp(token: string, response: GuestRsvp): boolean {
     const guest = this.findGuestByToken(token);
     if (
@@ -546,15 +894,7 @@ export class WeddingDataService {
     return this.guests().find((guest) => guest.invitationToken === token);
   }
 
-  toggleCheckIn(id: number): void {
-    this.guests.update((guests) =>
-      guests.map((guest) =>
-        guest.id === id && guest.rsvp === 'Confirmed'
-          ? { ...guest, checkedIn: !guest.checkedIn }
-          : guest,
-      ),
-    );
-  }
+  // ---- Local-only planning data; gifts use the API further down ---------------------------
 
   toggleTask(id: number): void {
     this.tasks.update((tasks) =>
@@ -596,26 +936,30 @@ export class WeddingDataService {
     this.schedule.update((items) => items.filter((entry) => entry.id !== id));
   }
 
-  setBudgetTotal(total: number): void {
-    if (Number.isFinite(total) && total >= 0) {
-      this.budgetTotal.set(total);
-    }
+  async setBudgetTotal(total: number): Promise<void> {
+    const saved = await firstValueFrom(this.http.put<{ total: number }>('/api/budget', { total }));
+    this.budgetTotal.set(saved.total);
   }
 
-  addExpense(expense: NewBudgetExpense): void {
-    this.expenses.update((expenses) => [
-      ...expenses,
-      { ...expense, id: Math.max(0, ...expenses.map((entry) => entry.id)) + 1 },
-    ]);
+  async addExpense(expense: NewBudgetExpense): Promise<BudgetExpense> {
+    const created = await firstValueFrom(
+      this.http.post<BudgetExpense>('/api/budget/expenses', expense),
+    );
+    this.expenses.update((expenses) => [...expenses, created]);
+    return created;
   }
 
-  updateExpense(updated: BudgetExpense): void {
+  async updateExpense(updated: BudgetExpense): Promise<void> {
+    const saved = await firstValueFrom(
+      this.http.put<BudgetExpense>(`/api/budget/expenses/${updated.id}`, updated),
+    );
     this.expenses.update((expenses) =>
-      expenses.map((entry) => (entry.id === updated.id ? { ...updated } : entry)),
+      expenses.map((entry) => (entry.id === saved.id ? saved : entry)),
     );
   }
 
-  removeExpense(id: number): void {
+  async removeExpense(id: number): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`/api/budget/expenses/${id}`, { body: {} }));
     this.expenses.update((expenses) => expenses.filter((entry) => entry.id !== id));
   }
 
@@ -636,13 +980,18 @@ export class WeddingDataService {
   }
 
   /** Removes a vendor and unlinks it from budget items and schedule events. */
-  removeVendor(id: number): void {
-    this.vendors.update((vendors) => vendors.filter((entry) => entry.id !== id));
-    this.expenses.update((expenses) =>
-      expenses.map((expense) =>
-        expense.vendorId === id ? { ...expense, vendorId: null } : expense,
+  async removeVendor(id: number): Promise<void> {
+    await this.ensureBudgetLoaded();
+    if (!this.budgetLoaded()) {
+      throw new Error('Budget items must load before a vendor can be removed.');
+    }
+    const linkedExpenses = this.expenses().filter((expense) => expense.vendorId === id);
+    await Promise.all(
+      linkedExpenses.map((expense) =>
+        this.updateExpense({ ...expense, vendorId: null, vendorName: '' }),
       ),
     );
+    this.vendors.update((vendors) => vendors.filter((entry) => entry.id !== id));
     this.schedule.update((items) =>
       items.map((item) =>
         item.vendorIds.includes(id)
@@ -676,28 +1025,58 @@ export class WeddingDataService {
     );
   }
 
-  addGift(gift: NewGiftRecord): void {
-    this.gifts.update((gifts) => [...gifts, { ...gift, id: nextId(gifts) }]);
+  async addGift(gift: NewGiftRecord): Promise<GiftRecord> {
+    const created = await firstValueFrom(this.http.post<GiftRecord>('/api/gifts', gift));
+    this.gifts.update((gifts) => [...gifts, created]);
+    return created;
   }
 
-  updateGift(updated: GiftRecord): void {
-    this.gifts.update((gifts) =>
-      gifts.map((entry) => (entry.id === updated.id ? { ...updated } : entry)),
+  async updateGift(updated: GiftRecord): Promise<void> {
+    const saved = await firstValueFrom(
+      this.http.put<GiftRecord>(`/api/gifts/${updated.id}`, updated),
     );
+    this.gifts.update((gifts) => gifts.map((entry) => (entry.id === saved.id ? saved : entry)));
   }
 
-  removeGift(id: number): void {
+  async removeGift(id: number): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`/api/gifts/${id}`, { body: {} }));
     this.gifts.update((gifts) => gifts.filter((entry) => entry.id !== id));
   }
 
-  toggleGiftThanked(id: number): void {
-    this.gifts.update((gifts) =>
-      gifts.map((gift) => (gift.id === id ? { ...gift, thanked: !gift.thanked } : gift)),
+  async setGiftThanked(id: number, thanked: boolean): Promise<void> {
+    const saved = await firstValueFrom(
+      this.http.patch<GiftRecord>(`/api/gifts/${id}/thank-you`, { thanked }),
     );
+    this.gifts.update((gifts) => gifts.map((gift) => (gift.id === saved.id ? saved : gift)));
   }
 
-  updateInvitation(changes: Partial<InvitationSettings>): void {
-    this.invitation.update((settings) => ({ ...settings, ...changes }));
+  async updateInvitation(changes: Partial<InvitationSettings>): Promise<void> {
+    await this.ensureInvitationLoaded();
+    if (!this.invitationLoaded) {
+      throw new Error(this.invitationError() || 'Invitation design could not be loaded.');
+    }
+    const updated = { ...this.invitation(), ...changes };
+    // A photo kept inside the page (data: URL) can only be the event's own cover, copied in for
+    // the preview. Too large to store with the design, it is saved as "use the event's cover".
+    const body: Record<string, unknown> = updated.coverPhotoUrl.startsWith('data:')
+      ? { ...updated, coverPhotoUrl: null }
+      : { ...updated };
+    // Older versions kept chosen images as blob: links, which only worked in that browser tab.
+    for (const field of DESIGN_IMAGE_FIELDS) {
+      if (typeof body[field] === 'string' && (body[field] as string).startsWith('blob:')) {
+        body[field] = '';
+      }
+    }
+    const saved = await firstValueFrom(
+      this.http.put<Partial<InvitationSettings>>('/api/weddings/current/invitation', body),
+    );
+    this.invitation.set({
+      ...structuredClone(SEED_INVITATION),
+      ...saved,
+      dressCodeColors: [...(saved.dressCodeColors ?? SEED_INVITATION.dressCodeColors)],
+    });
+    this.invitationLoaded = true;
+    this.invitationError.set('');
   }
 
   addSharedPhotos(urls: string[], uploaderName: string): void {
@@ -723,21 +1102,61 @@ export class WeddingDataService {
     return photo?.url;
   }
 
-  addPhotos(photos: Omit<WeddingPhoto, 'id'>[]): void {
-    this.photos.update((current) => [
-      ...current,
-      ...photos.map((photo, index) => ({
-        ...photo,
-        id: Math.max(0, ...current.map((entry) => entry.id)) + index + 1,
-      })),
-    ]);
+  // ---- Invitation album (backed by the API) ---------------------------------------------
+
+  /** Loads the album once; the couple and planner get it at sign-in. */
+  ensurePhotosLoaded(): Promise<void> {
+    if (this.photosLoaded()) {
+      return Promise.resolve();
+    }
+    this.photosLoadPromise ??= this.fetchPhotos().finally(() => (this.photosLoadPromise = null));
+    return this.photosLoadPromise;
   }
 
-  removePhoto(id: number): string | undefined {
-    const photo = this.photos().find((entry) => entry.id === id);
-    if (photo) {
-      this.photos.update((photos) => photos.filter((entry) => entry.id !== id));
+  private async fetchPhotos(): Promise<void> {
+    this.photosError.set('');
+    try {
+      this.photos.set(
+        await firstValueFrom(this.http.get<WeddingPhoto[]>('/api/weddings/current/photos')),
+      );
+      this.photosLoaded.set(true);
+    } catch {
+      this.photosError.set('Could not load the invitation photos. Please try again.');
     }
-    return photo?.url;
+  }
+
+  /** Saves one photo (already shrunk, as a data URL) and adds it to the album. */
+  async addPhoto(name: string, dataUrl: string): Promise<WeddingPhoto> {
+    const photo = await firstValueFrom(
+      this.http.post<WeddingPhoto>('/api/weddings/current/photos', { name, dataUrl }),
+    );
+    this.photos.update((photos) => [...photos, photo]);
+    return photo;
+  }
+
+  async removePhoto(id: number): Promise<void> {
+    await firstValueFrom(
+      this.http.delete<void>(`/api/weddings/current/photos/${id}`, { body: {} }),
+    );
+    this.photos.update((photos) => photos.filter((photo) => photo.id !== id));
+  }
+
+  /**
+   * Saves an image for the invitation design (already shrunk, as a data URL) and returns its
+   * public address, to put in the design. The design itself is saved with its Save button.
+   */
+  async uploadDesignImage(name: string, dataUrl: string): Promise<string> {
+    const { url } = await firstValueFrom(
+      this.http.post<{ url: string }>('/api/weddings/current/design-images', { name, dataUrl }),
+    );
+    return url;
+  }
+
+  /** Call on logout so the next account never sees this one's photos. */
+  clearPhotos(): void {
+    this.photos.set([]);
+    this.photosLoaded.set(false);
+    this.photosLoadPromise = null;
+    this.photosError.set('');
   }
 }

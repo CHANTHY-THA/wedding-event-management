@@ -1,0 +1,129 @@
+<div class="label-manager-backdrop" [class.is-closing]="closing()" (click)="close()">
+  <section
+    class="label-manager"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="label-manager-title"
+    (click)="$event.stopPropagation()"
+  >
+    <header class="label-manager-header">
+      <h3 id="label-manager-title">
+        {{ (kind() === 'group' ? 'Manage groups' : 'Manage tags') | t }}
+      </h3>
+      <button
+        class="label-manager-close"
+        type="button"
+        [attr.aria-label]="'Close' | t"
+        [disabled]="busy() !== null"
+        (click)="close()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </header>
+    <p class="label-manager-copy">
+      {{
+        (kind() === 'group'
+          ? 'Renaming or deleting a group updates every guest in it.'
+          : 'Renaming or deleting a tag updates every guest that has it.'
+        ) | t
+      }}
+    </p>
+
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error() | t }}</p>
+    }
+
+    @if (labels().length) {
+      <ul class="label-list">
+        @for (label of labels(); track label.name) {
+          <li class="label-row" [class.is-busy]="busy() === label.name">
+            @if (busy() === label.name) {
+              <span class="loading-spinner label-spinner" aria-hidden="true"></span>
+            }
+            @if (editing() === label.name) {
+              <form class="label-edit" (submit)="saveEdit(label.name, $event)">
+                <input
+                  class="label-input"
+                  type="text"
+                  [attr.aria-label]="'New name' | t"
+                  [value]="editValue()"
+                  (input)="updateEditValue($event)"
+                  (keydown.escape)="cancelEdit()"
+                  [attr.maxlength]="kind() === 'group' ? 80 : 40"
+                  autocomplete="off"
+                  autofocus
+                />
+                <button
+                  class="label-action label-action-primary"
+                  type="submit"
+                  [disabled]="busy() !== null"
+                >
+                  {{ 'Save' | t }}
+                </button>
+                <button class="label-action" type="button" (click)="cancelEdit()">
+                  {{ 'Cancel' | t }}
+                </button>
+              </form>
+            } @else if (confirmingDelete() === label.name) {
+              <div class="label-confirm">
+                <span>
+                  {{ 'Remove' | t }} <strong>{{ label.name }}</strong> {{ 'from' | t }}
+                  {{ label.count }} {{ (label.count === 1 ? 'guest' : 'guests') | t }}?
+                </span>
+                <div class="label-confirm-actions">
+                  <button
+                    class="label-action label-action-danger"
+                    type="button"
+                    [disabled]="busy() !== null"
+                    (click)="confirmDelete(label.name)"
+                  >
+                    {{ 'Delete' | t }}
+                  </button>
+                  <button class="label-action" type="button" (click)="confirmingDelete.set(null)">
+                    {{ 'Cancel' | t }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <span class="label-name">{{ label.name }}</span>
+              <span class="label-count">
+                {{ label.count }} {{ (label.count === 1 ? 'guest' : 'guests') | t }}
+              </span>
+              <button
+                class="label-icon-button"
+                type="button"
+                [attr.aria-label]="('Rename' | t) + ' ' + label.name"
+                [title]="'Rename' | t"
+                (click)="startEdit(label.name)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" />
+                </svg>
+              </button>
+              <button
+                class="label-icon-button label-icon-danger"
+                type="button"
+                [attr.aria-label]="('Delete' | t) + ' ' + label.name"
+                [title]="'Delete' | t"
+                (click)="askDelete(label.name)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+                </svg>
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="label-empty">
+        {{
+          (kind() === 'group'
+            ? 'No groups yet. Add one from the Group field.'
+            : 'No tags yet. Add one from the Tag field.'
+          ) | t
+        }}
+      </p>
+    }
+  </section>
+</div>

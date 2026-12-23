@@ -1,7 +1,7 @@
-<main class="guests-page">
+<section class="guests-page" aria-labelledby="guest-management-title">
   <header class="guests-heading">
     <div>
-      <h1>{{ 'Guest Management' | t }}</h1>
+      <h1 id="guest-management-title">{{ 'Guest Management' | t }}</h1>
       <p class="guests-count">
         <svg
           width="24"
@@ -19,28 +19,74 @@
           />
         </svg>
         <strong>{{ invitedCount() }}</strong> {{ 'invited guests' | t }}
-        <button class="inline-add-guest" type="button" (click)="openAddForm()">
-          <span aria-hidden="true">+</span> {{ 'Add guests' | t }}
-        </button>
       </p>
     </div>
-    <label class="button button-secondary csv-button">
-      {{ 'Import CSV' | t }}
-      <input
-        class="visually-hidden"
-        type="file"
-        accept=".csv,text/csv"
-        aria-label="Import guest list CSV"
-        (change)="importCsv($event)"
-      />
-    </label>
+    <div class="csv-actions">
+      <div class="csv-action-buttons">
+        <a class="button button-secondary" href="/guest-import-template.csv" download>
+          {{ 'Download CSV template' | t }}
+        </a>
+        <label class="button button-secondary csv-button">
+          {{ 'Import CSV' | t }}
+          <input
+            class="visually-hidden"
+            type="file"
+            accept=".csv,text/csv"
+            aria-label="Import guest list CSV"
+            [disabled]="isImporting()"
+            (change)="importCsv($event)"
+          />
+        </label>
+        <button
+          class="button button-secondary csv-export-button"
+          type="button"
+          [disabled]="!exportGuests().length"
+          [title]="
+            ((selectedCount()
+              ? 'Download the selected guests'
+              : 'Download the guests shown by the filters'
+            ) | t) +
+            ' (' +
+            exportGuests().length +
+            ')'
+          "
+          (click)="exportCsv()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
+          </svg>
+          {{ 'Export CSV' | t }}
+        </button>
+      </div>
+    </div>
   </header>
 
   @if (csvMessage()) {
-    <p class="csv-message" role="status">{{ csvMessage() | t }}</p>
+    <p class="csv-message" role="status" [attr.aria-busy]="isImporting()">
+      @if (isImporting()) {
+        <span class="loading-spinner" aria-hidden="true"></span>
+      }
+      {{ csvMessage() | t }}
+    </p>
   }
 
-  <section class="guest-table-panel" aria-label="Guest list">
+  <!-- NEW: shown when the guest list could not be loaded from the API -->
+  @if (loadError()) {
+    <p class="csv-message" role="alert">
+      {{ loadError() | t }}
+      <button type="button" class="button button-secondary" (click)="retryLoad()">
+        {{ 'Try again' | t }}
+      </button>
+    </p>
+  }
+
+  <section class="guest-table-panel" aria-label="Guest list" [attr.aria-busy]="loading()">
+    @if (loading() && guestList().length) {
+      <p class="guest-loading-status" role="status">
+        <span class="loading-spinner" aria-hidden="true"></span>
+        {{ 'Loading guests…' | t }}
+      </p>
+    }
     <div class="guest-toolbar">
       <label class="search-field guest-search">
         <svg
@@ -105,62 +151,43 @@
           <option value="Confirmed">{{ 'Confirmed' | t }}</option>
           <option value="Pending">{{ 'Pending' | t }}</option>
           <option value="Declined">{{ 'Declined' | t }}</option>
+          <option value="disabled">{{ 'Disabled' | t }}</option>
         </select>
       </label>
 
-      <button
-        class="reset-filters-button"
-        type="button"
-        [attr.aria-label]="'Reset filters' | t"
-        [title]="'Reset filters' | t"
-        (click)="resetFilters()"
-      >
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="1.8"
-          aria-hidden="true"
-        >
-          <path d="M8 8h12v12H8zM4 16V4h12" />
-        </svg>
-      </button>
+      <div class="guest-toolbar-actions">
+        <!-- Bulk action: only shown once guests are ticked, so the toolbar stays on one line. -->
+        @if (statusFilter() !== 'disabled' && selectedCount()) {
+          <button
+            class="button button-danger delete-selected-button"
+            type="button"
+            [attr.aria-label]="('Disable selected' | t) + ' (' + selectedCount() + ')'"
+            (click)="requestDisable()"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
+            </svg>
+            {{ 'Disable' | t }} ({{ selectedCount() }})
+          </button>
+        }
 
-      <button class="add-guest-button" type="button" (click)="openAddForm()">
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="1.8"
-          aria-hidden="true"
-        >
-          <path d="M12 5v14m-7-7h14" />
-        </svg>
-        {{ 'Add New' | t }}
-      </button>
-
-      <button
-        class="button button-danger delete-selected-button"
-        type="button"
-        [disabled]="!selectedCount()"
-        [attr.aria-label]="
-          selectedCount() ? ('Delete selected' | t) + ' (' + selectedCount() + ')' : ('Delete' | t)
-        "
-        (click)="requestDelete()"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
-        </svg>
-        {{ 'Delete' | t }}
-      </button>
+        <button class="add-guest-button" type="button" (click)="openAddForm()">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14m-7-7h14" />
+          </svg>
+          {{ 'Add New' | t }}
+        </button>
+      </div>
     </div>
 
     <div class="guest-table-scroll">
@@ -168,20 +195,31 @@
         <thead>
           <tr>
             <th scope="col" class="guest-select-column">
-              <input
-                type="checkbox"
-                [checked]="allVisibleSelected()"
-                [attr.aria-label]="'Select all guests on this page' | t"
-                (change)="toggleVisibleSelection($event)"
-              />
+              @if (statusFilter() !== 'disabled') {
+                <input
+                  type="checkbox"
+                  [checked]="allVisibleSelected()"
+                  [attr.aria-label]="'Select all guests on this page' | t"
+                  (change)="toggleVisibleSelection($event)"
+                />
+              }
             </th>
             <th scope="col" class="guest-name-column">{{ 'Name' | t }}</th>
-            <th scope="col" class="guest-nickname-column">{{ 'Nickname Or English Name' | t }}</th>
-            <th scope="col" class="guest-group-column">{{ 'Groups' | t }}</th>
+            <th scope="col" class="guest-group-column">{{ 'Group' | t }}</th>
             <th scope="col" class="guest-tags-column">{{ 'Tags' | t }}</th>
-            <th scope="col" class="guest-status-column">{{ 'Status' | t }}</th>
-            <th scope="col" class="guest-wish-column">{{ 'Wish' | t }}</th>
+            <th scope="col" class="guest-party-column" [title]="'Attending / invited' | t">
+              {{ 'Guests' | t }}
+            </th>
+            <th scope="col" class="guest-phone-column">{{ 'Phone' | t }}</th>
             <th scope="col" class="guest-note-column">{{ 'Note' | t }}</th>
+            <th
+              scope="col"
+              class="guest-wish-column"
+              [title]="'Written by the guest on the invitation' | t"
+            >
+              {{ 'Wish' | t }}
+            </th>
+            <th scope="col" class="guest-status-column">{{ 'Status' | t }}</th>
             <th scope="col" class="guest-actions-heading">
               <span class="visually-hidden">{{ 'Actions' | t }}</span>
             </th>
@@ -189,113 +227,200 @@
         </thead>
         <tbody>
           @for (guest of visibleGuests(); track guest.id) {
-            <tr>
+            <tr animate.enter="guest-row-enter" animate.leave="guest-row-leave">
               <td class="guest-select-column">
-                <input
-                  type="checkbox"
-                  [checked]="selectedGuestIds().has(guest.id)"
-                  [attr.aria-label]="'Select ' + guest.name"
-                  (change)="toggleGuestSelection(guest.id, $event)"
-                />
+                @if (statusFilter() !== 'disabled') {
+                  <input
+                    type="checkbox"
+                    [checked]="selectedGuestIds().has(guest.id)"
+                    [attr.aria-label]="'Select ' + guest.name"
+                    (change)="toggleGuestSelection(guest.id, $event)"
+                  />
+                }
               </td>
               <td class="guest-name-column">
                 <div class="guest-identity">
                   <span class="guest-avatar" aria-hidden="true">{{ guest.initials }}</span>
-                  <strong>{{ guest.name }}</strong>
+                  <span class="guest-identity-text">
+                    <span class="guest-name-line">
+                      <strong>{{ guest.name }}</strong>
+                      @if (guest.language) {
+                        <span
+                          class="guest-language-badge"
+                          [title]="'Invitation opens in' | t"
+                          [attr.aria-label]="
+                            ('Invitation opens in' | t) +
+                            ' ' +
+                            ((guest.language === 'km' ? 'Khmer' : 'English') | t)
+                          "
+                          >{{ guest.language === 'km' ? 'KM' : 'EN' }}</span
+                        >
+                      }
+                    </span>
+                    @if (guest.nickname) {
+                      <small class="guest-nickname">{{ guest.nickname }}</small>
+                    }
+                  </span>
                 </div>
               </td>
-              <td class="guest-nickname-column">
-                {{ guest.nickname || ('N/A' | t) }}
-              </td>
               <td class="guest-group-column">
-                @if (guest.group) {
-                  <span class="guest-group-pill">{{ guest.group }}</span>
+                @if (guest.group && guest.group !== 'New invitation') {
+                  <span class="guest-group-pill" [title]="guest.group">{{ guest.group }}</span>
                 } @else {
                   <span class="muted-value">—</span>
                 }
               </td>
               <td class="guest-tags-column">
                 <div class="guest-tag-list">
-                  @for (tag of guest.tags; track tag) {
-                    <span class="guest-tag">{{ tag }}</span>
+                  @for (tag of guest.tags.slice(0, 2); track tag) {
+                    <span class="guest-tag" [title]="tag">{{ tag }}</span>
                   } @empty {
                     <span class="muted-value">—</span>
                   }
+                  @if (guest.tags.length > 2) {
+                    <span class="guest-tag guest-tag-more" [title]="guest.tags.slice(2).join(', ')"
+                      >+{{ guest.tags.length - 2 }}</span
+                    >
+                  }
                 </div>
+              </td>
+              <!-- Headcount: attending / invited ("–" until the guest replies). -->
+              <td class="guest-party-column">
+                <span
+                  class="guest-party"
+                  [title]="'Attending / invited' | t"
+                  [class.is-confirmed]="guest.rsvp === 'Confirmed'"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm10 10v-2a4 4 0 0 0-3-3.87"
+                    />
+                  </svg>
+                  <strong>{{
+                    guest.rsvp === 'Confirmed'
+                      ? guest.attendingCount
+                      : guest.rsvp === 'Declined'
+                        ? 0
+                        : '–'
+                  }}</strong>
+                  <span class="guest-party-total">/ {{ guest.partySize }}</span>
+                </span>
+              </td>
+              <td class="guest-phone-column">
+                @if (guest.phone) {
+                  <a class="guest-phone" [href]="'tel:' + guest.phone">{{ guest.phone }}</a>
+                } @else {
+                  <span class="muted-value">—</span>
+                }
+              </td>
+              <td class="guest-note-column">
+                @if (guest.note) {
+                  <span class="guest-table-text" [title]="guest.note">{{ guest.note }}</span>
+                } @else {
+                  <span class="muted-value">—</span>
+                }
+              </td>
+              <!-- The wish the guest wrote when replying on their invitation link. -->
+              <td class="guest-wish-column">
+                @if (guest.wish) {
+                  <q class="guest-wish" [title]="guest.wish">{{ guest.wish }}</q>
+                } @else {
+                  <span class="muted-value">—</span>
+                }
               </td>
               <td class="guest-status-column">
                 <span [class]="'guest-status status-' + guest.rsvp.toLowerCase()">
                   {{ guest.rsvp | t }}
                 </span>
               </td>
-              <td class="guest-wish-column">
-                <span class="guest-table-text">{{ guest.wish || ('N/A' | t) }}</span>
-              </td>
-              <td class="guest-note-column">
-                <span class="guest-table-text">{{ guest.note || ('N/A' | t) }}</span>
-              </td>
               <td class="guest-actions-cell">
-                <button
-                  class="guest-invite-button"
-                  type="button"
-                  [attr.aria-label]="('Invite' | t) + ' ' + guest.name"
-                  [title]="'Invite' | t"
-                  (click)="inviteGuest(guest)"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="1.8"
-                    aria-hidden="true"
+                @if (statusFilter() === 'disabled') {
+                  <button
+                    class="button button-secondary"
+                    type="button"
+                    [disabled]="restoringGuestIds().has(guest.id)"
+                    [attr.aria-busy]="restoringGuestIds().has(guest.id)"
+                    [attr.aria-label]="('Restore' | t) + ' ' + guest.name"
+                    (click)="restoreGuest(guest)"
                   >
-                    <path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" />
-                  </svg>
-                </button>
-                <button
-                  class="guest-invitation-button"
-                  type="button"
-                  [attr.aria-label]="('Show digital ticket for' | t) + ' ' + guest.name"
-                  [title]="'Digital Ticket' | t"
-                  (click)="openTicket(guest)"
-                >
-                  <svg
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="1.8"
-                    aria-hidden="true"
+                    @if (restoringGuestIds().has(guest.id)) {
+                      <span class="loading-spinner" aria-hidden="true"></span>
+                      {{ 'Restoring…' | t }}
+                    } @else {
+                      {{ 'Restore' | t }}
+                    }
+                  </button>
+                } @else {
+                  <button
+                    class="guest-invite-button"
+                    type="button"
+                    [attr.aria-label]="('Invite' | t) + ' ' + guest.name"
+                    [title]="'Invite' | t"
+                    (click)="inviteGuest(guest)"
                   >
-                    <path
-                      d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14v2m2 2v3h-3m-4 0h2"
-                    />
-                  </svg>
-                </button>
-                <button
-                  class="guest-invitation-button guest-more-button"
-                  type="button"
-                  [attr.aria-label]="('More actions for' | t) + ' ' + guest.name"
-                  aria-haspopup="true"
-                  [attr.aria-expanded]="activeMenuGuest()?.id === guest.id"
-                  (click)="toggleRowMenu(guest, $event)"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="5" cy="12" r="1" />
-                    <circle cx="12" cy="12" r="1" />
-                    <circle cx="19" cy="12" r="1" />
-                  </svg>
-                </button>
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="1.8"
+                      aria-hidden="true"
+                    >
+                      <path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" />
+                    </svg>
+                  </button>
+                  <button
+                    class="guest-invitation-button"
+                    type="button"
+                    [attr.aria-label]="('Show digital ticket for' | t) + ' ' + guest.name"
+                    [title]="'Digital Ticket' | t"
+                    (click)="openTicket(guest)"
+                  >
+                    <svg
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="1.8"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14v2m2 2v3h-3m-4 0h2"
+                      />
+                    </svg>
+                  </button>
+                  <button
+                    class="guest-invitation-button guest-more-button"
+                    type="button"
+                    [attr.aria-label]="('More actions for' | t) + ' ' + guest.name"
+                    aria-haspopup="true"
+                    [attr.aria-expanded]="activeMenuGuest()?.id === guest.id"
+                    (click)="toggleRowMenu(guest, $event)"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="5" cy="12" r="1" />
+                      <circle cx="12" cy="12" r="1" />
+                      <circle cx="19" cy="12" r="1" />
+                    </svg>
+                  </button>
+                }
               </td>
             </tr>
           } @empty {
             <tr>
-              <td class="empty-state" colspan="9">{{ 'No guests match your filters.' | t }}</td>
+              <!-- CHANGED: say "Loading" while the list loads, instead of "No guests found" -->
+              <td class="empty-state" colspan="10">
+                @if (loading()) {
+                  <span class="loading-spinner" aria-hidden="true"></span>
+                  {{ 'Loading guests…' | t }}
+                } @else {
+                  {{ 'No guests found' | t }}
+                }
+              </td>
             </tr>
           }
         </tbody>
@@ -311,7 +436,7 @@
           <option value="50">50</option>
         </select>
       </label>
-      <span>
+      <span aria-live="polite" aria-atomic="true">
         {{ 'Showing' | t }}
         <strong
           >{{ filteredGuests().length ? (effectivePage() - 1) * pageSize() + 1 : 0 }}–{{
@@ -357,7 +482,7 @@
       </div>
     </footer>
   </section>
-</main>
+</section>
 
 @if (isGuestFormOpen()) {
   <app-guest-form-dialog
@@ -398,7 +523,7 @@
       </svg>
       {{ 'Edit guest' | t }}
     </button>
-    <button class="guest-row-menu-delete" type="button" (click)="requestDelete(menuGuest)">
+    <button class="guest-row-menu-delete" type="button" (click)="requestDisable(menuGuest)">
       <svg
         width="20"
         height="20"
@@ -412,32 +537,48 @@
       >
         <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
       </svg>
-      {{ 'Delete this guest?' | t }}
+      {{ 'Disable this guest?' | t }}
     </button>
   </div>
 }
 
-@if (deletePrompt(); as guestsToDelete) {
-  <div class="modal-backdrop" (click)="deletePrompt.set(null)">
+@if (disablePrompt(); as guestsToDisable) {
+  <div class="modal-backdrop" (click)="closeDisablePrompt()">
     <section
       class="modal-panel guest-delete-dialog"
       role="alertdialog"
       aria-modal="true"
-      aria-labelledby="guest-delete-title"
+      aria-labelledby="guest-disable-title"
       (click)="$event.stopPropagation()"
     >
-      <h2 id="guest-delete-title">{{ 'Delete guests?' | t }}</h2>
+      <h2 id="guest-disable-title">{{ 'Disable guests?' | t }}</h2>
       <p class="modal-copy">
-        {{ 'Delete' | t }} {{ guestsToDelete.length }}
-        {{ (guestsToDelete.length === 1 ? 'guest' : 'guests') | t }}?
-        {{ 'This cannot be undone.' | t }}
+        {{ 'Disable' | t }} {{ guestsToDisable.length }}
+        {{ (guestsToDisable.length === 1 ? 'guest' : 'guests') | t }}?
+        {{ 'Disabled guests are hidden from the active guest list and can be restored.' | t }}
       </p>
       <div class="modal-actions">
-        <button type="button" class="button button-secondary" (click)="deletePrompt.set(null)">
+        <button
+          type="button"
+          class="button button-secondary"
+          [disabled]="isDisabling()"
+          (click)="closeDisablePrompt()"
+        >
           {{ 'Cancel' | t }}
         </button>
-        <button type="button" class="button button-danger" (click)="confirmDelete()">
-          {{ 'Delete' | t }}
+        <button
+          type="button"
+          class="button button-danger"
+          [disabled]="isDisabling()"
+          [attr.aria-busy]="isDisabling()"
+          (click)="confirmDisable()"
+        >
+          @if (isDisabling()) {
+            <span class="loading-spinner" aria-hidden="true"></span>
+            {{ 'Disabling…' | t }}
+          } @else {
+            {{ 'Disable' | t }}
+          }
         </button>
       </div>
     </section>

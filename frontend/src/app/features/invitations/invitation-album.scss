@@ -1,0 +1,366 @@
+// The invitation album inside the Template page's design editor.
+
+:host {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.album {
+  position: relative;
+  margin-top: 10px;
+  border-radius: 12px;
+  transition: outline-color 150ms ease;
+  outline: 2px dashed transparent;
+  outline-offset: 6px;
+
+  &.is-dragging {
+    outline-color: var(--color-brand);
+  }
+}
+
+// "2 / 6 photos" with a small meter, so the limit is clear at a glance.
+.album-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.album-count {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-brand-soft);
+  color: var(--color-brand-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  &.is-full {
+    background: var(--color-gold-soft);
+    color: var(--color-gold-ink);
+  }
+}
+
+.album-meter {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-border);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-brand);
+    transition: width 300ms ease;
+  }
+}
+
+.album-help {
+  margin: 8px 0 10px;
+  color: var(--color-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.photo-empty-state {
+  margin: 12px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+// Square tiles, three across in the editor column (two on narrow phones).
+.photo-manager-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+
+  @media (max-width: 420px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.photo-manager-item,
+.photo-add-tile,
+.photo-pending {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.photo-manager-item {
+  background: var(--color-surface-muted);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.photo-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+
+  &:focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: -3px;
+  }
+}
+
+.photo-manager-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 350ms ease;
+}
+
+// The file name sits on the photo, over a soft shade so it reads on any picture.
+.photo-manager-item figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 18px 8px 6px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 62%));
+  pointer-events: none;
+
+  span {
+    display: block;
+    overflow: hidden;
+    color: #fff;
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.photo-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(20 26 24 / 72%);
+  color: #fff;
+  cursor: pointer;
+  transition:
+    opacity 150ms ease,
+    background-color 150ms ease;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2.4;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: #b54a40;
+  }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.5;
+  }
+}
+
+@media (hover: hover) {
+  .photo-manager-item:hover img {
+    transform: scale(1.04);
+  }
+
+  // The × shows on hover or keyboard focus, so the album stays calm.
+  .photo-manager-item .photo-remove {
+    opacity: 0;
+  }
+
+  .photo-manager-item:hover .photo-remove,
+  .photo-manager-item:focus-within .photo-remove {
+    opacity: 1;
+  }
+}
+
+// "Remove this photo?" over the tile, so a stray click never deletes a photo.
+.photo-confirm {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  background: rgb(20 26 24 / 80%);
+  color: #fff;
+  text-align: center;
+  animation: album-fade 150ms ease;
+
+  strong {
+    font-size: 12.5px;
+  }
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  button {
+    padding: 5px 10px;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+
+    &:disabled {
+      cursor: wait;
+      opacity: 0.7;
+    }
+  }
+}
+
+.photo-confirm-yes {
+  background: #b54a40;
+  color: #fff;
+}
+
+.photo-confirm-no {
+  background: rgb(255 255 255 / 88%);
+  color: #1d2623;
+}
+
+// The "Add photo" tile: opens the file picker.
+.photo-add-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px;
+  border: 1.5px dashed var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-brand-ink);
+  cursor: pointer;
+  text-align: center;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+
+  svg {
+    width: 26px;
+    height: 26px;
+    margin-bottom: 4px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2;
+  }
+
+  span {
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  small {
+    color: var(--color-muted);
+    font-size: 11px;
+  }
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--color-brand);
+    background: var(--color-brand-soft);
+  }
+}
+
+// A photo being shrunk and saved.
+.photo-pending {
+  display: grid;
+  place-items: center;
+  background: var(--color-surface-muted);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.photo-spinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-brand);
+  border-radius: 50%;
+  animation: album-spin 800ms linear infinite;
+}
+
+// Sample photos, shown until the couple uploads their own.
+.photo-sample-note {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--color-gold-soft);
+  color: var(--color-gold-ink);
+  font-size: 12.5px;
+}
+
+.photo-sample-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgb(20 26 24 / 72%);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.album-drop-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: light-dark(rgb(255 255 255 / 82%), rgb(20 26 24 / 82%));
+  color: var(--color-brand-ink);
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+@keyframes album-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes album-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-spinner {
+    animation-duration: 2s;
+  }
+
+  .photo-manager-item img,
+  .photo-confirm {
+    transition: none;
+    animation: none;
+  }
+}

@@ -1,0 +1,293 @@
+$accent: var(--label-manager-accent);
+
+// Colours with a dark-mode value, declared once (see styles/_base.scss).
+:host {
+  --label-manager-accent: light-dark(#c91435, #d2233c);
+}
+
+.label-manager-backdrop {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: light-dark(rgb(18 30 26 / 35%), rgb(0 0 0 / 59%));
+  animation: fade-in var(--duration-base) ease backwards;
+}
+
+.label-manager {
+  display: flex;
+  width: min(100%, 460px);
+  max-height: calc(100dvh - 40px);
+  flex-direction: column;
+  padding: 22px 22px 18px;
+  border-radius: 24px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  animation: pop-in 260ms var(--ease-out) backwards;
+}
+
+.label-manager-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  h3 {
+    margin: 0;
+    color: var(--color-ink);
+    font-size: 19px;
+    font-weight: 700;
+  }
+}
+
+.label-manager-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-muted);
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2;
+  }
+}
+
+.label-manager-copy {
+  margin: 4px 0 12px;
+  color: var(--color-muted);
+  font-size: 13.5px;
+}
+
+.label-list {
+  display: grid;
+  min-height: 0;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.label-row {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+  transition: opacity var(--duration-fast) ease;
+
+  &.is-busy {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+}
+
+.label-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label-count {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  color: var(--color-muted);
+  font-size: 12.5px;
+}
+
+.label-icon-button {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-muted);
+    color: var(--color-ink);
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+}
+
+.label-icon-danger:hover {
+  background: light-dark(#fff1f3, #2d2022);
+  color: $accent;
+}
+
+.label-edit,
+.label-confirm {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.label-confirm {
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.label-confirm-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.label-input {
+  min-width: 0;
+  height: 40px;
+  flex: 1 1 160px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 15px;
+
+  &:focus {
+    border-color: $accent;
+    box-shadow: 0 0 0 3px rgb(201 20 53 / 12%);
+    outline: 0;
+  }
+}
+
+.label-action {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+.label-action-primary,
+.label-action-danger {
+  border-color: $accent;
+  background: $accent;
+  color: #fff;
+}
+
+.label-spinner {
+  flex: none;
+  color: $accent;
+}
+
+.label-row {
+  animation: label-row-in 220ms var(--ease-out) both;
+}
+
+@keyframes label-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+// Exit: fade the backdrop, drop the card slightly.
+.label-manager-backdrop.is-closing {
+  animation: fade-out 160ms ease both;
+
+  .label-manager {
+    animation: label-manager-out 160ms ease both;
+  }
+}
+
+@keyframes label-manager-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .label-row,
+  .label-manager,
+  .label-manager-backdrop {
+    animation: none !important;
+  }
+}
+
+.label-empty {
+  margin: 8px 0;
+  padding: 18px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 16px;
+  color: var(--color-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .label-manager-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .label-manager {
+    width: 100%;
+    max-height: 85dvh;
+    padding: 18px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-radius: 22px 22px 0 0;
+  }
+
+  .label-input {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .label-action {
+    min-height: 44px;
+  }
+
+  .label-icon-button {
+    width: 44px;
+    height: 44px;
+  }
+}

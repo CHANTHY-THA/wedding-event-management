@@ -1,0 +1,2 @@
+ALTER TABLE budget_expenses
+  ADD COLUMN IF NOT EXISTS vendor_name TEXT NOT NULL DEFAULT '';

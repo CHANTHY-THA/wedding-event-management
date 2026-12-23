@@ -252,13 +252,26 @@ export const SEED_SCHEDULE: ScheduleItem[] = [
 ];
 
 /**
- * Pre-wedding photos for the invitation album: save up to six files as
- * `public/images/gallery/photo-1.jpg` … `photo-6.jpg`. Files that are not there are skipped.
+ * Sample album photos, from `public/images/gallery`. A wedding shows these (in the Invitations
+ * page and to guests) until the couple uploads photos of their own.
  */
-export const SEED_PHOTOS: WeddingPhoto[] = Array.from({ length: 6 }, (_, index) => ({
+const GALLERY_FILES = [
+  'images1.jpg',
+  'images2.jpg',
+  'images3.jpg',
+  'images4.jpg',
+  'images5.jpg',
+  'images6.jpg',
+  'images7.jpg',
+  'images8.jpg',
+  'images9.jpg',
+  'images10.jpg',
+];
+// export const SEED_PHOTOS: WeddingPhoto[] = Array.from({ length: 10 }, (_, index) => ({
+export const SEED_PHOTOS: WeddingPhoto[] = GALLERY_FILES.map((file, index) => ({
   id: index + 1,
   name: `Photo ${index + 1}`,
-  url: `/images/gallery/photo-${index + 1}.jpg`,
+  url: `/images/gallery/${file}`,
 }));
 
 export const WEDDING_MEALS: WeddingMeal[] = [
@@ -664,21 +677,51 @@ export const SEED_SHARED_PHOTOS: SharedPhoto[] = [
 export const SEED_INVITATION: InvitationSettings = {
   nameOne: 'ចាន់ធី',
   nameTwo: 'ស៊ីមអេង',
+  nameOneEnglish: '',
+  nameTwoEnglish: '',
   coverPhotoUrl: '/images/cover.jpg',
+  backgroundImageUrl: '',
   ceremonyTime: '09:00',
   lunarDate: '',
   venueAddress: 'Battambang, Cambodia',
   mapUrl: 'https://maps.google.com/?q=Battambang+Cambodia',
+  locationImageUrl: '',
+  invitationHeading: '',
   invitationMessage:
     'ឯកឧត្តម លោកឧកញ៉ា លោកជំទាវ លោក លោកស្រី អ្នកនាងកញ្ញា អញ្ជើញចូលរួមជាអធិបតី និងជាភ្ញៀវកិត្តិយស ដើម្បីប្រសិទ្ធិពរជ័យសិរីសួស្តី ជ័យមង្គល ក្នុងពិធីអាពាហ៍ពិពាហ៍ របស់យើងខ្ញុំទាំងពីរ។',
+  invitationMessageEnglish: '',
+  programTitleKhmer: '',
+  programTitleEnglish: '',
+  programSubtitleKhmer: '',
+  programSubtitleEnglish: '',
+  thankYouHeading: '',
   thankYouMessage:
     'វត្តមានឯកឧត្តម លោកឧកញ៉ា លោកជំទាវ លោក លោកស្រី អ្នកនាងកញ្ញា ជាកិត្តិយសដ៏ឧត្តុង្គឧត្តម ចំពោះគ្រួសាររបស់យើងខ្ញុំ។',
+  thankYouMessageEnglish: '',
   giftQrKhr: '/gifts/khqr-riel.png',
   giftQrUsd: '/gifts/khqr-dollar.png',
   giftAccountName: '',
   musicUrl: '/music/wedding-song.mp3',
+  autoPlayMusic: true,
   dressCodeColors: ['#ffffff', '#16285a', '#6c6f8f', '#e8a9b4', '#b3262b'],
   telegramUrl: '',
   facebookUrl: '',
   tiktokUrl: '',
+  titleFont: 'template',
+  titleColor: '',
+  accentColor: '',
+  bodyColor: '',
+  textShadow: false,
+  fallingRoses: true,
+  showNamesOnCover: true,
+  galleryLayout: 'grid',
+  contactPhone: '',
+  directionsKhmer: '',
+  directionsEnglish: '',
+  travelInfoKhmer: '',
+  travelInfoEnglish: '',
+  askMealPreference: true,
+  liveStreamUrl: '',
+  videoUrl: '',
+  sharePhotosUrl: '',
 };

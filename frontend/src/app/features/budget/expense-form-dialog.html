@@ -1,4 +1,4 @@
-<div class="modal-backdrop" (click)="closed.emit()">
+<div class="modal-backdrop" (click)="close()">
   <section
     class="modal-panel"
     role="dialog"
@@ -6,7 +6,15 @@
     aria-labelledby="expense-modal-title"
     (click)="$event.stopPropagation()"
   >
-    <button class="modal-close" type="button" aria-label="Close" (click)="closed.emit()">×</button>
+    <button
+      class="modal-close"
+      type="button"
+      aria-label="Close"
+      [disabled]="isSaving()"
+      (click)="close()"
+    >
+      ×
+    </button>
     <span class="eyebrow">{{ (isEditing() ? 'Update this item' : 'Plan a new cost') | t }}</span>
     <h2 id="expense-modal-title">
       {{ (isEditing() ? 'Edit budget item' : 'Add budget item') | t }}
@@ -26,6 +34,11 @@
         <div>
           <label class="form-label" for="expense-vendor">{{ 'Vendor' | t }}</label
           ><select id="expense-vendor" class="form-input" (change)="updateVendor($event)">
+            @if (hasUnlistedVendor()) {
+              <option [value]="draft().vendorId" selected>
+                {{ draft().vendorName || ('Saved vendor' | t) }}
+              </option>
+            }
             <option value="" [selected]="draft().vendorId === null">
               {{ 'No vendor yet' | t }}
             </option>
@@ -104,17 +117,32 @@
           {{ 'Paid is more than the estimate. Raise the estimate if the cost went up.' | t }}
         </p>
       }
+      @if (actionError()) {
+        <p class="form-error" role="alert">{{ actionError() | t }}</p>
+      }
       <div class="modal-actions">
         @if (isEditing()) {
-          <button class="button button-danger modal-actions-start" type="button" (click)="delete()">
+          <button
+            class="button button-danger modal-actions-start"
+            type="button"
+            [disabled]="isSaving()"
+            (click)="delete()"
+          >
             {{ (confirmingDelete() ? 'Confirm delete' : 'Delete item') | t }}
           </button>
         }
-        <button class="button button-secondary" type="button" (click)="closed.emit()">
+        <button
+          class="button button-secondary"
+          type="button"
+          [disabled]="isSaving()"
+          (click)="close()"
+        >
           {{ 'Cancel' | t }}
         </button>
-        <button class="button button-primary" type="submit" [disabled]="!isValid()">
-          {{ (isEditing() ? 'Save changes' : 'Add to budget') | t }}
+        <button class="button button-primary" type="submit" [disabled]="!isValid() || isSaving()">
+          {{
+            (isSaving() ? 'Saving...' : isEditing() ? 'Save changes' : 'Add to budget') | t
+          }}
         </button>
       </div>
     </form>

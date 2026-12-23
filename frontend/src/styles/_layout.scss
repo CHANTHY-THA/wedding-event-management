@@ -1,9 +1,15 @@
 // Planner shell: sidebar, main column and page heading.
 
 $sidebar-width: 232px;
+$sidebar-collapsed-width: 72px;
 
 .app-shell {
   min-height: 100vh;
+}
+
+.mobile-topbar,
+.mobile-backdrop {
+  display: none;
 }
 
 .sidebar {
@@ -14,15 +20,61 @@ $sidebar-width: 232px;
   width: $sidebar-width;
   flex-direction: column;
   padding: 24px 14px 16px;
-  background: var(--color-brand);
+  border-right: 1px solid var(--color-sidebar-edge);
+  background: var(--color-sidebar);
   color: rgb(255 255 255 / 82%);
+  transition:
+    width var(--duration-base) var(--ease-out),
+    padding var(--duration-base) var(--ease-out);
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sidebar-collapse {
+  position: relative;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: rgb(255 255 255 / 70%);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+}
+
+.sidebar-collapse:hover {
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+
+.sidebar-collapse svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
 }
 
 .brand {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 10px;
   padding: 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
   color: #fff;
   font-family: var(--font-serif);
   font-size: 26px;
@@ -126,40 +178,12 @@ $sidebar-width: 232px;
   text-align: center;
 }
 
-.sidebar-footer {
-  display: grid;
-  gap: 2px;
-  margin-top: auto;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: rgb(0 0 0 / 16%);
-}
-
-.sidebar-footer strong {
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.sidebar-footer small {
-  overflow: hidden;
-  color: rgb(255 255 255 / 68%);
-  font-size: 12px;
-  text-overflow: ellipsis;
-}
-
-.sidebar-settings {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
 .segmented {
   display: flex;
   flex: 1;
   padding: 2px;
   border-radius: var(--radius-sm);
-  background: rgb(0 0 0 / 22%);
+  background: light-dark(rgb(0 0 0 / 22%), rgb(0 0 0 / 41%));
 }
 
 .segmented button {
@@ -187,38 +211,98 @@ $sidebar-width: 232px;
   color: #fff;
 }
 
-.sidebar-account {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.sidebar-signout {
-  min-height: 32px;
-  margin-top: 8px;
-  padding: 0 10px;
-  border: 1px solid rgb(255 255 255 / 24%);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: #fff;
-  cursor: pointer;
-  font-size: 12.5px;
-  font-weight: 600;
-  transition: background 150ms ease;
-}
-
-.sidebar-signout:hover {
-  background: rgb(255 255 255 / 10%);
+.segmented button:disabled {
+  cursor: wait;
 }
 
 .main-content {
   min-height: 100vh;
   margin-left: $sidebar-width;
   padding: 28px clamp(16px, 3vw, 36px) 32px;
+  transition: margin-left var(--duration-base) var(--ease-out);
+}
+
+// Icons only: the names show as a tooltip beside each icon on hover or keyboard focus.
+@media (min-width: 861px) {
+  .sidebar-collapsed {
+    .sidebar {
+      width: $sidebar-collapsed-width;
+      padding-inline: 12px;
+    }
+
+    .main-content {
+      margin-left: $sidebar-collapsed-width;
+    }
+
+    .sidebar-head {
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .brand {
+      padding: 0;
+    }
+
+    .brand-name,
+    .nav-label,
+    .nav-count {
+      display: none;
+    }
+
+    .main-nav {
+      margin-top: 18px;
+    }
+
+    .nav-link {
+      justify-content: center;
+      padding: 0;
+    }
+
+    .nav-link:hover .nav-icon {
+      transform: scale(1.08);
+    }
+
+    .nav-link::after,
+    .sidebar-collapse::after {
+      position: absolute;
+      z-index: 50;
+      top: 50%;
+      left: calc(100% + 14px);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background: light-dark(#1d2623, #2e3532);
+      box-shadow: var(--shadow-lg);
+      color: #fff;
+      content: attr(data-label);
+      font-size: 12.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-4px, -50%);
+      transition:
+        opacity var(--duration-fast) ease,
+        transform var(--duration-fast) ease;
+      white-space: nowrap;
+    }
+
+    .nav-link:is(:hover, :focus-visible)::after,
+    .sidebar-collapse:is(:hover, :focus-visible)::after {
+      opacity: 1;
+      transform: translate(0, -50%);
+    }
+  }
 }
 
 .main-inner {
   max-width: 1240px;
+}
+
+// Dark-mode switch and profile menu, top right, as in the top-tabs layout.
+.main-topbar {
+  display: flex;
+  max-width: 1240px;
+  justify-content: flex-end;
+  margin: -8px 0 12px;
 }
 
 .page-heading {
@@ -273,71 +357,143 @@ h1 {
 }
 
 @media (max-width: 860px) {
-  .sidebar {
-    position: relative;
-    width: auto;
-    padding: 14px 16px 10px;
+  .mobile-topbar {
+    position: fixed;
+    z-index: 40;
+    top: 0;
+    right: 0;
+    left: 0;
+    display: flex;
+    height: 56px;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    border-bottom: 1px solid rgb(255 255 255 / 10%);
+    background: var(--color-sidebar);
+    color: #fff;
   }
 
-  .brand {
-    padding: 0;
-    font-size: 22px;
+  .mobile-menu-button {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    place-items: center;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+  }
+
+  .mobile-menu-button svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+
+  .mobile-brand {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    color: #fff;
+    font-family: var(--font-serif);
+    font-size: 21px;
+    font-weight: 600;
+  }
+
+  .mobile-backdrop {
+    position: fixed;
+    z-index: 29;
+    inset: 56px 0 0;
+    display: block;
+    border: 0;
+    background: light-dark(rgb(20 30 27 / 48%), rgb(0 0 0 / 77%));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-base) var(--ease-out);
+  }
+
+  .sidebar {
+    z-index: 30;
+    top: 56px;
+    width: min(280px, calc(100vw - 48px));
+    padding: 12px;
+    box-shadow: var(--shadow-lg);
+    transform: translateX(-100%);
+    transition: transform var(--duration-base) var(--ease-out);
+  }
+
+  .menu-open .sidebar {
+    transform: translateX(0);
+  }
+
+  .menu-open .mobile-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .sidebar > .sidebar-head {
+    display: none;
   }
 
   .main-nav {
-    display: flex;
-    gap: 4px;
-    margin: 12px -4px 0;
-    overflow-x: auto;
+    display: grid;
+    flex: 1;
+    gap: 3px;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .nav-link {
-    min-height: 34px;
-    padding: 0 10px;
+    min-height: 44px;
+    padding: 0 12px;
     font-size: 13px;
   }
 
   .nav-link::before {
-    display: none;
+    display: block;
+    top: 12px;
+    bottom: 12px;
   }
 
-  .sidebar-footer {
-    position: absolute;
-    top: 10px;
-    right: 16px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0;
-    background: none;
-  }
-
-  .sidebar-settings {
-    margin: 0;
+  .nav-icon {
+    width: 20px;
+    height: 20px;
   }
 
   .segmented button {
-    min-height: 30px;
+    min-height: 34px;
   }
 
-  .sidebar-account {
-    display: none;
-  }
-
-  .sidebar-signout {
-    margin-top: 0;
+  // On phones the profile joins the green top bar, at its right end.
+  .main-topbar {
+    position: fixed;
+    z-index: 41;
+    top: 0;
+    right: 12px;
+    height: 56px;
+    align-items: center;
+    margin: 0;
   }
 
   .main-content {
     min-height: auto;
     margin-left: 0;
-    padding: 20px 16px 24px;
+    padding: 76px 12px 24px;
   }
 }
 
 // Printing (e.g. table cards): only the page content, without the app chrome.
 @media print {
   .sidebar,
+  .main-topbar,
   .toast-outlet {
     display: none !important;
   }

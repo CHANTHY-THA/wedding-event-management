@@ -1,0 +1,8 @@
+{
+  "/api": {
+    "target": "https://wedding-api.thachanthy90.workers.dev",
+    "secure": true,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  }
+}

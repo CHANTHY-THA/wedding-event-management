@@ -24,13 +24,17 @@ export class TemplateStoreService {
     () => this.templates().find((template) => template.id === this.active()) ?? null,
   );
   readonly loadError = signal('');
+  readonly isLoading = signal(false);
 
   async load(): Promise<void> {
+    this.isLoading.set(true);
     try {
       this.apply(await firstValueFrom(this.http.get<TemplateCatalogue>('/api/templates')));
       this.loadError.set('');
     } catch {
       this.loadError.set('Could not load the templates. Please try again.');
+    } finally {
+      this.isLoading.set(false);
     }
   }
 

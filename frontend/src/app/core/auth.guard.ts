@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
-import { PageKey, canOpen, homePathFor } from './permissions';
+import { PageKey, canOpen } from './permissions';
 
 /** Planner pages: send signed-out visitors to the login page, then back again. */
 export const authGuard: CanActivateFn = async (_route, state) => {
@@ -27,7 +27,7 @@ export const roleGuard: CanActivateFn = async (route) => {
   if (!role || !page || canOpen(role, page)) {
     return true;
   }
-  return router.parseUrl(homePathFor(role));
+  return router.parseUrl(auth.homePath());
 };
 
 /** Login page: a user who is already signed in goes straight to their home page. */
@@ -35,6 +35,5 @@ export const signedOutGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   await auth.ensureLoaded();
-  const role = auth.role();
-  return role ? router.parseUrl(homePathFor(role)) : true;
+  return auth.role() ? router.parseUrl(auth.homePath()) : true;
 };

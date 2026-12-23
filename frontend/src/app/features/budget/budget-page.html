@@ -1,71 +1,147 @@
-<section class="page-heading">
-  <div>
-    <p class="overline">{{ 'EVERY COST, ACCOUNTED FOR' | t }}</p>
-    <h1>{{ 'Wedding budget' | t }}</h1>
-    <p class="heading-copy">
-      {{ 'Track what each vendor costs, what is paid, and what is still due.' | t }}
-    </p>
-  </div>
-  <button class="button button-primary" type="button" (click)="openForm(null)">
-    <span>+</span> {{ 'Add budget item' | t }}
-  </button>
-</section>
+<div class="budget-page" [attr.aria-busy]="budgetLoading()">
+  <section class="page-heading budget-heading">
+    <div>
+      <p class="overline">{{ 'EVERY COST, ACCOUNTED FOR' | t }}</p>
+      <h1>{{ 'Wedding budget' | t }}</h1>
+      <p class="heading-copy">
+        {{ 'Track what each vendor costs, what is paid, and what is still due.' | t }}
+      </p>
+    </div>
+    <button
+      class="button button-primary"
+      type="button"
+      [disabled]="!budgetLoaded() || budgetLoading()"
+      (click)="openForm(null)"
+    >
+      <span aria-hidden="true">+</span> {{ 'Add budget item' | t }}
+    </button>
+  </section>
 
-<section class="stats-grid" aria-label="Budget summary">
-  <article class="stat-card budget-total-card">
-    <span class="stat-label">{{ 'Total budget' | t }}</span>
-    @if (isEditingTotal()) {
-      <form class="budget-total-form" (ngSubmit)="saveTotal()">
-        <input
-          class="form-input"
-          type="number"
-          name="budgetTotal"
-          min="0"
-          step="100"
-          aria-label="Total budget in dollars"
-          [ngModel]="totalDraft()"
-          (ngModelChange)="totalDraft.set($event)"
-        />
-        <button class="button button-primary" type="submit">{{ 'Save' | t }}</button>
-      </form>
-    } @else {
-      <strong class="stat-value">{{ budgetTotal() | money }}</strong>
-      <button class="text-link" type="button" (click)="startEditingTotal()">
-        {{ 'Edit budget' | t }}
+  @if (budgetLoading()) {
+    <p class="budget-loading" role="status">{{ 'Loading budget...' | t }}</p>
+  }
+  @if (budgetError()) {
+    <div class="budget-data-error" role="alert">
+      <span>{{ budgetError() | t }}</span>
+      <button type="button" class="text-link" (click)="retryLoading()">
+        {{ 'Try again' | t }}
       </button>
-    }
-  </article>
-  <article class="stat-card">
-    <span class="stat-label">{{ 'Planned' | t }}</span>
-    <strong class="stat-value">{{ budgetPlanned() | money }}</strong>
-    <span class="stat-note"
-      >{{ percent(budgetPlanned(), budgetTotal()) }}% {{ 'of budget' | t }} ·
-      {{ unallocated() | money }} {{ 'unallocated' | t }}</span
-    >
-  </article>
-  <article class="stat-card">
-    <span class="stat-label">{{ 'Paid' | t }}</span>
-    <strong class="stat-value">{{ budgetSpent() | money }}</strong>
-    <span class="stat-note"
-      >{{ percent(budgetSpent(), budgetPlanned()) }}% {{ 'of planned costs' | t }}</span
-    >
-  </article>
-  <article class="stat-card">
-    <span class="stat-label">{{ 'Still to pay' | t }}</span>
-    <strong class="stat-value">{{ budgetDue() | money }}</strong>
-    <span class="stat-note"
-      >{{ expenseCount() }} {{ (expenseCount() === 1 ? 'item' : 'items') | t }}
-      {{ 'in the budget' | t }}</span
-    >
-  </article>
-</section>
+    </div>
+  }
 
-@if (overBudgetBy() > 0) {
-  <p class="budget-warning" role="status">
-    {{ 'Planned costs are over your total budget by' | t }} {{ overBudgetBy() | money }}.
-    {{ 'Raise the budget or trim an item.' | t }}
-  </p>
-}
+  <section class="budget-summary-grid" aria-label="Budget summary">
+    <article class="budget-stat-card budget-stat-total">
+      <div class="budget-stat-copy">
+        <span class="stat-label">{{ 'Total budget' | t }}</span>
+        @if (isEditingTotal()) {
+          <form class="budget-total-form" (ngSubmit)="saveTotal()">
+            <input
+              class="form-input"
+              type="number"
+              name="budgetTotal"
+              min="0"
+              step="100"
+              aria-label="Total budget in dollars"
+              [ngModel]="totalDraft()"
+              (ngModelChange)="totalDraft.set($event)"
+            />
+            <button class="button button-primary" type="submit" [disabled]="isSavingTotal()">
+              {{ (isSavingTotal() ? 'Saving...' : 'Save') | t }}
+            </button>
+          </form>
+        } @else {
+          <strong class="stat-value">{{ budgetTotal() | money }}</strong>
+          <button
+            class="text-link"
+            type="button"
+            [disabled]="!budgetLoaded() || budgetLoading()"
+            (click)="startEditingTotal()"
+          >
+            {{ 'Edit budget' | t }}
+          </button>
+        }
+      </div>
+      <span class="budget-stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 7.5h18v13H3zM3 8l2-4h14l2 4M16 13h5" />
+          <circle cx="16" cy="14" r="1" />
+        </svg>
+      </span>
+    </article>
+
+    <article class="budget-stat-card budget-stat-planned">
+      <div class="budget-stat-copy">
+        <span class="stat-label">{{ 'Planned' | t }}</span>
+        <strong class="stat-value">{{ budgetPlanned() | money }}</strong>
+        <span class="stat-note">
+          {{ percent(budgetPlanned(), budgetTotal()) }}% {{ 'of budget' | t }} ·
+          {{ unallocated() | money }} {{ 'unallocated' | t }}
+        </span>
+      </div>
+      <span class="budget-stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M5 4h14v17H5zM8 8h8M8 12h8m-8 4h5" />
+        </svg>
+      </span>
+    </article>
+
+    <article class="budget-stat-card budget-stat-paid">
+      <div class="budget-stat-copy">
+        <span class="stat-label">{{ 'Paid' | t }}</span>
+        <strong class="stat-value">{{ budgetSpent() | money }}</strong>
+        <span class="stat-note">
+          {{ percent(budgetSpent(), budgetPlanned()) }}% {{ 'of planned costs' | t }}
+        </span>
+        <div
+          class="budget-stat-progress"
+          role="progressbar"
+          [attr.aria-label]="'Paid' | t"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="percent(budgetSpent(), budgetPlanned())"
+        >
+          <span [style.width.%]="percent(budgetSpent(), budgetPlanned())"></span>
+        </div>
+      </div>
+      <span class="budget-stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M5 12.5 9.5 17 19 7" />
+          <circle cx="12" cy="12" r="9" />
+        </svg>
+      </span>
+    </article>
+
+    <article class="budget-stat-card budget-stat-due">
+      <div class="budget-stat-copy">
+        <span class="stat-label">{{ 'Still to pay' | t }}</span>
+        <strong class="stat-value">{{ budgetDue() | money }}</strong>
+        <span class="stat-note">
+          {{ expenseCount() }} {{ (expenseCount() === 1 ? 'item' : 'items') | t }}
+          {{ 'in the budget' | t }}
+        </span>
+      </div>
+      <span class="budget-stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M16 3v4M8 3v4M3 10h18m-9 4v3m-1.5-1.5H12" />
+        </svg>
+      </span>
+    </article>
+  </section>
+
+  @if (overBudgetBy() > 0) {
+    <p class="budget-warning" role="status">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3 2.8 20h18.4L12 3Z" />
+        <path d="M12 9v5m0 3h.01" />
+      </svg>
+      <span>
+        {{ 'Planned costs are over your total budget by' | t }} {{ overBudgetBy() | money }}.
+        {{ 'Raise the budget or trim an item.' | t }}
+      </span>
+    </p>
+  }
+</div>
 
 <div class="budget-layout">
   <section class="panel" aria-labelledby="expenses-title">
@@ -129,7 +205,9 @@
             <tr>
               <td>
                 <strong>{{ expense.name }}</strong
-                ><small>{{ vendorName(expense.vendorId) || 'No vendor yet' }}</small>
+                ><small>{{
+                  vendorName(expense.vendorId, expense.vendorName) || ('No vendor yet' | t)
+                }}</small>
               </td>
               <td>{{ expense.category }}</td>
               <td class="amount">{{ expense.estimated | money }}</td>
@@ -165,6 +243,7 @@
                   class="button button-secondary expense-edit"
                   type="button"
                   [attr.aria-label]="'Edit ' + expense.name"
+                  [disabled]="!budgetLoaded() || budgetLoading()"
                   (click)="openForm(expense)"
                 >
                   {{ 'Edit' | t }}
@@ -174,7 +253,11 @@
           } @empty {
             <tr>
               <td class="empty-state" colspan="7">
-                @if (expenseCount()) {
+                @if (budgetLoading()) {
+                  {{ 'Loading budget...' | t }}
+                } @else if (budgetError()) {
+                  {{ 'Could not load budget. Please try again.' | t }}
+                } @else if (expenseCount()) {
                   {{ 'No budget items match your filters.' | t }}
                   <button class="text-link" type="button" (click)="resetFilters()">
                     {{ 'Clear filters' | t }}
@@ -212,7 +295,16 @@
             <span class="upcoming-amount">{{ amountDue(expense) | money }}</span>
           </li>
         } @empty {
-          <li class="list-empty">{{ 'Everything is paid.' | t }}</li>
+          <li class="list-empty">
+            {{
+              (budgetLoading()
+                ? 'Loading budget...'
+                : budgetError()
+                  ? 'Could not load budget. Please try again.'
+                  : 'Everything is paid.'
+              ) | t
+            }}
+          </li>
         }
       </ul>
     </section>
@@ -240,7 +332,16 @@
             </div>
           </li>
         } @empty {
-          <li class="list-empty">{{ 'Categories appear once you add budget items.' | t }}</li>
+          <li class="list-empty">
+            {{
+              (budgetLoading()
+                ? 'Loading budget...'
+                : budgetError()
+                  ? 'Could not load budget. Please try again.'
+                  : 'Categories appear once you add budget items.'
+              ) | t
+            }}
+          </li>
         }
       </ul>
     </section>
@@ -248,7 +349,7 @@
 </div>
 
 <footer class="page-footer">
-  {{ 'Interactive preview · changes reset when you refresh the page.' | t }}
+  {{ 'Budget changes are saved to your wedding.' | t }}
 </footer>
 
 @if (isFormOpen()) {

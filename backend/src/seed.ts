@@ -14,14 +14,14 @@ export const DEMO_WEDDING_NAME = 'Simeng & Chanthy';
 
 /** The demo guests' invitation links, matching the planner app's sample guest list. */
 export const DEMO_GUESTS: [token: string, name: string][] = [
-  ['a7d4e2c9f0614b83', 'Emma & James'],
-  ['b19f3a06d5e748c2', 'Sarah Martin'],
-  ['c6e24d801a7f49b3', 'The Chen Family'],
-  ['d0385b2a9e6147fc', 'David & Lina'],
-  ['e7a203f1486d4b95', 'Olivia Chen'],
-  ['f51b8c3472d04ea6', 'Noah Wilson'],
-  ['016c9a72e53d4fb8', 'Harper & Lucas'],
-  ['28d0e54f61a749bc', 'The Miller Family'],
+  ['a7d4e2c9f0614b83', 'Kimhong & Sreypich'],
+  ['b19f3a06d5e748c2', 'Phanu & Sreymean'],
+  ['c6e24d801a7f49b3', 'Thon & Sophea'],
+  ['d0385b2a9e6147fc', 'Phanit & Wife'],
+  ['e7a203f1486d4b95', 'Chanthea Phon'],
+  ['f51b8c3472d04ea6', 'Sok Chhat'],
+  ['016c9a72e53d4fb8', 'Rasy Phon'],
+  ['28d0e54f61a749bc', 'Sinet & Family'],
 ];
 
 /**
@@ -61,6 +61,16 @@ export async function seedDemo(db: Db): Promise<number> {
         [weddingId, token, name],
       );
     }
+    await tx.query(
+      `INSERT INTO wedding_events
+         (wedding_id, id, name, type, partner_one, partner_two, event_date, rsvp_deadline,
+          time, venue, city, venue_address, map_url, cover_photo_url)
+       VALUES ($1, 'seed-wedding', $2, 'Wedding', 'Simeng', 'Chanthy', '2028-01-08',
+               '2027-12-15', '17:00', 'Battambang', 'Cambodia', 'Battambang, Cambodia',
+               'https://maps.google.com/?q=Battambang+Cambodia', '/images/cover.jpg')
+       ON CONFLICT (wedding_id, id) DO NOTHING`,
+      [weddingId, DEMO_WEDDING_NAME],
+    );
     return weddingId;
   });
 }

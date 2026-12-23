@@ -24,6 +24,8 @@ export class VendorFormDialog {
   protected readonly statuses = CONTRACT_STATUSES;
   protected readonly isEditing = computed(() => this.vendor() !== null);
   protected readonly confirmingDelete = signal(false);
+  protected readonly isSaving = signal(false);
+  protected readonly actionError = signal('');
   protected readonly draft = linkedSignal<NewVendor>(() => {
     const vendor = this.vendor();
     if (vendor) {
@@ -56,6 +58,12 @@ export class VendorFormDialog {
     this.draft.update((draft) => ({ ...draft, contractStatus: status }));
   }
 
+  protected close(): void {
+    if (!this.isSaving()) {
+      this.closed.emit();
+    }
+  }
+
   protected submit(): void {
     const draft = this.draft();
     const details: NewVendor = {
@@ -82,7 +90,7 @@ export class VendorFormDialog {
     this.closed.emit();
   }
 
-  protected delete(): void {
+  protected async delete(): Promise<void> {
     const vendor = this.vendor();
     if (!vendor) {
       return;
@@ -91,8 +99,17 @@ export class VendorFormDialog {
       this.confirmingDelete.set(true);
       return;
     }
-    this.data.removeVendor(vendor.id);
-    this.toast.show(`${vendor.name} removed from your vendors`, 'info');
-    this.closed.emit();
+    this.isSaving.set(true);
+    this.actionError.set('');
+    try {
+      await this.data.removeVendor(vendor.id);
+      this.toast.show(`${vendor.name} removed from your vendors`, 'info');
+      this.closed.emit();
+    } catch {
+      this.actionError.set('Could not remove vendor. Please try again.');
+      this.toast.show('Could not remove vendor. Please try again.', 'danger');
+    } finally {
+      this.isSaving.set(false);
+    }
   }
 }

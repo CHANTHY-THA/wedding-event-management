@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { loadConfig } from '../config.js';
 import { connect } from '../db.js';
 import { migrate } from '../migrate.js';

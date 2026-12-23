@@ -22,6 +22,8 @@ describe('sign-in', () => {
       name: 'Simeng & Chanthy',
       role: 'couple',
       wedding: { id: expect.any(Number), name: 'Simeng & Chanthy' },
+      layoutMode: 'workspace',
+      themeMode: 'system',
     });
     const cookie = String(response.headers['set-cookie']);
     expect(cookie).toMatch(/^vows_session=[\w-]{43};/);

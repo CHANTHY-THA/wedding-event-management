@@ -23,6 +23,8 @@ export class GiftsPage {
   private readonly document = inject(DOCUMENT);
 
   protected readonly gifts = this.data.gifts;
+  protected readonly giftsLoading = this.data.giftsLoading;
+  protected readonly giftsError = this.data.giftsError;
   protected readonly totals = computed(() => cashTotals(this.gifts()));
   protected readonly combinedUsdTotal = computed(() => {
     const totals = this.totals();
@@ -54,15 +56,31 @@ export class GiftsPage {
   /** The gift being edited, or null when recording a new one. */
   protected readonly editingGift = signal<GiftRecord | null>(null);
 
-  protected guestGroup(gift: GiftRecord): string {
-    return this.data.guests().find((guest) => guest.id === gift.guestId)?.group ?? '';
+  constructor() {
+    void this.data.ensureGiftsLoaded();
   }
 
-  protected toggleThanked(gift: GiftRecord): void {
-    this.data.toggleGiftThanked(gift.id);
-    if (!gift.thanked) {
-      this.toast.show(`Thank-you to ${gift.giverName} marked as sent`);
+  protected guestGroup(gift: GiftRecord): string {
+    return (
+      gift.guestGroup ??
+      this.data.giftGuests().find((guest) => guest.id === gift.guestId)?.group ??
+      ''
+    );
+  }
+
+  protected async toggleThanked(gift: GiftRecord): Promise<void> {
+    try {
+      await this.data.setGiftThanked(gift.id, !gift.thanked);
+      if (!gift.thanked) {
+        this.toast.show(`Thank-you to ${gift.giverName} marked as sent`);
+      }
+    } catch {
+      this.toast.show('Could not update the thank-you status. Please try again.', 'danger');
     }
+  }
+
+  protected retryLoading(): void {
+    void this.data.loadGifts();
   }
 
   protected openForm(gift: GiftRecord | null): void {
@@ -71,7 +89,7 @@ export class GiftsPage {
   }
 
   protected exportCsv(): void {
-    const csv = giftsToCsv(this.gifts(), this.data.guests());
+    const csv = giftsToCsv(this.gifts(), this.data.allGuests());
     // A byte-order mark lets Excel open the file as UTF-8, so Khmer names stay readable.
     const blob = new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);

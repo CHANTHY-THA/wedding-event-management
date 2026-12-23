@@ -1,3 +1,4 @@
+import type { LayoutMode } from './auth.service';
 import { UserRole } from './wedding.models';
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -46,8 +47,13 @@ export function canOpen(role: UserRole, page: PageKey): boolean {
   return (PAGE_ROLES[page] as UserRole[]).includes(role);
 }
 
-/** Where a role lands after signing in, or when it opens a page it may not see. */
-export function homePathFor(role: UserRole): string {
-  const page = (Object.keys(PAGE_PATHS) as PageKey[]).find((key) => canOpen(role, key))!;
+/**
+ * Where a role lands after signing in, or when it opens a page it may not see. The sidebar
+ * layout skips the event list and starts on the first sidebar page instead.
+ */
+export function homePathFor(role: UserRole, layoutMode: LayoutMode = 'workspace'): string {
+  const page = (Object.keys(PAGE_PATHS) as PageKey[]).find(
+    (key) => canOpen(role, key) && !(layoutMode === 'sidebar' && key === 'events'),
+  )!;
   return PAGE_PATHS[page];
 }

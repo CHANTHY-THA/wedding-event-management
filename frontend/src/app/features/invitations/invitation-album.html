@@ -1,0 +1,129 @@
+<!-- The invitation album: the couple's pre-wedding photos, saved for every guest's invitation.
+     Shown in the Template page's design editor, under "Cover". Photos can be chosen with the
+     "Add photo" tile or dropped anywhere on the album. -->
+<div
+  class="album"
+  [class.is-dragging]="isDragging()"
+  (dragenter)="onDragOver($event)"
+  (dragover)="onDragOver($event)"
+  (dragleave)="onDragLeave($event)"
+  (drop)="onDrop($event)"
+>
+  <div class="album-summary">
+    <span class="album-count" [class.is-full]="!remainingPhotoSlots()">
+      {{ ownPhotoCount() }} / {{ maxPhotos }} {{ 'photos' | t }}
+    </span>
+    <span class="album-meter" aria-hidden="true">
+      <span [style.width.%]="(ownPhotoCount() / maxPhotos) * 100"></span>
+    </span>
+  </div>
+  <p class="album-help">
+    {{ 'Photos you can still add' | t }}: {{ remainingPhotoSlots() }} · JPG, PNG, WebP (8 MB).
+    {{ 'Every guest sees them in their invitation.' | t }}
+  </p>
+
+  @if (photosError()) {
+    <p class="status-message" role="alert">{{ photosError() | t }}</p>
+  }
+  @if (photoMessage()) {
+    <p class="status-message" role="status">{{ photoMessage() }}</p>
+  }
+  @if (usingSamplePhotos()) {
+    <p class="photo-sample-note">
+      {{
+        'These are sample photos. Guests see them until you add your own, which then replace them.'
+          | t
+      }}
+    </p>
+  }
+
+  <div class="photo-manager-grid">
+    @if (remainingPhotoSlots() > 0 && !isUploadingPhotos()) {
+      <label class="photo-add-tile photo-upload-button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <span>{{ 'Add photo' | t }}</span>
+        <small>{{ 'or drop them here' | t }}</small>
+        <input
+          class="visually-hidden"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          aria-label="Add pre-wedding photos to the invitation"
+          (change)="onFilesChosen($event)"
+        />
+      </label>
+    }
+
+    @for (photo of photos(); track photo.id; let index = $index) {
+      <figure class="photo-manager-item" [class.is-confirming]="confirmingId() === photo.id">
+        <button
+          type="button"
+          class="photo-open"
+          [attr.aria-label]="('View photo' | t) + ': ' + photo.name"
+          (click)="lightboxIndex.set(index)"
+        >
+          <img [src]="photo.url" [alt]="'Pre-wedding photo: ' + photo.name" loading="lazy" />
+        </button>
+        <figcaption>
+          <span>{{ photo.name }}</span>
+        </figcaption>
+
+        @if (usingSamplePhotos()) {
+          <small class="photo-sample-tag">{{ 'Sample' | t }}</small>
+        } @else if (confirmingId() === photo.id) {
+          <div class="photo-confirm" role="group" [attr.aria-label]="'Remove ' + photo.name">
+            <strong>{{ 'Remove this photo?' | t }}</strong>
+            <div>
+              <button
+                type="button"
+                class="photo-confirm-yes"
+                [disabled]="removingPhotoId() !== null"
+                (click)="removePhoto(photo.id)"
+              >
+                {{ (removingPhotoId() === photo.id ? 'Removing…' : 'Remove') | t }}
+              </button>
+              <button
+                type="button"
+                class="photo-confirm-no"
+                [disabled]="removingPhotoId() !== null"
+                (click)="confirmingId.set(null)"
+              >
+                {{ 'Cancel' | t }}
+              </button>
+            </div>
+          </div>
+        } @else {
+          <button
+            type="button"
+            class="photo-remove"
+            [attr.aria-label]="'Remove ' + photo.name"
+            [disabled]="removingPhotoId() !== null"
+            (click)="confirmingId.set(photo.id)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        }
+      </figure>
+    }
+
+    @for (slot of pendingSlots(); track $index) {
+      <div class="photo-pending" role="status" [attr.aria-label]="'Saving…' | t">
+        <span class="photo-spinner" aria-hidden="true"></span>
+      </div>
+    }
+  </div>
+
+  @if (!photos().length && !pendingSlots().length) {
+    <p class="photo-empty-state">
+      {{ 'Your invitation will show its photo gallery here after you add photos.' | t }}
+    </p>
+  }
+
+  @if (isDragging()) {
+    <div class="album-drop-hint" aria-hidden="true">
+      {{ (remainingPhotoSlots() ? 'Drop photos here to add them' : 'The album is full') | t }}
+    </div>
+  }
+</div>
+
+<app-photo-lightbox [photos]="lightboxPhotos()" [(index)]="lightboxIndex" />

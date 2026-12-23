@@ -21,12 +21,17 @@ export function filterGuests(guests: Guest[], searchTerm: string, status: RsvpFi
   const query = searchTerm.trim().toLowerCase();
 
   return guests.filter((guest) => {
-    const matchesQuery =
-      !query ||
-      guest.name.toLowerCase().includes(query) ||
-      guest.group.toLowerCase().includes(query) ||
-      guest.relationship.toLowerCase().includes(query) ||
-      guest.tags.some((tag) => tag.toLowerCase().includes(query));
+    const matchesQuery = [
+      guest.name,
+      guest.nickname ?? '',
+      guest.group,
+      guest.relationship,
+      guest.email,
+      guest.phone,
+      guest.wish ?? '',
+      guest.note ?? '',
+      ...guest.tags,
+    ].some((value) => value.toLowerCase().includes(query));
     const matchesStatus = status === 'all' || guest.rsvp === status;
 
     return matchesQuery && matchesStatus;

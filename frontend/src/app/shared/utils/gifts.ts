@@ -69,7 +69,7 @@ export function giftsToCsv(gifts: GiftRecord[], guests: Guest[]): string {
     const guest = guests.find((entry) => entry.id === gift.guestId);
     return [
       gift.giverName,
-      guest?.group ?? '',
+      gift.guestGroup ?? guest?.group ?? '',
       gift.type,
       gift.type === 'Cash' ? gift.amount : '',
       gift.type === 'Cash' ? gift.currency : '',

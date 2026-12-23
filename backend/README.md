@@ -11,7 +11,7 @@ and keeps its data in `backend/.data/`.
 ```sh
 cd backend
 npm install
-npm run seed     # creates the tables and the demo wedding, accounts and guest links
+npm run seed     # creates tables and the demo wedding, event, accounts and guest links
 npm run dev      # API on http://localhost:3000, restarts when files change
 ```
 
@@ -41,10 +41,16 @@ npm run typecheck
 | `PGLITE_DIR` | `.data/pglite` | Where the local PGlite database is kept. |
 | `SECURE_COOKIES` | `true` when `NODE_ENV=production` | Sign-in cookie only over HTTPS. |
 | `ORDER_TTL_MINUTES` | `15` | How long a checkout QR stays valid. |
+| `RESEND_API_KEY` | – | Sends password reset emails through Resend. Unset in development: the email, link included, is printed to the API console. |
+| `EMAIL_FROM` | `E-Planning <onboarding@resend.dev>` | Sender of account emails; use an address on a domain verified in Resend. |
+| `APP_URL` | `http://localhost:4200` (none in production) | Web app address used in email links. Required in production when `RESEND_API_KEY` is set. |
 
 ## Production
 
-1. Create a PostgreSQL database and set `DATABASE_URL`. Run `npm run migrate` on each release.
+1. Create a PostgreSQL database and set `DATABASE_URL`. Run `npm run migrate` against that
+   database on each release before deploying. The Cloudflare Worker does not apply migrations
+   automatically; confirm the output includes `009_budget_vendor_name.sql`, `010_events.sql`,
+   `011_events_program_agenda.sql`, and `012_normalize_event_agendas.sql`.
 2. Run the API with `NODE_ENV=production npm start` (HTTPS in front of it). The demo seed and
    the sandbox payment provider refuse to run in production.
 3. Build the app and run its server with `API_URL` pointing at the API, and `NG_ALLOWED_HOSTS`
@@ -53,6 +59,45 @@ npm run typecheck
    ```sh
    API_URL=http://localhost:3000 NG_ALLOWED_HOSTS=example.com node dist/wedding-event-management/server/server.mjs
    ```
+
+## Password reset
+
+- "Forgot your password?" posts to `POST /api/auth/forgot-password`. It always answers `204`, so
+  it never reveals whether an email has an account; real accounts get an email with a link to
+  `APP_URL/reset-password#token=…`. The link works once and expires after 30 minutes.
+- `POST /api/auth/reset-password` checks the link, saves the new password (12+ characters),
+  cancels the user's other reset links and signs them out on every device.
+- Only a hash of each token is stored (`password_resets`). Requests are rate limited per address.
+- On Cloudflare, set the key as a secret and the rest as vars:
+
+  ```sh
+  npx wrangler secret put RESEND_API_KEY
+  ```
+
+  and add `"EMAIL_FROM"` and `"APP_URL"` under `vars` in `wrangler.jsonc`. Run `npm run migrate`
+  first so `015_password_resets.sql` is applied.
+
+## Photo storage (Cloudflare R2)
+
+- Album photos and design images (cover, background, map, gift QR) are uploaded to the API.
+  Their details (wedding, name, type) are stored in `invitation_photos`. The files themselves
+  go to a **file store**:
+  - On the Worker with the `FILES` R2 binding (`wrangler.jsonc`), files go to the R2 bucket
+    under `invitation-photos/<key>`.
+  - Without a bucket (local development, the Node server, a Worker with no binding), files stay
+    in the database (`invitation_photos.data`), as before.
+- Guests still load photos from `/api/public/invitation-photos/<key>`, so addresses never change.
+- Photos saved in the database before R2 was set up keep working. The Worker's cron copies them
+  to R2, 20 a minute, and then clears them from the database.
+- Removing a photo, or saving a design that no longer uses an image, deletes the file too.
+- First-time setup, before deploying:
+
+  ```sh
+  npx wrangler r2 bucket create wedding-files
+  npm run migrate   # against production: applies 019–021 (photos, design images, file store)
+  ```
+
+  The bucket stays private: the API serves its files, so no public bucket address is needed.
 
 ## How purchases work
 

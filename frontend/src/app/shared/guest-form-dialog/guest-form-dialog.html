@@ -1,186 +1,404 @@
-<div class="modal-backdrop" (click)="closed.emit()">
+<div class="modal-backdrop guest-form-backdrop" [class.is-closing]="closing()" (click)="close()">
   <section
-    class="modal-panel"
+    class="guest-form-panel"
     role="dialog"
     aria-modal="true"
-    aria-labelledby="modal-panel-title"
+    aria-labelledby="guest-form-title"
     (click)="$event.stopPropagation()"
   >
-    <button class="modal-close" type="button" aria-label="Close" (click)="closed.emit()">×</button>
-    <span class="eyebrow">{{ (isEditing() ? 'EDIT GUEST' : 'ADD TO YOUR CELEBRATION') | t }}</span>
-    <h2 id="modal-panel-title">{{ (isEditing() ? 'Edit guest' : 'Add a guest') | t }}</h2>
-    <p class="modal-copy">
-      {{
-        (isEditing()
-          ? 'Update this guest and invitation details.'
-          : 'Invite someone special to celebrate with you.'
-        ) | t
-      }}
-    </p>
-    <form (ngSubmit)="submit()">
-      <label class="form-label" for="guest-name">{{ 'Guest or party name' | t }}</label>
-      <input
-        id="guest-name"
-        class="form-input"
-        type="text"
-        [value]="draft().name"
-        (input)="updateField('name', $event)"
-        required
-        maxlength="80"
-        placeholder="e.g. Alex Morgan"
-      />
-      <div class="form-grid">
-        <div>
-          <label class="form-label" for="guest-group">{{ 'Family or group' | t }}</label
-          ><input
-            id="guest-group"
-            class="form-input"
-            type="text"
-            [value]="draft().group"
-            (input)="updateField('group', $event)"
-            placeholder="Bride’s family"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="guest-side">{{ 'Wedding side' | t }}</label
-          ><select
-            id="guest-side"
-            class="form-input"
-            [value]="draft().side"
-            (change)="updateField('side', $event)"
-          >
-            <option>Shared</option>
-            <option>Bride</option>
-            <option>Groom</option>
-          </select>
-        </div>
-        <div>
-          <label class="form-label" for="party-size">{{ 'Invited guests' | t }}</label
-          ><input
-            id="party-size"
-            class="form-input"
-            type="number"
-            [value]="draft().partySize"
-            (input)="updateField('partySize', $event)"
-            min="1"
-            max="20"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="plus-ones">{{ 'Plus-ones' | t }}</label
-          ><input
-            id="plus-ones"
-            class="form-input"
-            type="number"
-            [value]="draft().plusOnes"
-            (input)="updateField('plusOnes', $event)"
-            min="0"
-            max="20"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="children">{{ 'Children' | t }}</label
-          ><input
-            id="children"
-            class="form-input"
-            type="number"
-            [value]="draft().children"
-            (input)="updateField('children', $event)"
-            min="0"
-            max="20"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="relationship">{{ 'Relationship' | t }}</label
-          ><input
-            id="relationship"
-            class="form-input"
-            type="text"
-            [value]="draft().relationship"
-            (input)="updateField('relationship', $event)"
-            placeholder="Friend, cousin..."
-          />
-        </div>
-        <div>
-          <label class="form-label" for="guest-nickname">{{ 'Nickname Or English Name' | t }}</label
-          ><input
-            id="guest-nickname"
-            class="form-input"
-            type="text"
-            [value]="draft().nickname ?? ''"
-            (input)="updateField('nickname', $event)"
-            maxlength="80"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="guest-email">{{ 'Email' | t }}</label
-          ><input
-            id="guest-email"
-            class="form-input"
-            type="email"
-            [value]="draft().email"
-            (input)="updateField('email', $event)"
-          />
-        </div>
-        <div>
-          <label class="form-label" for="guest-phone">{{ 'Phone' | t }}</label
-          ><input
-            id="guest-phone"
-            class="form-input"
-            type="tel"
-            [value]="draft().phone"
-            (input)="updateField('phone', $event)"
-          />
-        </div>
+    <header class="guest-form-header">
+      <span class="sheet-handle" aria-hidden="true"></span>
+      <h2 id="guest-form-title">{{ (isEditing() ? 'Edit guest' : 'Add new guest') | t }}</h2>
+      <p class="guest-form-copy">
+        {{
+          (isEditing() ? 'Update the guest details below.' : 'Fill in the guest details below.') | t
+        }}
+      </p>
+      <button
+        class="guest-form-close"
+        type="button"
+        [attr.aria-label]="'Close' | t"
+        [disabled]="isSaving()"
+        (click)="close()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </header>
+
+    <!-- novalidate: our own translated "Please enter a name." replaces the browser's
+         English-only tooltip for the required Name field. -->
+    <form class="guest-form" novalidate [attr.aria-busy]="isSaving()" (submit)="submit($event)">
+      <!-- A div scrolls (a fieldset can't shrink inside a flex column); the fieldset lays out the fields. -->
+      <div class="guest-form-body" (focusin)="revealField($event)">
+        <fieldset class="guest-form-fields" [class.is-saving]="isSaving()" [disabled]="isSaving()">
+          <!-- Name -->
+          <div class="field">
+            <label class="field-label" for="guest-name">
+              {{ 'Name' | t }} <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              #nameInput
+              id="guest-name"
+              class="field-input"
+              type="text"
+              [class.is-invalid]="nameError()"
+              [class.shake]="shake()"
+              [attr.aria-invalid]="nameError()"
+              [attr.aria-describedby]="nameError() ? 'guest-name-error' : null"
+              [value]="draft().name"
+              (input)="updateText('name', $event)"
+              (animationend)="shake.set(false)"
+              (keydown.enter)="focusNext($event, 'guest-nickname')"
+              required
+              maxlength="80"
+              autocomplete="off"
+              autocapitalize="words"
+              enterkeyhint="next"
+              [placeholder]="'Enter name' | t"
+            />
+            @if (nameError()) {
+              <p class="field-error" id="guest-name-error" role="alert">
+                {{ 'Please enter a name.' | t }}
+              </p>
+            }
+          </div>
+
+          <!-- Nickname -->
+          <div class="field">
+            <label class="field-label" for="guest-nickname">
+              {{ 'Nickname or English name' | t }}
+              <span class="optional-mark">({{ 'optional' | t }})</span>
+            </label>
+            <input
+              id="guest-nickname"
+              class="field-input"
+              type="text"
+              [value]="draft().nickname ?? ''"
+              (input)="updateText('nickname', $event)"
+              (keydown.enter)="focusNext($event, 'guest-group')"
+              maxlength="80"
+              autocomplete="off"
+              autocapitalize="words"
+              enterkeyhint="next"
+              [placeholder]="'Enter a nickname or English name' | t"
+            />
+          </div>
+
+          <!-- Group -->
+          <div class="field">
+            <div class="field-label-row">
+              <label class="field-label" for="guest-group">
+                {{ 'Group' | t }} <span class="optional-mark">({{ 'optional' | t }})</span>
+              </label>
+              <button class="manage-button" type="button" (click)="managing.set('group')">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path
+                    d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
+                  />
+                </svg>
+                {{ 'Manage groups' | t }}
+              </button>
+            </div>
+            @if (customGroup()) {
+              <div class="field-with-action swap-in">
+                <input
+                  id="guest-group"
+                  class="field-input"
+                  type="text"
+                  [value]="draft().group"
+                  (input)="updateText('group', $event)"
+                  (keydown.escape)="backToGroupList()"
+                  (keydown.enter)="focusNext($event, 'guest-tags')"
+                  maxlength="80"
+                  autocomplete="off"
+                  enterkeyhint="next"
+                  [placeholder]="'Type a new group' | t"
+                />
+                <button
+                  class="icon-button field-action"
+                  type="button"
+                  [attr.aria-label]="'Back to list' | t"
+                  [title]="'Back to list' | t"
+                  (click)="backToGroupList()"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6 6 18" />
+                  </svg>
+                </button>
+              </div>
+            } @else {
+              <select
+                id="guest-group"
+                class="field-input field-select swap-in"
+                [class.is-placeholder]="!draft().group"
+                (change)="pickGroup($event)"
+              >
+                <option value="" [selected]="!draft().group">
+                  {{ (guestsLoading() ? 'Loading…' : 'Add a group') | t }}
+                </option>
+                @for (option of groupOptions(); track option) {
+                  <option [value]="option" [selected]="option === draft().group">
+                    {{ option }}
+                  </option>
+                }
+                <option [value]="CUSTOM_OPTION">{{ '+ New group…' | t }}</option>
+              </select>
+            }
+          </div>
+
+          <!-- Tags -->
+          <div class="field">
+            <div class="field-label-row">
+              <label class="field-label" for="guest-tags">
+                {{ 'Tag' | t }} <span class="optional-mark">({{ 'optional' | t }})</span>
+              </label>
+              <button class="manage-button" type="button" (click)="managing.set('tag')">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path
+                    d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
+                  />
+                </svg>
+                {{ 'Manage tags' | t }}
+              </button>
+            </div>
+            <!-- One box: chosen tags as chips, then the picker (or the typed entry) -->
+            <div class="tag-box" [class.has-tags]="draft().tags.length > 0">
+              @for (tag of draft().tags; track tag) {
+                <span class="tag-chip">
+                  <span class="tag-chip-text">{{ tag }}</span>
+                  <button
+                    class="tag-chip-remove"
+                    type="button"
+                    [attr.aria-label]="('Remove' | t) + ' ' + tag"
+                    [title]="'Remove' | t"
+                    (click)="removeTag(tag)"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M7 7l10 10M17 7 7 17" />
+                    </svg>
+                  </button>
+                </span>
+              }
+              @if (customTag()) {
+                <span class="tag-entry swap-in">
+                  <input
+                    id="guest-tags"
+                    class="tag-box-control"
+                    type="text"
+                    maxlength="40"
+                    autocomplete="off"
+                    enterkeyhint="done"
+                    [placeholder]="'Type a new tag' | t"
+                    [value]="tagInput()"
+                    (input)="updateTagInput($event)"
+                    (keydown.enter)="addTypedTag($event)"
+                    (keydown.escape)="cancelTypedTag()"
+                  />
+                  <button
+                    class="icon-button icon-button-primary"
+                    type="button"
+                    [disabled]="!tagInput().trim()"
+                    [attr.aria-label]="'Add' | t"
+                    [title]="'Add' | t"
+                    (click)="addTypedTag()"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M5 12.5 10 17l9-10" />
+                    </svg>
+                  </button>
+                  <button
+                    class="icon-button"
+                    type="button"
+                    [attr.aria-label]="'Cancel' | t"
+                    [title]="'Cancel' | t"
+                    (click)="cancelTypedTag()"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                  </button>
+                </span>
+              } @else {
+                <select
+                  id="guest-tags"
+                  class="tag-box-control tag-box-select swap-in"
+                  (change)="pickTag($event)"
+                >
+                  <option value="" selected>
+                    {{
+                      (guestsLoading()
+                        ? 'Loading…'
+                        : draft().tags.length
+                          ? 'Add another tag'
+                          : 'Insert tag'
+                      ) | t
+                    }}
+                  </option>
+                  @for (option of tagOptions(); track option) {
+                    <option [value]="option">{{ option }}</option>
+                  }
+                  <option [value]="CUSTOM_OPTION">{{ '+ New tag…' | t }}</option>
+                </select>
+              }
+            </div>
+          </div>
+
+          <!-- Phone -->
+          <div class="field">
+            <label class="field-label" for="guest-phone">
+              {{ 'Phone' | t }} <span class="optional-mark">({{ 'optional' | t }})</span>
+            </label>
+            <input
+              id="guest-phone"
+              class="field-input"
+              type="tel"
+              inputmode="tel"
+              autocomplete="off"
+              enterkeyhint="next"
+              maxlength="40"
+              [placeholder]="'e.g. 012 345 678' | t"
+              [value]="draft().phone"
+              (input)="updateText('phone', $event)"
+              (keydown.enter)="focusNext($event, 'guest-party-size')"
+            />
+          </div>
+
+          <!-- Invited guests: how many people this invitation covers (limits the RSVP). -->
+          <div class="field">
+            <label class="field-label" for="guest-party-size">{{ 'Invited guests' | t }}</label>
+            <div class="stepper">
+              <button
+                class="stepper-button"
+                type="button"
+                [attr.aria-label]="('Decrease' | t) + ' ' + ('Invited guests' | t)"
+                [disabled]="draft().partySize <= MIN_PARTY"
+                (click)="stepPartySize(-1)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg>
+              </button>
+              <input
+                id="guest-party-size"
+                class="stepper-input"
+                type="number"
+                inputmode="numeric"
+                [min]="MIN_PARTY"
+                [max]="MAX_PARTY"
+                [value]="draft().partySize"
+                (change)="setPartySize($event)"
+              />
+              <button
+                class="stepper-button"
+                type="button"
+                [attr.aria-label]="('Increase' | t) + ' ' + ('Invited guests' | t)"
+                [disabled]="draft().partySize >= MAX_PARTY"
+                (click)="stepPartySize(1)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
+              </button>
+            </div>
+            <p class="field-hint">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5M12 8h.01" />
+              </svg>
+              {{ 'Including the guest. Limits how many can reply as attending.' | t }}
+            </p>
+          </div>
+
+          <!-- Notes -->
+          <div class="field">
+            <label class="field-label" for="guest-note">
+              {{ 'Notes' | t }} <span class="optional-mark">({{ 'optional' | t }})</span>
+            </label>
+            <textarea
+              id="guest-note"
+              class="field-input field-textarea"
+              rows="3"
+              [value]="draft().note ?? ''"
+              (input)="updateText('note', $event)"
+              maxlength="500"
+              [placeholder]="'Enter a note.' | t"
+            ></textarea>
+          </div>
+
+          <!-- Invitation language -->
+          <div class="field">
+            <span class="field-label" id="guest-language-label">{{ 'Desired language' | t }}</span>
+            <!-- Three choices: one tap each, no dropdown to open -->
+            <div class="segmented" role="radiogroup" aria-labelledby="guest-language-label">
+              @for (option of LANGUAGES; track option.value) {
+                <label
+                  class="segmented-option"
+                  [class.is-active]="option.value === (draft().language ?? '')"
+                >
+                  <input
+                    type="radio"
+                    name="guest-language"
+                    [value]="option.value"
+                    [checked]="option.value === (draft().language ?? '')"
+                    (change)="setLanguage(option.value)"
+                  />
+                  <span>{{ option.label | t }}</span>
+                </label>
+              }
+            </div>
+            <p class="field-hint">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5M12 8h.01" />
+              </svg>
+              {{ 'The invitation link opens in this language.' | t }}
+            </p>
+          </div>
+        </fieldset>
       </div>
-      <label class="form-label" for="guest-tags">{{ 'Tags' | t }}</label>
-      <input
-        id="guest-tags"
-        class="form-input"
-        type="text"
-        [value]="draft().tags.join(', ')"
-        (input)="updateField('tags', $event)"
-        placeholder="VIP, dietary needs, transport..."
-      />
-      <label class="form-label" for="guest-wish">{{ 'Wish' | t }}</label>
-      <input
-        id="guest-wish"
-        class="form-input"
-        type="text"
-        [value]="draft().wish ?? ''"
-        (input)="updateField('wish', $event)"
-        maxlength="240"
-      />
-      <label class="form-label" for="guest-note">{{ 'Note' | t }}</label>
-      <input
-        id="guest-note"
-        class="form-input"
-        type="text"
-        [value]="draft().note ?? ''"
-        (input)="updateField('note', $event)"
-        maxlength="240"
-      />
-      @if (draft().plusOnes + draft().children > draft().partySize) {
-        <p class="form-error" role="alert">
-          {{ "Plus-ones and children can't exceed the invited guest count." | t }}
-        </p>
-      }
-      <div class="modal-actions">
-        <button class="button button-secondary" type="button" (click)="closed.emit()">
-          {{ 'Cancel' | t }}
-        </button>
-        <button
-          class="button button-primary"
-          type="submit"
-          [disabled]="
-            !draft().name.trim() ||
-            draft().partySize < 1 ||
-            draft().plusOnes + draft().children > draft().partySize
-          "
-        >
-          {{ (isEditing() ? 'Save changes' : 'Add guest') | t }}
-        </button>
+
+      <div class="modal-actions guest-form-actions">
+        <div class="action-group">
+          <button
+            class="action-button action-secondary"
+            type="button"
+            [disabled]="isSaving()"
+            (click)="close()"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            {{ 'Cancel' | t }}
+          </button>
+          <button
+            class="action-button action-primary button-primary"
+            type="submit"
+            [class.is-loading]="isSaving()"
+            [disabled]="isSaving()"
+          >
+            @if (isSaving()) {
+              <span class="loading-spinner" aria-hidden="true"></span>
+            } @else {
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17l9-10" /></svg>
+            }
+            {{
+              (isSaving()
+                ? isEditing()
+                  ? 'Saving…'
+                  : 'Adding…'
+                : isEditing()
+                  ? 'Save changes'
+                  : 'Create new'
+              ) | t
+            }}
+          </button>
+        </div>
       </div>
     </form>
   </section>
+
+  @if (managing(); as kind) {
+    <app-guest-label-manager
+      [kind]="kind"
+      (changed)="onLabelChanged($event)"
+      (closed)="managing.set(null)"
+      (click)="$event.stopPropagation()"
+    />
+  }
 </div>

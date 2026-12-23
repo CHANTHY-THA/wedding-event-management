@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
@@ -24,10 +25,11 @@ export class GiftFormDialog {
   readonly closed = output<void>();
 
   protected readonly guests = computed(() =>
-    [...this.data.guests()].sort((left, right) => left.name.localeCompare(right.name)),
+    [...this.data.giftGuests()].sort((left, right) => left.name.localeCompare(right.name)),
   );
   protected readonly isEditing = computed(() => this.gift() !== null);
   protected readonly confirmingDelete = signal(false);
+  protected readonly isSaving = signal(false);
   protected readonly draft = linkedSignal<NewGiftRecord>(() => {
     const gift = this.gift();
     if (gift) {
@@ -55,7 +57,7 @@ export class GiftFormDialog {
       return;
     }
     const guestId = target.value ? Number(target.value) : null;
-    const guest = this.data.guests().find((entry) => entry.id === guestId);
+    const guest = this.data.giftGuests().find((entry) => entry.id === guestId);
     this.draft.update((draft) => ({
       ...draft,
       guestId,
@@ -93,7 +95,7 @@ export class GiftFormDialog {
     this.draft.update((draft) => ({ ...draft, thanked: !draft.thanked }));
   }
 
-  protected submit(): void {
+  protected async submit(): Promise<void> {
     const draft = this.draft();
     const details: NewGiftRecord = {
       ...draft,
@@ -108,17 +110,24 @@ export class GiftFormDialog {
     }
 
     const gift = this.gift();
-    if (gift) {
-      this.data.updateGift({ ...details, id: gift.id });
-      this.toast.show(`Gift from ${details.giverName} updated`);
-    } else {
-      this.data.addGift(details);
-      this.toast.show(`Gift from ${details.giverName} recorded`);
+    this.isSaving.set(true);
+    try {
+      if (gift) {
+        await this.data.updateGift({ ...details, id: gift.id });
+        this.toast.show(`Gift from ${details.giverName} updated`);
+      } else {
+        await this.data.addGift(details);
+        this.toast.show(`Gift from ${details.giverName} recorded`);
+      }
+      this.closed.emit();
+    } catch (error) {
+      this.toast.show(giftRequestError(error, 'Could not save this gift. Please try again.'), 'danger');
+    } finally {
+      this.isSaving.set(false);
     }
-    this.closed.emit();
   }
 
-  protected delete(): void {
+  protected async delete(): Promise<void> {
     const gift = this.gift();
     if (!gift) {
       return;
@@ -127,8 +136,22 @@ export class GiftFormDialog {
       this.confirmingDelete.set(true);
       return;
     }
-    this.data.removeGift(gift.id);
-    this.toast.show(`Gift from ${gift.giverName} removed`, 'info');
-    this.closed.emit();
+    this.isSaving.set(true);
+    try {
+      await this.data.removeGift(gift.id);
+      this.toast.show(`Gift from ${gift.giverName} removed`, 'info');
+      this.closed.emit();
+    } catch (error) {
+      this.toast.show(giftRequestError(error, 'Could not delete this gift. Please try again.'), 'danger');
+    } finally {
+      this.isSaving.set(false);
+    }
   }
+}
+
+function giftRequestError(error: unknown, fallback: string): string {
+  if (error instanceof HttpErrorResponse && typeof error.error?.error === 'string') {
+    return error.error.error;
+  }
+  return fallback;
 }
